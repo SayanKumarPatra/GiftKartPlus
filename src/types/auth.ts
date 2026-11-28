@@ -59,6 +59,8 @@ export interface RegisteredCustomer {
   status: CustomerAccountStatus;
   registeredAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
 }
 
 export interface AdminDemoSession {

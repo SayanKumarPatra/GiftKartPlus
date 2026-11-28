@@ -69,7 +69,15 @@ export class LocalOrderService implements IOrderService {
       return [];
     }
     const orders = await this.readAdminOrders();
-    return [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return orders
+      .filter((o) => !o.deletedAt)
+      .map((o) => ({
+        ...o,
+        paymentHistory: Array.isArray(o.paymentHistory)
+          ? o.paymentHistory.filter((p) => !p.deletedAt)
+          : [],
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async getOrderByNumber(orderNumber: string): Promise<DemoOrder | null> {
@@ -86,7 +94,9 @@ export class LocalOrderService implements IOrderService {
       if (isBackendUnavailableError(err)) {
         await ensureServerHydrated();
         return (
-          getLiveStore().orders.find((o) => o.orderNumber.toUpperCase() === normalized) ?? null
+          getLiveStore().orders.find(
+            (o) => !o.deletedAt && o.orderNumber.toUpperCase() === normalized
+          ) ?? null
         );
       }
       throw err;
@@ -116,8 +126,9 @@ export class LocalOrderService implements IOrderService {
         return getLiveStore()
           .orders.filter(
             (o) =>
-              (cleanId && o.customerAccountId === cleanId) ||
-              (cleanEmail && o.customer?.email?.trim().toLowerCase() === cleanEmail)
+              !o.deletedAt &&
+              ((cleanId && o.customerAccountId === cleanId) ||
+                (cleanEmail && o.customer?.email?.trim().toLowerCase() === cleanEmail))
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       }
@@ -147,6 +158,7 @@ export class LocalOrderService implements IOrderService {
         await ensureServerHydrated();
         const result: OrderNotificationRecord[] = [];
         for (const order of getLiveStore().orders) {
+          if (order.deletedAt) continue;
           const matches =
             (cleanId && order.customerAccountId === cleanId) ||
             (cleanEmail && order.customer?.email?.trim().toLowerCase() === cleanEmail);
@@ -291,18 +303,18 @@ export class LocalOrderService implements IOrderService {
             ? 'Prepaid at checkout.'
             : 'Awaiting Cash on Delivery payment collection.',
         },
-        paymentHistory: isPrepaidPaid
-          ? [
-              {
-                id: `pay-${Date.now()}-1`,
-                status: 'Paid',
-                amountInr: Number(input.grandTotalInr) || 0,
-                timestamp: now,
-                collectionDate: now,
-                note: 'Prepaid at checkout.',
-              },
-            ]
-          : [],
+        paymentHistory: [
+          {
+            id: `pay-${Date.now()}-${sequence}`,
+            status: canonicalPay,
+            amountInr: Number(input.grandTotalInr) || 0,
+            timestamp: now,
+            collectionDate: isPrepaidPaid ? now : undefined,
+            note: isPrepaidPaid
+              ? 'Prepaid at checkout.'
+              : 'Initial COD payment record awaiting collection.',
+          },
+        ],
         notifications: [initialNotif],
         statusHistory: [
           {
@@ -679,7 +691,7 @@ export class LocalOrderService implements IOrderService {
 
       await ensureServerHydrated();
       const existing = getLiveStore().orders;
-      const idx = existing.findIndex((o) => o.id === orderId);
+      const idx = existing.findIndex((o) => o.id === orderId && !o.deletedAt);
       if (idx < 0) {
         throw new Error('Order not found.');
       }

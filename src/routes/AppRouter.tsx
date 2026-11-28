@@ -194,6 +194,11 @@ const AdminSecurityPage = lazyWithRetry(() =>
     default: m.AdminSecurityPage,
   }))
 );
+const AdminRecentlyDeletedPage = lazyWithRetry(() =>
+  import('../pages/admin/AdminRecentlyDeletedPage').then((m) => ({
+    default: m.AdminRecentlyDeletedPage,
+  }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -311,6 +316,7 @@ export function AppRouter() {
             <Route path="notifications" element={<AdminNotificationsPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="payments" element={<AdminPaymentsPage />} />
+            <Route path="recently-deleted" element={<AdminRecentlyDeletedPage />} />
             <Route path="settings" element={<AdminSettingsPage />} />
             <Route path="security" element={<AdminSecurityPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

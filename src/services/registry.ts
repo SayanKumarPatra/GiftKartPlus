@@ -3,6 +3,7 @@ import type {
   ICatalogService,
   ICustomerAuthService,
   ICustomerDirectoryService,
+  IDeleteManagementService,
   IGiftWrapService,
   INotificationService,
   IOrderService,
@@ -42,6 +43,8 @@ import {
   SupabaseCustomerDirectoryService,
 } from './supabase/supabaseAuthServices';
 import { SupabaseCommunityDataService } from './supabase/supabaseCommunityService';
+import { SupabaseDeleteManagementService } from './supabase/supabaseDeleteService';
+import { LocalDeleteManagementService } from './local/localDeleteService';
 import { CashfreePlaceholderAdapter } from './integrations/cashfree.interface';
 import { supabasePlaceholderAdapter } from './integrations/supabase.interface';
 import {
@@ -73,6 +76,7 @@ export interface GiftKartServices {
   email: IEmailNotificationService;
   analytics: IAnalyticsService;
   community: ICommunityDataService;
+  deleteManagement: IDeleteManagementService;
 }
 
 const useSupabase = isSupabaseConfigured();
@@ -107,4 +111,7 @@ export const services: GiftKartServices = {
   community: useSupabase
     ? new SupabaseCommunityDataService()
     : new LocalCommunityDataService(),
+  deleteManagement: useSupabase
+    ? new SupabaseDeleteManagementService()
+    : new LocalDeleteManagementService(),
 };

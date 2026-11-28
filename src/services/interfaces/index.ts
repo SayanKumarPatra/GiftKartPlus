@@ -1,6 +1,7 @@
 import type {
   AdminActivityLog,
   AdminDemoSession,
+  AdminPaymentRecord,
   AdminSignInInput,
   Category,
   ConfirmOrderPaymentInput,
@@ -22,6 +23,7 @@ import type {
   PaymentRecordStatus,
   Product,
   ProductFilterParams,
+  RecentlyDeletedBundle,
   RegisteredCustomer,
   StoreNotification,
   StoreSettings,
@@ -211,4 +213,18 @@ export interface IPaymentGatewayService {
   getDescriptor(): PaymentGatewayDescriptor;
   createPaymentSession(request: CashfreeSessionRequest): Promise<CashfreeSessionResponse>;
   verifyPaymentStatus(orderNumber: string): Promise<{ verified: false; reason: string }>;
+}
+
+export interface IDeleteManagementService {
+  listActivePayments(): Promise<AdminPaymentRecord[]>;
+  listRecentlyDeleted(): Promise<RecentlyDeletedBundle>;
+  softDeleteCustomer(customerId: string): Promise<void>;
+  restoreCustomer(customerId: string): Promise<void>;
+  permanentDeleteCustomer(customerId: string): Promise<void>;
+  softDeleteOrder(orderId: string): Promise<void>;
+  restoreOrder(orderId: string): Promise<void>;
+  permanentDeleteOrder(orderId: string): Promise<void>;
+  softDeletePayment(paymentId: string): Promise<void>;
+  restorePayment(paymentId: string): Promise<void>;
+  permanentDeletePayment(paymentId: string): Promise<void>;
 }

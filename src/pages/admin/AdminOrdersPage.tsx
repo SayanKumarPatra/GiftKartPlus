@@ -31,6 +31,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   Truck,
   User,
   Wallet,
@@ -196,10 +197,12 @@ export function AdminOrdersPage() {
   const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
   const [savingPayment, setSavingPayment] = useState(false);
 
-  // Quick Actions / PDF / Receipt Preview / Previous Orders Modal
+  // Quick Actions / PDF / Receipt Preview / Previous Orders Modal / Delete Order
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
   const [previousOrdersOpen, setPreviousOrdersOpen] = useState(false);
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState<DemoOrder | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
@@ -429,6 +432,27 @@ export function AdminOrdersPage() {
     navigate(`/admin/customers?${params.toString()}`);
   }
 
+  async function confirmDeleteOrder() {
+    if (!deleteOrderTarget) return;
+    setDeletingOrder(true);
+    try {
+      await services.deleteManagement.softDeleteOrder(deleteOrderTarget.id);
+      const removedNumber = deleteOrderTarget.orderNumber;
+      if (selectedOrderId === deleteOrderTarget.id) {
+        setSelectedOrderId(null);
+      }
+      setDeleteOrderTarget(null);
+      showNotice(`Order #${removedNumber} moved to Recently Deleted.`);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Unable to delete order.',
+        'error'
+      );
+    } finally {
+      setDeletingOrder(false);
+    }
+  }
+
   // =========================================================================
   // ORDER DETAILS VIEW — STYLED TO MATCH USER'S GIFTKART PREMIUM MOCKUP
   // =========================================================================
@@ -476,15 +500,27 @@ export function AdminOrdersPage() {
               Order Details
             </h2>
 
-            <button
-              type="button"
-              onClick={handlePrintReceivedCopy}
-              title="Print Received Copy"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/25"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Print</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrintReceivedCopy}
+                title="Print Received Copy"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteOrderTarget(selectedOrder)}
+                title="Delete Order"
+                aria-label={`Delete order ${selectedOrder.orderNumber}`}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FF4D8D]/90 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#FF4D8D]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Delete</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-3.5 p-3 sm:p-4">
@@ -1506,6 +1542,43 @@ export function AdminOrdersPage() {
             showNotice(`Official Receipt PDF (${rcp.receiptNumber}) downloaded.`);
           }}
         />
+
+        {/* Order Delete Confirmation Popup */}
+        <AdminConfirmDialog
+          open={Boolean(deleteOrderTarget)}
+          title="Move Order to Recently Deleted?"
+          message="This order will be moved to Recently Deleted. All order items and linked details will be preserved so you can restore it anytime."
+          confirmLabel="Delete Order"
+          danger
+          loading={deletingOrder}
+          onConfirm={() => void confirmDeleteOrder()}
+          onCancel={() => {
+            if (!deletingOrder) setDeleteOrderTarget(null);
+          }}
+        >
+          {deleteOrderTarget && (
+            <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6E5B85]">Order ID</span>
+                <span className="font-extrabold text-[#1E1035]">
+                  #{deleteOrderTarget.orderNumber}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6E5B85]">Customer Name</span>
+                <span className="font-bold text-[#1E1035]">
+                  {deleteOrderTarget.customer.fullName}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6E5B85]">Order Amount</span>
+                <span className="font-extrabold tabular-nums text-[#6A11CB]">
+                  {formatInr(deleteOrderTarget.grandTotalInr)}
+                </span>
+              </div>
+            </div>
+          )}
+        </AdminConfirmDialog>
       </div>
     );
   }
@@ -1567,68 +1640,159 @@ export function AdminOrdersPage() {
           description="Real customer orders placed on GiftKart will sync here immediately for processing, shipping, and COD management."
         />
       ) : (
-        <div className="space-y-2.5">
-          {filteredOrders.slice(0, visibleCount).map((order) => {
-            const canonicalStatus = normalizeOrderStatus(order.fulfillmentStatus);
-            const canonicalPayment = normalizePaymentStatus(order);
-            return (
-              <button
-                key={order.id}
-                type="button"
-                onClick={() => setSelectedOrderId(order.id)}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#EBD8FF] bg-white px-4 py-3.5 text-left shadow-[0_8px_22px_-16px_rgba(106,17,203,0.22)] transition-all hover:border-[#6A11CB]/45 active:scale-[0.99]"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13.5px] font-extrabold text-[#2B0B4E]">
-                      #{order.orderNumber}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getOrderBadgeClasses(
-                        canonicalStatus
-                      )}`}
-                    >
-                      {getStatusDisplayLabel(canonicalStatus)}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getPaymentBadgeClasses(
-                        canonicalPayment
-                      )}`}
-                    >
-                      {canonicalPayment}
-                    </span>
-                    {isOrderReceiptAvailable(order) && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#DEC7FF] bg-[#FAF5FF] px-2 py-0.5 font-mono text-[9.5px] font-extrabold text-[#6A11CB]">
-                        <FileText className="h-2.5 w-2.5" />
-                        {resolveOrderReceipt(order).receiptNumber}
-                      </span>
-                    )}
-                  </div>
+        <>
+          {/* Desktop Table Layout */}
+          <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.2)] md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                    <th className="px-4 py-3">Order ID</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Status &amp; Payment</th>
+                    <th className="px-4 py-3 text-right">Amount</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2E9FF]">
+                  {filteredOrders.slice(0, visibleCount).map((order) => {
+                    const canonicalStatus = normalizeOrderStatus(order.fulfillmentStatus);
+                    const canonicalPayment = normalizePaymentStatus(order);
+                    return (
+                      <tr key={order.id} className="hover:bg-[#FCF9FF]">
+                        <td className="px-4 py-3">
+                          <p className="font-extrabold text-[#2B0B4E]">
+                            #{order.orderNumber}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#6E5B85]">
+                            {order.items.length} item{order.items.length === 1 ? '' : 's'} ·{' '}
+                            {formatDateTime(order.createdAt)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-[#3E2A56]">
+                            {order.customer.fullName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#6E5B85]">
+                            {order.customer.phone} · {order.customer.city}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getOrderBadgeClasses(
+                                canonicalStatus
+                              )}`}
+                            >
+                              {getStatusDisplayLabel(canonicalStatus)}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getPaymentBadgeClasses(
+                                canonicalPayment
+                              )}`}
+                            >
+                              {canonicalPayment}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
+                          {formatInr(order.grandTotalInr)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderId(order.id)}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E2D4F4] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF]"
+                            >
+                              <span>Manage</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete order ${order.orderNumber}`}
+                              title="Delete order"
+                              onClick={() => setDeleteOrderTarget(order)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                  <p className="mt-1 truncate text-xs font-bold text-[#3E2A56]">
-                    {order.customer.fullName} · {order.customer.phone}
-                  </p>
-                  <p className="mt-0.5 truncate text-[11px] text-[#6E5B85]">
-                    {order.items.length} item{order.items.length === 1 ? '' : 's'} ·{' '}
-                    {order.customer.city} ({order.customer.pincode}) ·{' '}
-                    {formatDateTime(order.createdAt)}
-                  </p>
-                </div>
+          {/* Mobile Compact Card List */}
+          <div className="space-y-2.5 md:hidden">
+            {filteredOrders.slice(0, visibleCount).map((order) => {
+              const canonicalStatus = normalizeOrderStatus(order.fulfillmentStatus);
+              const canonicalPayment = normalizePaymentStatus(order);
+              return (
+                <div
+                  key={order.id}
+                  className="flex w-full items-center gap-2 rounded-2xl border border-[#EBD8FF] bg-white px-3.5 py-3 shadow-[0_8px_22px_-16px_rgba(106,17,203,0.22)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderId(order.id)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[13.5px] font-extrabold text-[#2B0B4E]">
+                          #{order.orderNumber}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getOrderBadgeClasses(
+                            canonicalStatus
+                          )}`}
+                        >
+                          {getStatusDisplayLabel(canonicalStatus)}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getPaymentBadgeClasses(
+                            canonicalPayment
+                          )}`}
+                        >
+                          {canonicalPayment}
+                        </span>
+                      </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <div className="text-right">
-                    <p className="text-sm font-extrabold tabular-nums text-[#6A11CB]">
-                      {formatInr(order.grandTotalInr)}
-                    </p>
-                    <p className="text-[10.5px] font-semibold text-[#6E5B85]">
-                      Manage
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-[#6A11CB]" />
+                      <p className="mt-1 truncate text-xs font-bold text-[#3E2A56]">
+                        {order.customer.fullName} · {order.customer.phone}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#6E5B85]">
+                        {order.items.length} item{order.items.length === 1 ? '' : 's'} ·{' '}
+                        {formatDateTime(order.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <p className="text-sm font-extrabold tabular-nums text-[#6A11CB]">
+                        {formatInr(order.grandTotalInr)}
+                      </p>
+                      <ChevronRight className="h-4 w-4 text-[#6A11CB]" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={`Delete order ${order.orderNumber}`}
+                    title="Delete order"
+                    onClick={() => setDeleteOrderTarget(order)}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FF4D8D]/30 bg-[#FFF0F6] text-[#C81E62] transition-colors active:scale-95 hover:bg-[#FFE1EE]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-              </button>
-            );
-          })}
+              );
+            })}
+          </div>
+
           {filteredOrders.length > visibleCount && (
             <button
               type="button"
@@ -1638,8 +1802,45 @@ export function AdminOrdersPage() {
               Load More Orders ({filteredOrders.length - visibleCount} remaining)
             </button>
           )}
-        </div>
+        </>
       )}
+
+      {/* Order Delete Confirmation Popup */}
+      <AdminConfirmDialog
+        open={Boolean(deleteOrderTarget)}
+        title="Move Order to Recently Deleted?"
+        message="This order will be moved to Recently Deleted. All order items and linked details will be preserved so you can restore it anytime."
+        confirmLabel="Delete Order"
+        danger
+        loading={deletingOrder}
+        onConfirm={() => void confirmDeleteOrder()}
+        onCancel={() => {
+          if (!deletingOrder) setDeleteOrderTarget(null);
+        }}
+      >
+        {deleteOrderTarget && (
+          <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#6E5B85]">Order ID</span>
+              <span className="font-extrabold text-[#1E1035]">
+                #{deleteOrderTarget.orderNumber}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#6E5B85]">Customer Name</span>
+              <span className="font-bold text-[#1E1035]">
+                {deleteOrderTarget.customer.fullName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#6E5B85]">Order Amount</span>
+              <span className="font-extrabold tabular-nums text-[#6A11CB]">
+                {formatInr(deleteOrderTarget.grandTotalInr)}
+              </span>
+            </div>
+          </div>
+        )}
+      </AdminConfirmDialog>
     </div>
   );
 }

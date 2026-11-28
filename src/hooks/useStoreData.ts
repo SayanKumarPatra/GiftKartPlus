@@ -4,6 +4,7 @@ import { storeEvents, type StoreEventTopic } from '../storage/storeEvents';
 import { storeQueryCache } from '../services/cache/storeQueryCache';
 import type {
   AdminActivityLog,
+  AdminPaymentRecord,
   Category,
   Coupon,
   DemoOrder,
@@ -13,6 +14,7 @@ import type {
   Product,
   ProductFilterParams,
   ProductReview,
+  RecentlyDeletedBundle,
   RegisteredCustomer,
   SavedAddress,
   StoreNotification,
@@ -126,6 +128,7 @@ const COUPON_TOPICS: StoreEventTopic[] = ['coupons'];
 const COMMUNITY_TOPICS: StoreEventTopic[] = ['community'];
 const SAVED_ADDRESS_TOPICS: StoreEventTopic[] = ['community', 'auth'];
 const CUSTOMER_TOPICS: StoreEventTopic[] = ['customers', 'orders', 'auth'];
+const DELETE_MGMT_TOPICS: StoreEventTopic[] = ['customers', 'orders', 'auth'];
 const ACTIVITY_TOPICS: StoreEventTopic[] = ['activity', 'auth'];
 
 const EMPTY_CATEGORIES: Category[] = [];
@@ -139,6 +142,12 @@ const EMPTY_ACTIVITY_LOGS: AdminActivityLog[] = [];
 const EMPTY_ADDRESSES: SavedAddress[] = [];
 const EMPTY_REVIEWS: ProductReview[] = [];
 const EMPTY_SUBSCRIBERS: NewsletterSubscriber[] = [];
+const EMPTY_ADMIN_PAYMENTS: AdminPaymentRecord[] = [];
+const EMPTY_RECENTLY_DELETED: RecentlyDeletedBundle = {
+  customers: [],
+  orders: [],
+  payments: [],
+};
 
 export function useCategories(includeInactive = false): AsyncState<Category[]> {
   const fetcher = useCallback(
@@ -327,6 +336,24 @@ export function useNewsletterSubscribers(): AsyncState<NewsletterSubscriber[]> {
   return useAsyncStoreResource(fetcher, EMPTY_SUBSCRIBERS, COMMUNITY_TOPICS, {
     cacheKey: 'newsletter_subscribers',
     staleTimeMs: 30_000,
+    persist: false,
+  });
+}
+
+export function useAdminPayments(): AsyncState<AdminPaymentRecord[]> {
+  const fetcher = useCallback(() => services.deleteManagement.listActivePayments(), []);
+  return useAsyncStoreResource(fetcher, EMPTY_ADMIN_PAYMENTS, DELETE_MGMT_TOPICS, {
+    cacheKey: 'admin_payments:active',
+    staleTimeMs: 15_000,
+    persist: false,
+  });
+}
+
+export function useRecentlyDeleted(): AsyncState<RecentlyDeletedBundle> {
+  const fetcher = useCallback(() => services.deleteManagement.listRecentlyDeleted(), []);
+  return useAsyncStoreResource(fetcher, EMPTY_RECENTLY_DELETED, DELETE_MGMT_TOPICS, {
+    cacheKey: 'admin_recently_deleted:all',
+    staleTimeMs: 10_000,
     persist: false,
   });
 }

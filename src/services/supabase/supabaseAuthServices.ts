@@ -74,9 +74,26 @@ export class SupabaseCustomerDirectoryService implements ICustomerDirectoryServi
     const { data, error } = await client
       .from('customers')
       .select('*')
+      .is('deleted_at', null)
       .order('registered_at', { ascending: false });
 
     if (error) {
+      if (error.code === '42703' || String(error.message ?? '').includes('deleted_at')) {
+        const legacy = await client
+          .from('customers')
+          .select('*')
+          .order('registered_at', { ascending: false });
+        if (legacy.error) {
+          if (isSupabaseSchemaMissingError(legacy.error)) {
+            reportSchemaNotInitializedOnce('customers');
+            return [];
+          }
+          throw new Error(legacy.error.message || 'Failed to load customers.');
+        }
+        return ((legacy.data ?? []) as Record<string, unknown>[])
+          .filter((row) => !row.deleted_at)
+          .map(mapCustomerRow);
+      }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('customers');
         return [];
@@ -84,7 +101,9 @@ export class SupabaseCustomerDirectoryService implements ICustomerDirectoryServi
       throw new Error(error.message || 'Failed to load customers.');
     }
 
-    return ((data ?? []) as Record<string, unknown>[]).map(mapCustomerRow);
+    return ((data ?? []) as Record<string, unknown>[])
+      .filter((row) => !row.deleted_at)
+      .map(mapCustomerRow);
   }
 
   async getCustomerById(customerId: string): Promise<RegisteredCustomer | null> {

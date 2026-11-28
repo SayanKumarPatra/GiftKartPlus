@@ -10,6 +10,7 @@ const MORE_SUBPATHS = [
   '/admin/offers',
   '/admin/customers',
   '/admin/payments',
+  '/admin/recently-deleted',
   '/admin/settings',
   '/admin/security',
 ];

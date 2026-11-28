@@ -9,6 +9,7 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useOrders, useRegisteredCustomers } from '../../hooks/useStoreData';
@@ -31,6 +32,8 @@ export function AdminCustomersPage() {
   const [visibleCount, setVisibleCount] = useState(25);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [blockTarget, setBlockTarget] = useState<RegisteredCustomer | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RegisteredCustomer | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -126,6 +129,27 @@ export function AdminCustomersPage() {
     );
   }
 
+  async function confirmDeleteCustomer() {
+    if (!deleteTarget) return;
+    setDeletingCustomer(true);
+    try {
+      await services.deleteManagement.softDeleteCustomer(deleteTarget.id);
+      const removedName = deleteTarget.fullName;
+      if (selectedId === deleteTarget.id) {
+        setSelectedId(null);
+      }
+      setDeleteTarget(null);
+      showNotice(`${removedName} moved to Recently Deleted.`);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Unable to delete customer.',
+        'error'
+      );
+    } finally {
+      setDeletingCustomer(false);
+    }
+  }
+
   // Customer Details Screen
   if (selectedCustomer) {
     const customerOrders = getOrdersForCustomer(selectedCustomer);
@@ -216,27 +240,37 @@ export function AdminCustomersPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setBlockTarget(selectedCustomer)}
-            className={`mt-3 flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors ${
-              isBlocked
-                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-            }`}
-          >
-            {isBlocked ? (
-              <>
-                <CheckCircle2 className="h-4 w-4" />
-                <span>Unblock Customer</span>
-              </>
-            ) : (
-              <>
-                <Ban className="h-4 w-4" />
-                <span>Block Customer</span>
-              </>
-            )}
-          </button>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setBlockTarget(selectedCustomer)}
+              className={`flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors ${
+                isBlocked
+                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              {isBlocked ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Unblock Customer</span>
+                </>
+              ) : (
+                <>
+                  <Ban className="h-4 w-4" />
+                  <span>Block Customer</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(selectedCustomer)}
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] text-xs font-extrabold text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Delete Customer</span>
+            </button>
+          </div>
         </div>
 
         {/* Purchase History */}
@@ -286,6 +320,34 @@ export function AdminCustomersPage() {
           onConfirm={() => void confirmToggleBlock()}
           onCancel={() => setBlockTarget(null)}
         />
+
+        <AdminConfirmDialog
+          open={Boolean(deleteTarget)}
+          title="Move Customer to Recently Deleted?"
+          message="This customer will be removed from the active list and moved to Recently Deleted. You can restore them anytime with their original ID intact."
+          confirmLabel="Delete Customer"
+          danger
+          loading={deletingCustomer}
+          onConfirm={() => void confirmDeleteCustomer()}
+          onCancel={() => {
+            if (!deletingCustomer) setDeleteTarget(null);
+          }}
+        >
+          {deleteTarget && (
+            <div className="space-y-2">
+              <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs">
+                <p className="font-extrabold text-[#1E1035]">{deleteTarget.fullName}</p>
+                <p className="mt-0.5 text-[11.5px] text-[#594A6B]">{deleteTarget.email || '—'}</p>
+                {deleteTarget.phone && (
+                  <p className="text-[11px] text-[#75648E]">{deleteTarget.phone}</p>
+                )}
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-[#594A6B]">
+                Existing order history ({getOrderCountForCustomer(deleteTarget)}) and payment records will remain safely preserved.
+              </p>
+            </div>
+          )}
+        </AdminConfirmDialog>
       </div>
     );
   }
@@ -318,48 +380,150 @@ export function AdminCustomersPage() {
           description="Customers who sign in or place orders on GiftKart will automatically sync here."
         />
       ) : (
-        <div className="space-y-2">
-          {filteredCustomers.slice(0, visibleCount).map((customer) => {
-            const orderCount = getOrderCountForCustomer(customer);
-            const isBlocked = customer.status === 'BLOCKED';
-            return (
-              <button
-                key={customer.id}
-                type="button"
-                onClick={() => setSelectedId(customer.id)}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3.5 py-3 text-left shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)] transition-all active:scale-[0.99] hover:border-[#6A11CB]/40"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-sm font-extrabold text-[#6A11CB]">
-                    {(customer.fullName[0] || 'C').toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13.5px] font-extrabold text-[#1E1035]">
-                        {customer.fullName}
-                      </p>
-                      {isBlocked && (
-                        <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700">
-                          Blocked
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-[11.5px] text-[#75648E]">
-                      {customer.email}
-                    </p>
-                  </div>
-                </div>
+        <>
+          {/* Desktop Table Layout */}
+          <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.18)] md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Contact</th>
+                    <th className="px-4 py-3 text-right">Orders</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2E9FF]">
+                  {filteredCustomers.slice(0, visibleCount).map((customer) => {
+                    const orderCount = getOrderCountForCustomer(customer);
+                    const isBlocked = customer.status === 'BLOCKED';
+                    return (
+                      <tr key={customer.id} className="hover:bg-[#FCF9FF]">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-xs font-extrabold text-[#6A11CB]">
+                              {(customer.fullName[0] || 'C').toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-extrabold text-[#1E1035]">
+                                {customer.fullName}
+                              </p>
+                              <p className="text-[11px] text-[#75648E]">
+                                Joined {formatDateTime(customer.registeredAt)}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-[#3E2A56]">
+                            {customer.email || '—'}
+                          </p>
+                          <p className="text-[11px] text-[#75648E]">
+                            {customer.phone || 'Not provided'}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
+                          {orderCount}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                              isBlocked
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {isBlocked ? 'Blocked' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedId(customer.id)}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E2D4F4] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF]"
+                            >
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete customer ${customer.fullName}`}
+                              title="Delete customer"
+                              onClick={() => setDeleteTarget(customer)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
-                    <ShoppingBag className="h-3 w-3" />
-                    {orderCount}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#8B7AA0]" />
+          {/* Mobile Compact Card List */}
+          <div className="space-y-2 md:hidden">
+            {filteredCustomers.slice(0, visibleCount).map((customer) => {
+              const orderCount = getOrderCountForCustomer(customer);
+              const isBlocked = customer.status === 'BLOCKED';
+              return (
+                <div
+                  key={customer.id}
+                  className="flex w-full items-center gap-2 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3 py-2.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(customer.id)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-sm font-extrabold text-[#6A11CB]">
+                        {(customer.fullName[0] || 'C').toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-[13.5px] font-extrabold text-[#1E1035]">
+                            {customer.fullName}
+                          </p>
+                          {isBlocked && (
+                            <span className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700">
+                              Blocked
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-[11.5px] text-[#75648E]">
+                          {customer.email}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#6A11CB]">
+                        <ShoppingBag className="h-3 w-3" />
+                        {orderCount}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-[#8B7AA0]" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={`Delete customer ${customer.fullName}`}
+                    title="Delete customer"
+                    onClick={() => setDeleteTarget(customer)}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FF4D8D]/30 bg-[#FFF0F6] text-[#C81E62] transition-colors active:scale-95 hover:bg-[#FFE1EE]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-              </button>
-            );
-          })}
+              );
+            })}
+          </div>
+
           {filteredCustomers.length > visibleCount && (
             <button
               type="button"
@@ -369,8 +533,37 @@ export function AdminCustomersPage() {
               Load More Customers ({filteredCustomers.length - visibleCount} remaining)
             </button>
           )}
-        </div>
+        </>
       )}
+
+      {/* Customer Delete Confirmation Popup */}
+      <AdminConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Move Customer to Recently Deleted?"
+        message="This customer will be removed from the active customer list and moved to Recently Deleted. You can restore them anytime with their original ID preserved."
+        confirmLabel="Delete Customer"
+        danger
+        loading={deletingCustomer}
+        onConfirm={() => void confirmDeleteCustomer()}
+        onCancel={() => {
+          if (!deletingCustomer) setDeleteTarget(null);
+        }}
+      >
+        {deleteTarget && (
+          <div className="space-y-2">
+            <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs">
+              <p className="font-extrabold text-[#1E1035]">{deleteTarget.fullName}</p>
+              <p className="mt-0.5 text-[11.5px] text-[#594A6B]">{deleteTarget.email || '—'}</p>
+              {deleteTarget.phone && (
+                <p className="text-[11px] text-[#75648E]">{deleteTarget.phone}</p>
+              )}
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-[#594A6B]">
+              Existing order history ({getOrderCountForCustomer(deleteTarget)}) and payment records will remain safely preserved.
+            </p>
+          </div>
+        )}
+      </AdminConfirmDialog>
     </div>
   );
 }

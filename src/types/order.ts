@@ -77,6 +77,8 @@ export interface OrderPaymentHistoryEntry {
   adminName?: string;
   adminEmail?: string;
   note?: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
 }
 
 export interface OrderNotificationRecord {
@@ -174,6 +176,8 @@ export interface DemoOrder {
   receipt?: OrderReceiptRecord;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
 }
 
 export interface CreateDemoOrderInput {

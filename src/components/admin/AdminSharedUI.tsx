@@ -321,6 +321,7 @@ export function AdminConfirmDialog({
   message,
   confirmLabel = 'Confirm',
   danger = true,
+  loading = false,
   onConfirm,
   onCancel,
   children,
@@ -330,6 +331,7 @@ export function AdminConfirmDialog({
   message: string;
   confirmLabel?: string;
   danger?: boolean;
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
@@ -341,11 +343,16 @@ export function AdminConfirmDialog({
       aria-modal="true"
       aria-labelledby="admin-confirm-title"
       className="fixed inset-0 z-[210] flex items-center justify-center bg-[#1E1035]/50 p-4 backdrop-blur-[2px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !loading) {
+          onCancel();
+        }
+      }}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#EBD8FF] bg-white p-4 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-[#EBD8FF] bg-white p-4 shadow-xl sm:p-5">
         <h3
           id="admin-confirm-title"
-          className="text-[15px] font-extrabold text-[#1E1035]"
+          className="text-[15.5px] font-extrabold text-[#1E1035]"
         >
           {title}
         </h3>
@@ -353,24 +360,26 @@ export function AdminConfirmDialog({
           {message}
         </p>
         {children && <div className="mt-3">{children}</div>}
-        <div className="mt-4 flex items-center justify-end gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
+            disabled={loading}
             onClick={onCancel}
-            className="h-9 cursor-pointer rounded-xl border border-[#E2D4F4] bg-white px-3.5 text-xs font-bold text-[#4A3860] transition-colors hover:bg-[#FAF6FF]"
+            className="h-10 cursor-pointer rounded-xl border border-[#E2D4F4] bg-white px-4 text-xs font-bold text-[#4A3860] transition-colors hover:bg-[#FAF6FF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="button"
+            disabled={loading}
             onClick={onConfirm}
-            className={`h-9 cursor-pointer rounded-xl px-4 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 ${
+            className={`h-10 cursor-pointer rounded-xl px-4 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 ${
               danger
                 ? 'bg-gradient-to-r from-[#FF4D8D] to-[#D81B60]'
                 : 'bg-gradient-to-r from-[#6A11CB] to-[#9333EA]'
             }`}
           >
-            {confirmLabel}
+            {loading ? 'Processing...' : confirmLabel}
           </button>
         </div>
       </div>

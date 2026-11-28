@@ -188,7 +188,9 @@ export class LocalCustomerDirectoryService implements ICustomerDirectoryService 
 
   async listCustomers(): Promise<RegisteredCustomer[]> {
     const list = await this.readAll();
-    return [...list].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt));
+    return list
+      .filter((c) => !c.deletedAt)
+      .sort((a, b) => b.registeredAt.localeCompare(a.registeredAt));
   }
 
   async getCustomerById(customerId: string): Promise<RegisteredCustomer | null> {

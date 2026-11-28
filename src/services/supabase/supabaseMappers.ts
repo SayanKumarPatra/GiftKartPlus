@@ -523,6 +523,7 @@ export function mapOrderRow(
         }
       : undefined,
     paymentHistory: rawPayments
+      .filter((p) => !p.deleted_at)
       .map(mapOrderPaymentRow)
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     notifications: rawNotifs

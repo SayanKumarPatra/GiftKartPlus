@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Tag,
+  Trash2,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -329,6 +330,12 @@ export function AdminMorePage() {
       title: 'Payments Management',
       subtitle: 'Order payment statuses & transactions',
       Icon: CreditCard,
+    },
+    {
+      to: '/admin/recently-deleted',
+      title: 'Recently Deleted',
+      subtitle: 'Restore or permanently remove deleted records',
+      Icon: Trash2,
     },
     {
       to: '/admin/settings',

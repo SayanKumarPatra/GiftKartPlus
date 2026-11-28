@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +64,9 @@ function getHeaderMeta(pathname: string): PageHeaderMeta {
   if (pathname.startsWith('/admin/security')) {
     return { title: 'Admin & Security', showBack: true, backTo: '/admin/more' };
   }
+  if (pathname.startsWith('/admin/recently-deleted')) {
+    return { title: 'Recently Deleted', showBack: true, backTo: '/admin/more' };
+  }
   return { title: 'GiftKart Admin', showBack: false, backTo: '/admin' };
 }
 
@@ -76,6 +80,7 @@ const DESKTOP_SIDEBAR_ITEMS = [
   { to: '/admin/notifications', label: 'Notifications', Icon: Bell },
   { to: '/admin/customers', label: 'Customers', Icon: Users },
   { to: '/admin/payments', label: 'Payments', Icon: CreditCard },
+  { to: '/admin/recently-deleted', label: 'Recently Deleted', Icon: Trash2 },
   { to: '/admin/settings', label: 'Website Settings', Icon: Settings },
   { to: '/admin/security', label: 'Admin & Security', Icon: ShieldCheck },
 ];
@@ -150,7 +155,7 @@ export function AdminLayout() {
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {/* Compact Purple Gradient Top App Bar (Matches Mockup) */}
         <header className="relative bg-gradient-to-r from-[#5B0EB7] via-[#6A11CB] to-[#9824E4] px-3.5 pb-6 pt-3 text-white lg:pb-4 lg:pt-3.5">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 lg:max-w-5xl">
             {headerMeta.showBack ? (
               <button
                 type="button"
@@ -188,7 +193,7 @@ export function AdminLayout() {
 
         {/* Curved Sheet Content Surface */}
         <main className="relative -mt-4 flex-1 rounded-t-[24px] bg-[#F7F3FF] px-3.5 pb-28 pt-4 lg:mt-0 lg:rounded-none lg:px-6 lg:pb-8 lg:pt-5">
-          <div className="mx-auto w-full max-w-3xl">
+          <div className="mx-auto w-full max-w-3xl lg:max-w-5xl">
             <Outlet />
           </div>
         </main>

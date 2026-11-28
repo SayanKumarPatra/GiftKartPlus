@@ -108,9 +108,26 @@ export class SupabaseOrderService implements IOrderService {
     const { data, error } = await client
       .from('orders')
       .select(ORDER_WITH_RELATIONS)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
 
     if (error) {
+      if (error.code === '42703' || String(error.message ?? '').includes('deleted_at')) {
+        const legacy = await client
+          .from('orders')
+          .select(ORDER_WITH_RELATIONS)
+          .order('created_at', { ascending: false });
+        if (legacy.error) {
+          if (isSupabaseSchemaMissingError(legacy.error)) {
+            reportSchemaNotInitializedOnce('orders');
+            return [];
+          }
+          throw new Error(legacy.error.message || 'Failed to load orders from Supabase.');
+        }
+        return ((legacy.data ?? []) as Record<string, unknown>[])
+          .filter((row) => !row.deleted_at)
+          .map((row) => mapOrderRow(row));
+      }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('orders');
         return [];
@@ -118,7 +135,9 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error(error.message || 'Failed to load orders from Supabase.');
     }
 
-    return ((data ?? []) as Record<string, unknown>[]).map((row) => mapOrderRow(row));
+    return ((data ?? []) as Record<string, unknown>[])
+      .filter((row) => !row.deleted_at)
+      .map((row) => mapOrderRow(row));
   }
 
   async getOrderByNumber(orderNumber: string): Promise<DemoOrder | null> {
@@ -177,9 +196,31 @@ export class SupabaseOrderService implements IOrderService {
     const { data, error } = await client
       .from('orders')
       .select(ORDER_WITH_RELATIONS)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
 
     if (error) {
+      if (error.code === '42703' || String(error.message ?? '').includes('deleted_at')) {
+        const legacy = await client
+          .from('orders')
+          .select(ORDER_WITH_RELATIONS)
+          .order('created_at', { ascending: false });
+        if (legacy.error) {
+          if (isSupabaseSchemaMissingError(legacy.error)) {
+            reportSchemaNotInitializedOnce('orders');
+            return [];
+          }
+          throw new Error(legacy.error.message || 'Failed to load customer orders.');
+        }
+        const legacyOrders = ((legacy.data ?? []) as Record<string, unknown>[])
+          .filter((row) => !row.deleted_at)
+          .map((row) => mapOrderRow(row));
+        return legacyOrders.filter(
+          (o) =>
+            (cleanId && o.customerAccountId === cleanId) ||
+            (cleanEmail && o.customer.email.trim().toLowerCase() === cleanEmail)
+        );
+      }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('orders');
         return [];
@@ -187,7 +228,9 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error(error.message || 'Failed to load customer orders.');
     }
 
-    const orders = ((data ?? []) as Record<string, unknown>[]).map((row) => mapOrderRow(row));
+    const orders = ((data ?? []) as Record<string, unknown>[])
+      .filter((row) => !row.deleted_at)
+      .map((row) => mapOrderRow(row));
     return orders.filter(
       (o) =>
         (cleanId && o.customerAccountId === cleanId) ||

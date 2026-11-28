@@ -4,3 +4,4 @@ export * from './order';
 export * from './settings';
 export * from './auth';
 export * from './cart';
+export * from './deleteManagement';
