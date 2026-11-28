@@ -22,6 +22,7 @@ import {
   reportSchemaNotInitializedOnce,
 } from '../../lib/supabase';
 import { storeEvents } from '../../storage/storeEvents';
+import { STORAGE_KEYS, writeStorage } from '../../storage/localStorageEngine';
 import { AUTHORIZED_ADMIN_EMAIL } from '../local/localAuthServices';
 import {
   SCHEMA_MIGRATION_HINT,
@@ -463,7 +464,9 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
   async signOut(): Promise<void> {
     const client = getSupabaseClient();
     await client.auth.signOut();
+    writeStorage(STORAGE_KEYS.SAVED_ADDRESSES, [], 'community');
     storeEvents.emit('auth');
+    storeEvents.emit('community');
   }
 }
 

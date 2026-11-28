@@ -124,6 +124,7 @@ const SETTINGS_TOPICS: StoreEventTopic[] = ['settings'];
 const ORDER_TOPICS: StoreEventTopic[] = ['orders'];
 const COUPON_TOPICS: StoreEventTopic[] = ['coupons'];
 const COMMUNITY_TOPICS: StoreEventTopic[] = ['community'];
+const SAVED_ADDRESS_TOPICS: StoreEventTopic[] = ['community', 'auth'];
 const CUSTOMER_TOPICS: StoreEventTopic[] = ['customers', 'orders', 'auth'];
 const ACTIVITY_TOPICS: StoreEventTopic[] = ['activity', 'auth'];
 
@@ -297,10 +298,10 @@ export function useAdminActivityLogs(): AsyncState<AdminActivityLog[]> {
   });
 }
 
-export function useSavedAddresses(): AsyncState<SavedAddress[]> {
+export function useSavedAddresses(accountId?: string): AsyncState<SavedAddress[]> {
   const fetcher = useCallback(() => services.community.listSavedAddresses(), []);
-  return useAsyncStoreResource(fetcher, EMPTY_ADDRESSES, COMMUNITY_TOPICS, {
-    cacheKey: 'saved_addresses',
+  return useAsyncStoreResource(fetcher, EMPTY_ADDRESSES, SAVED_ADDRESS_TOPICS, {
+    cacheKey: accountId ? `saved_addresses:${accountId}` : 'saved_addresses:guest',
     staleTimeMs: 30_000,
     persist: false,
   });

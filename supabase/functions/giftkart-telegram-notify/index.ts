@@ -48,9 +48,11 @@ interface SupabaseWebhookPayload {
 interface OrderDbRow {
   id: string;
   order_number?: string | null;
+  customer_id?: string | null;
   customer_details?: {
     fullName?: string;
     full_name?: string;
+    name?: string;
     email?: string;
     phone?: string;
   } | null;
@@ -160,13 +162,60 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export type SupabaseLookupTarget = 'orders' | 'order_items' | 'customers';
+
+export type KeyFormatCategory = 'sb_secret' | 'jwt' | 'other' | 'none';
+
+export interface SecretKeyDiagnostics {
+  envPresent: boolean;
+  jsonParsed: boolean;
+  availableKeyNames: string[];
+  hasDefaultKey: boolean;
+  keyFormat: KeyFormatCategory;
+  keyLength: number;
+}
+
+export interface SupabaseRestDiagnosticInfo {
+  lookupTarget: SupabaseLookupTarget;
+  httpStatus: number;
+  httpStatusText: string;
+  code: string | null;
+  message: string | null;
+  details: string | null;
+  hint: string | null;
+}
+
+export class SupabaseRestError extends Error {
+  readonly diagnostic: SupabaseRestDiagnosticInfo;
+
+  constructor(diagnostic: SupabaseRestDiagnosticInfo) {
+    super(
+      `Supabase REST lookup (${diagnostic.lookupTarget}) failed with HTTP ${diagnostic.httpStatus}` +
+        (diagnostic.code ? ` [code=${diagnostic.code}]` : '')
+    );
+    this.name = 'SupabaseRestError';
+    this.diagnostic = diagnostic;
+  }
+}
+
+function classifyKeyFormat(value: string): KeyFormatCategory {
+  const trimmed = value.trim();
+  if (!trimmed) return 'none';
+  if (trimmed.startsWith('sb_secret_')) return 'sb_secret';
+  if (/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed)) return 'jwt';
+  return 'other';
+}
+
 export function redactSecrets(input: string, secrets: string[] = []): string {
   let clean = input
     .replace(/bot\d{5,20}:[A-Za-z0-9_-]{10,}/gi, 'bot[REDACTED]')
-    .replace(/sb_secret_[A-Za-z0-9_-]+/gi, 'sb_secret_[REDACTED]');
+    .replace(/sb_secret_[A-Za-z0-9_-]+/gi, 'sb_secret_[REDACTED]')
+    .replace(/sb_publishable_[A-Za-z0-9_-]+/gi, 'sb_publishable_[REDACTED]')
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, 'jwt[REDACTED]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]');
   for (const secret of secrets) {
     const trimmed = secret.trim();
-    if (trimmed.length >= 6) {
+    if (trimmed.length >= 4) {
       clean = clean.split(trimmed).join('[REDACTED]');
     }
   }
@@ -175,32 +224,88 @@ export function redactSecrets(input: string, secrets: string[] = []): string {
 
 export function resolveSupabaseSecretKey(
   rawSecretKeys?: string
-): { key: string; errorReason?: undefined } | { key: null; errorReason: string } {
+):
+  | { key: string; errorReason?: undefined; diagnostics: SecretKeyDiagnostics }
+  | { key: null; errorReason: string; diagnostics: SecretKeyDiagnostics } {
   const trimmed = (rawSecretKeys || '').trim();
   if (!trimmed) {
-    return { key: null, errorReason: 'SUPABASE_SECRET_KEYS is not configured.' };
+    return {
+      key: null,
+      errorReason: 'SUPABASE_SECRET_KEYS is not configured.',
+      diagnostics: {
+        envPresent: false,
+        jsonParsed: false,
+        availableKeyNames: [],
+        hasDefaultKey: false,
+        keyFormat: 'none',
+        keyLength: 0,
+      },
+    };
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    return { key: null, errorReason: 'SUPABASE_SECRET_KEYS contains invalid JSON.' };
+    return {
+      key: null,
+      errorReason: 'SUPABASE_SECRET_KEYS contains invalid JSON.',
+      diagnostics: {
+        envPresent: true,
+        jsonParsed: false,
+        availableKeyNames: [],
+        hasDefaultKey: false,
+        keyFormat: 'none',
+        keyLength: 0,
+      },
+    };
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { key: null, errorReason: 'SUPABASE_SECRET_KEYS must be a JSON object.' };
+    return {
+      key: null,
+      errorReason: 'SUPABASE_SECRET_KEYS must be a JSON object.',
+      diagnostics: {
+        envPresent: true,
+        jsonParsed: true,
+        availableKeyNames: [],
+        hasDefaultKey: false,
+        keyFormat: 'none',
+        keyLength: 0,
+      },
+    };
   }
 
-  const defaultKey = (parsed as Record<string, unknown>).default;
+  const record = parsed as Record<string, unknown>;
+  const availableKeyNames = Object.keys(record).slice(0, 10);
+  const defaultKey = record.default;
   if (typeof defaultKey !== 'string' || !defaultKey.trim()) {
     return {
       key: null,
       errorReason: 'SUPABASE_SECRET_KEYS does not contain a valid "default" key.',
+      diagnostics: {
+        envPresent: true,
+        jsonParsed: true,
+        availableKeyNames,
+        hasDefaultKey: false,
+        keyFormat: 'none',
+        keyLength: 0,
+      },
     };
   }
 
-  return { key: defaultKey.trim() };
+  const cleanKey = defaultKey.trim();
+  return {
+    key: cleanKey,
+    diagnostics: {
+      envPresent: true,
+      jsonParsed: true,
+      availableKeyNames,
+      hasDefaultKey: true,
+      keyFormat: classifyKeyFormat(cleanKey),
+      keyLength: cleanKey.length,
+    },
+  };
 }
 
 function sanitizeLine(value: unknown, fallback: string, maxLen = 200): string {
@@ -265,10 +370,18 @@ function resolvePaymentStatusLabel(order: OrderDbRow): string {
   return method ? `${canonical} (${method})` : canonical;
 }
 
-export function formatNewOrderMessage(order: OrderDbRow, items: OrderItemDbRow[]): string {
+export function formatNewOrderMessage(
+  order: OrderDbRow,
+  items: OrderItemDbRow[],
+  fallbackCustomerName?: string | null
+): string {
   const orderIdLabel = sanitizeLine(order.order_number || order.id, order.id, 64);
   const customerName = sanitizeLine(
-    order.customer_details?.fullName || order.customer_details?.full_name,
+    order.customer_details?.fullName ||
+      order.customer_details?.full_name ||
+      order.customer_details?.name ||
+      fallbackCustomerName ||
+      '',
     'Customer',
     120
   );
@@ -363,32 +476,153 @@ async function fetchWithTimeout(
   }
 }
 
-async function querySupabaseRest<T>(
-  supabaseUrl: string,
-  secretKey: string,
-  relativePath: string,
-  fetchImpl: typeof fetch
-): Promise<T[]> {
+function extractSafeOrigin(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return '[INVALID_SUPABASE_URL]';
+  }
+}
+
+function toSafeRedactedString(value: unknown, secretsToRedact: string[], maxLen = 300): string | null {
+  if (value === null || value === undefined) return null;
+  const raw = typeof value === 'string' ? value : JSON.stringify(value);
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const redacted = redactSecrets(trimmed, secretsToRedact);
+  return redacted.length > maxLen ? `${redacted.slice(0, maxLen - 1)}…` : redacted;
+}
+
+async function querySupabaseRest<T>(params: {
+  supabaseUrl: string;
+  secretKey: string;
+  lookupTarget: SupabaseLookupTarget;
+  relativePath: string;
+  fetchImpl: typeof fetch;
+  logger: Pick<Console, 'info' | 'warn' | 'error'>;
+  secretsToRedact: string[];
+}): Promise<T[]> {
+  const { supabaseUrl, secretKey, lookupTarget, relativePath, fetchImpl, logger, secretsToRedact } =
+    params;
   const base = supabaseUrl.replace(/\/+$/, '');
   const endpoint = `${base}/rest/v1/${relativePath}`;
+  const safeOrigin = extractSafeOrigin(supabaseUrl);
+  const requestHeaders: Record<string, string> = {
+    apikey: secretKey,
+    Accept: 'application/json',
+  };
+
+  logger.info(
+    `[GiftKart Telegram][Supabase REST Diagnostic] Requesting ${JSON.stringify({
+      lookupTarget,
+      supabaseOrigin: safeOrigin,
+      restPath: `/rest/v1/${lookupTarget}`,
+      hasApikeyHeader: Boolean(requestHeaders.apikey),
+      hasAuthorizationHeader: 'Authorization' in requestHeaders || 'authorization' in requestHeaders,
+      apikeyFormat: classifyKeyFormat(secretKey),
+      apikeyLength: secretKey.length,
+    })}`
+  );
+
   const res = await fetchWithTimeout(
     fetchImpl,
     endpoint,
     {
       method: 'GET',
-      headers: {
-        apikey: secretKey,
-        Accept: 'application/json',
-      },
+      headers: requestHeaders,
     },
     REQUEST_TIMEOUT_MS
   );
 
   if (!res.ok) {
-    throw new Error(`Supabase REST lookup failed with status ${res.status}`);
+    let rawErrorBody = '';
+    try {
+      rawErrorBody = await res.text();
+    } catch {
+      rawErrorBody = '';
+    }
+
+    let parsedError: Record<string, unknown> | null = null;
+    if (rawErrorBody.trim()) {
+      try {
+        const candidate = JSON.parse(rawErrorBody) as unknown;
+        if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+          parsedError = candidate as Record<string, unknown>;
+        }
+      } catch {
+        parsedError = null;
+      }
+    }
+
+    const code = toSafeRedactedString(
+      parsedError?.code ?? parsedError?.error_code ?? parsedError?.error,
+      secretsToRedact,
+      120
+    );
+    const message = toSafeRedactedString(
+      parsedError?.message ?? parsedError?.msg ?? parsedError?.error_description,
+      secretsToRedact,
+      300
+    );
+    const details = toSafeRedactedString(parsedError?.details, secretsToRedact, 300);
+    const hint = toSafeRedactedString(parsedError?.hint, secretsToRedact, 300);
+    const nonJsonBodyPreview = parsedError
+      ? null
+      : toSafeRedactedString(rawErrorBody, secretsToRedact, 300);
+
+    const gatewayHeaders = {
+      contentType: res.headers.get('content-type') || null,
+      wwwAuthenticate: toSafeRedactedString(
+        res.headers.get('www-authenticate'),
+        secretsToRedact,
+        200
+      ),
+      sbErrorCode: toSafeRedactedString(res.headers.get('x-sb-error-code'), secretsToRedact, 120),
+      sbGatewayVersion: res.headers.get('sb-gateway-version') || null,
+    };
+
+    const diagnostic: SupabaseRestDiagnosticInfo = {
+      lookupTarget,
+      httpStatus: res.status,
+      httpStatusText: res.statusText || '',
+      code,
+      message,
+      details,
+      hint,
+    };
+
+    logger.error(
+      `[GiftKart Telegram][Supabase REST Diagnostic] Lookup failed ${JSON.stringify({
+        lookupTarget,
+        supabaseOrigin: safeOrigin,
+        restPath: `/rest/v1/${lookupTarget}`,
+        hasApikeyHeader: Boolean(requestHeaders.apikey),
+        hasAuthorizationHeader: false,
+        apikeyFormat: classifyKeyFormat(secretKey),
+        httpStatus: res.status,
+        httpStatusText: res.statusText || '',
+        code,
+        message,
+        details,
+        hint,
+        ...(nonJsonBodyPreview ? { rawBodyPreview: nonJsonBodyPreview } : {}),
+        gatewayHeaders,
+      })}`
+    );
+
+    throw new SupabaseRestError(diagnostic);
   }
+
   const data = (await res.json()) as unknown;
-  return Array.isArray(data) ? (data as T[]) : [];
+  const rows = Array.isArray(data) ? (data as T[]) : [];
+  logger.info(
+    `[GiftKart Telegram][Supabase REST Diagnostic] Lookup succeeded ${JSON.stringify({
+      lookupTarget,
+      httpStatus: res.status,
+      rowCount: rows.length,
+    })}`
+  );
+  return rows;
 }
 
 async function sendTelegramMessage(params: {
@@ -539,14 +773,35 @@ export async function handleTelegramWebhookRequest(
 
   if (!supabaseUrl || !resolvedSecretKey.key) {
     logger.error(
-      `[GiftKart Telegram] Supabase configuration error: ${
-        !supabaseUrl ? 'SUPABASE_URL is not configured.' : resolvedSecretKey.errorReason
-      }`
+      `[GiftKart Telegram][Config Diagnostic] Supabase configuration error ${JSON.stringify({
+        supabaseUrlValid: Boolean(supabaseUrl) && extractSafeOrigin(supabaseUrl) !== '[INVALID_SUPABASE_URL]',
+        supabaseOrigin: supabaseUrl ? extractSafeOrigin(supabaseUrl) : null,
+        errorReason: !supabaseUrl ? 'SUPABASE_URL is not configured.' : resolvedSecretKey.errorReason,
+        secretKeysDiagnostics: resolvedSecretKey.diagnostics,
+      })}`
     );
-    return jsonResponse({ ok: false, error: 'supabase_env_not_configured' }, 500);
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'supabase_env_not_configured',
+        diagnostic: {
+          supabaseUrlPresent: Boolean(supabaseUrl),
+          secretKeysDiagnostics: resolvedSecretKey.diagnostics,
+        },
+      },
+      500
+    );
   }
 
   const supabaseSecretKey = resolvedSecretKey.key;
+  const secretsToRedact = [botToken, chatId, supabaseSecretKey, webhookSecret];
+
+  logger.info(
+    `[GiftKart Telegram][Config Diagnostic] Supabase config verified ${JSON.stringify({
+      supabaseOrigin: extractSafeOrigin(supabaseUrl),
+      secretKeysDiagnostics: resolvedSecretKey.diagnostics,
+    })}`
+  );
 
   // 2. Parse & size-guard webhook JSON payload
   let rawBody: string;
@@ -635,12 +890,15 @@ export async function handleTelegramWebhookRequest(
 
       if (table === 'orders') {
         // Re-verify order directly from PostgreSQL (never trust unverified webhook fields)
-        const orderRows = await querySupabaseRest<OrderDbRow>(
+        const orderRows = await querySupabaseRest<OrderDbRow>({
           supabaseUrl,
-          supabaseSecretKey,
-          `orders?id=eq.${encodeURIComponent(recordId)}&select=id,order_number,customer_details,grand_total_inr,payment_status,payment_method,payment_details,fulfillment_status,created_at&limit=1`,
-          fetchImpl
-        );
+          secretKey: supabaseSecretKey,
+          lookupTarget: 'orders',
+          relativePath: `orders?id=eq.${encodeURIComponent(recordId)}&select=id,order_number,customer_id,customer_details,grand_total_inr,payment_status,payment_method,payment_details,fulfillment_status,created_at&limit=1`,
+          fetchImpl,
+          logger,
+          secretsToRedact,
+        });
         const verifiedOrder = orderRows[0];
         if (!verifiedOrder) {
           logger.warn(`[GiftKart Telegram] Order not found in DB, skipping (${eventKey}).`);
@@ -651,32 +909,65 @@ export async function handleTelegramWebhookRequest(
           });
         }
 
-        let itemRows = await querySupabaseRest<OrderItemDbRow>(
+        let itemRows = await querySupabaseRest<OrderItemDbRow>({
           supabaseUrl,
-          supabaseSecretKey,
-          `order_items?order_id=eq.${encodeURIComponent(recordId)}&select=product_name_snapshot,quantity&order=created_at.asc`,
-          fetchImpl
-        );
+          secretKey: supabaseSecretKey,
+          lookupTarget: 'order_items',
+          relativePath: `order_items?order_id=eq.${encodeURIComponent(recordId)}&select=product_name_snapshot,quantity&order=created_at.asc`,
+          fetchImpl,
+          logger,
+          secretsToRedact,
+        });
         if (itemRows.length === 0) {
           // One brief retry in case of read-replica lag
           await sleep(250);
-          itemRows = await querySupabaseRest<OrderItemDbRow>(
+          itemRows = await querySupabaseRest<OrderItemDbRow>({
             supabaseUrl,
-            supabaseSecretKey,
-            `order_items?order_id=eq.${encodeURIComponent(recordId)}&select=product_name_snapshot,quantity&order=created_at.asc`,
-            fetchImpl
-          );
+            secretKey: supabaseSecretKey,
+            lookupTarget: 'order_items',
+            relativePath: `order_items?order_id=eq.${encodeURIComponent(recordId)}&select=product_name_snapshot,quantity&order=created_at.asc`,
+            fetchImpl,
+            logger,
+            secretsToRedact,
+          });
         }
 
-        telegramMessage = formatNewOrderMessage(verifiedOrder, itemRows);
+        let fallbackCustomerName: string | null = null;
+        const hasOrderDetailsName = Boolean(
+          (verifiedOrder.customer_details?.fullName ||
+            verifiedOrder.customer_details?.full_name ||
+            verifiedOrder.customer_details?.name ||
+            '').trim()
+        );
+        if (!hasOrderDetailsName && verifiedOrder.customer_id) {
+          try {
+            const linkedCustomers = await querySupabaseRest<CustomerDbRow>({
+              supabaseUrl,
+              secretKey: supabaseSecretKey,
+              lookupTarget: 'customers',
+              relativePath: `customers?id=eq.${encodeURIComponent(verifiedOrder.customer_id)}&select=id,full_name&limit=1`,
+              fetchImpl,
+              logger,
+              secretsToRedact,
+            });
+            fallbackCustomerName = linkedCustomers[0]?.full_name ?? null;
+          } catch {
+            fallbackCustomerName = null;
+          }
+        }
+
+        telegramMessage = formatNewOrderMessage(verifiedOrder, itemRows, fallbackCustomerName);
       } else {
         // Re-verify newly registered customer directly from PostgreSQL
-        const customerRows = await querySupabaseRest<CustomerDbRow>(
+        const customerRows = await querySupabaseRest<CustomerDbRow>({
           supabaseUrl,
-          supabaseSecretKey,
-          `customers?id=eq.${encodeURIComponent(recordId)}&select=id,full_name,email,registered_at&limit=1`,
-          fetchImpl
-        );
+          secretKey: supabaseSecretKey,
+          lookupTarget: 'customers',
+          relativePath: `customers?id=eq.${encodeURIComponent(recordId)}&select=id,full_name,email,registered_at&limit=1`,
+          fetchImpl,
+          logger,
+          secretsToRedact,
+        });
         const verifiedCustomer = customerRows[0];
         if (!verifiedCustomer) {
           logger.warn(`[GiftKart Telegram] Customer not found in DB, skipping (${eventKey}).`);
@@ -730,11 +1021,21 @@ export async function handleTelegramWebhookRequest(
         attempts: delivery.attempts,
       });
     } catch (err) {
-      const safeError = redactSecrets(err instanceof Error ? err.message : String(err), [
-        botToken,
-        supabaseSecretKey,
-        webhookSecret,
-      ]);
+      if (err instanceof SupabaseRestError) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: 'supabase_rest_lookup_failed',
+            eventKey,
+            diagnostic: err.diagnostic,
+          },
+          500
+        );
+      }
+      const safeError = redactSecrets(
+        err instanceof Error ? err.message : String(err),
+        secretsToRedact
+      );
       logger.error(`[GiftKart Telegram] Unexpected error (${eventKey}): ${safeError}`);
       return jsonResponse(
         {

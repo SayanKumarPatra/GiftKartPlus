@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -43,6 +43,7 @@ import {
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { SavedAddress } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
@@ -115,7 +116,7 @@ export function MobileCheckoutPage() {
   const routeState = (location.state as CheckoutRouterState | null) ?? null;
 
   const { data: settings } = useStoreSettings();
-  const { data: savedAddresses } = useSavedAddresses();
+  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
   const { data: products } = useProducts({ includeInactive: true });
   const { data: categories } = useCategories(true);
   const { data: coupons } = useCoupons();
@@ -125,8 +126,10 @@ export function MobileCheckoutPage() {
     [settings?.deliveryZones]
   );
 
-  // Read saved address synchronously on mount so returning users start directly on Step 2 (Confirm Details)
+  // Only read unscoped localStorage addresses in pure local fallback mode;
+  // when Supabase is active, always load addresses strictly for the signed-in customer.
   const initialSavedAddress = useMemo(() => {
+    if (isSupabaseConfigured()) return null;
     const stored = readStorage<SavedAddress[]>(STORAGE_KEYS.SAVED_ADDRESSES, []);
     return pickSavedAddress(stored, routeState?.selectedAddressId);
   }, [routeState?.selectedAddressId]);
@@ -185,7 +188,25 @@ export function MobileCheckoutPage() {
   const [amountExpanded, setAmountExpanded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Auto-fill Email from Login Account whenever available
+  const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
+
+  // Reset form hydration cleanly if the signed-in customer switches accounts
+  useEffect(() => {
+    if (lastAccountIdRef.current !== customerAccount?.id) {
+      lastAccountIdRef.current = customerAccount?.id;
+      setAddressPrefilled(false);
+      setActiveAddressId(null);
+      setFullName(customerAccount?.fullName || '');
+      setPhone(normalizeIndianPhoneInput(customerAccount?.phone || ''));
+      setEmail(customerAccount?.email || '');
+      setAddressLine1('');
+      setLandmark('');
+      setPincode('');
+      setStep(1);
+    }
+  }, [customerAccount]);
+
+  // Auto-fill Email/Name/Phone from Login Account whenever available
   useEffect(() => {
     if (customerAccount?.email && !email) {
       setEmail(customerAccount.email);

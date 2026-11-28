@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -34,6 +34,7 @@ import {
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { DemoOrder, SavedAddress } from '../../types';
 import { formatDateTime, formatInr } from '../../utils/format';
@@ -475,7 +476,7 @@ export function CheckoutPage() {
         : t('otherLabel');
   };
   const { data: settings } = useStoreSettings();
-  const { data: savedAddresses } = useSavedAddresses();
+  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
   const { data: products } = useProducts();
   const { data: coupons } = useCoupons();
   const navigate = useNavigate();
@@ -485,8 +486,10 @@ export function CheckoutPage() {
   const activeZones = settings?.deliveryZones.filter((z) => z.isActive) ?? [];
   const activeCoupons = useMemo(() => coupons.filter((c) => c.isActive), [coupons]);
 
-  // Synchronously inspect saved addresses on mount so returning users skip Step 1 directly to Step 2
+  // Only read unscoped localStorage addresses in pure local fallback mode;
+  // when Supabase is active, load addresses strictly for the signed-in customer.
   const [initialSavedAddress] = useState<SavedAddress | null>(() => {
+    if (isSupabaseConfigured()) return null;
     const stored = readStorage<SavedAddress[]>(STORAGE_KEYS.SAVED_ADDRESSES, []);
     if (routerState?.selectedAddressId) {
       const matched = stored.find((a) => a.id === routerState.selectedAddressId);
@@ -498,6 +501,9 @@ export function CheckoutPage() {
   const [step, setStep] = useState<DesktopCheckoutStep>(initialSavedAddress ? 2 : 1);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
     initialSavedAddress?.id ?? null
+  );
+  const [addressHydrated, setAddressHydrated] = useState<boolean>(
+    Boolean(initialSavedAddress)
   );
 
   const [fullName, setFullName] = useState(
@@ -542,18 +548,62 @@ export function CheckoutPage() {
   const [paymentMethod] = useState<'cod'>('cod');
   const [submitting, setSubmitting] = useState(false);
 
-  // Auto-fill account email if still blank
+  const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
+
+  // Reset form hydration cleanly if the signed-in customer switches accounts
+  useEffect(() => {
+    if (lastAccountIdRef.current !== customerAccount?.id) {
+      lastAccountIdRef.current = customerAccount?.id;
+      setAddressHydrated(false);
+      setSelectedAddressId(null);
+      setFullName(customerAccount?.fullName ?? '');
+      setPhone(normalizePhoneDigits(customerAccount?.phone ?? ''));
+      setEmail(customerAccount?.email ?? '');
+      setAddressLine1('');
+      setLandmark('');
+      setPincode('');
+      setCity('');
+      setArea('');
+      setStep(1);
+    }
+  }, [customerAccount]);
+
+  // Auto-fill account email/name/phone if still blank
   useEffect(() => {
     if (customerAccount?.email && !email) {
       setEmail(customerAccount.email);
     }
-    if (customerAccount?.fullName && !fullName) {
+    if (customerAccount?.fullName && !fullName && !addressHydrated) {
       setFullName(customerAccount.fullName);
     }
-    if (customerAccount?.phone && !phone) {
+    if (customerAccount?.phone && !phone && !addressHydrated) {
       setPhone(normalizePhoneDigits(customerAccount.phone));
     }
-  }, [customerAccount, email, fullName, phone]);
+  }, [customerAccount, email, fullName, phone, addressHydrated]);
+
+  // Hydrate saved address strictly from the signed-in customer's Supabase savedAddresses
+  useEffect(() => {
+    if (addressHydrated || savedAddresses.length === 0) return;
+    const preferred =
+      (routerState?.selectedAddressId
+        ? savedAddresses.find((a) => a.id === routerState.selectedAddressId)
+        : null) ?? pickSavedAddress(savedAddresses);
+    if (!preferred) return;
+
+    setSelectedAddressId(preferred.id);
+    setFullName(preferred.fullName || customerAccount?.fullName || '');
+    setPhone(normalizePhoneDigits(preferred.phone || customerAccount?.phone || ''));
+    setEmail(customerAccount?.email || preferred.email || '');
+    setAddressLine1(preferred.addressLine1 || '');
+    setLandmark(preferred.landmark ?? '');
+    setPincode(preferred.pincode || '');
+    setStateName(preferred.state || 'West Bengal');
+    setCity(preferred.city || '');
+    setArea(preferred.area || '');
+    setAddressType(normalizeAddressType(preferred.label));
+    setAddressHydrated(true);
+    setStep(2);
+  }, [savedAddresses, addressHydrated, routerState?.selectedAddressId, customerAccount]);
 
   const productById = useMemo(
     () => new Map(products.map((p) => [p.id, p])),

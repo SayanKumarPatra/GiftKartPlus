@@ -75,7 +75,7 @@ export function MobileCartPage() {
 
   const { data: products } = useProducts({ includeInactive: true });
   const { data: categories } = useCategories(true);
-  const { data: savedAddresses } = useSavedAddresses();
+  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
   const { data: coupons } = useCoupons();
 
   // Delivery address selection (defaults automatically to customer's default saved address)

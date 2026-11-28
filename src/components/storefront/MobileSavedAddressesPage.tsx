@@ -129,9 +129,9 @@ function normalizeAddressType(label?: string): AddressTypeOption {
 }
 
 export function MobileSavedAddressesPage() {
-  const { data: addresses, isLoading } = useSavedAddresses();
-  const { data: settings } = useStoreSettings();
   const { customerAccount } = useAuth();
+  const { data: addresses, isLoading } = useSavedAddresses(customerAccount?.id);
+  const { data: settings } = useStoreSettings();
   const { pushToast } = useToast();
   const { t, translatePlace } = useLanguage();
   const navigate = useNavigate();

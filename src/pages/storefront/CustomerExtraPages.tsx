@@ -601,9 +601,9 @@ const DESKTOP_ADDRESS_TYPES: Array<{
  * #15 SAVED ADDRESSES PAGE (/addresses) — Full Desktop Parity with Mobile
  * ========================================================================== */
 export function SavedAddressesPage() {
-  const { data: addresses } = useSavedAddresses();
-  const { data: settings } = useStoreSettings();
   const { customerAccount } = useAuth();
+  const { data: addresses } = useSavedAddresses(customerAccount?.id);
+  const { data: settings } = useStoreSettings();
   const { language, t, translatePlace } = useLanguage();
   const localizeAddressTypeLabel = (raw?: string) => {
     const normalized = normalizeAddressType(raw);
