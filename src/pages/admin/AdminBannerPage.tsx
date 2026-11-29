@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -9,9 +10,13 @@ import {
   Eye,
   EyeOff,
   Image as ImageIcon,
+  MapPin,
+  Menu,
   PlayCircle,
   Plus,
   Save,
+  Search,
+  ShoppingCart,
   Sparkles,
   Trash2,
   Upload,
@@ -460,7 +465,7 @@ export function AdminBannerPage() {
                   Premium 3D Animated Hero
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-[#5D4C75]">
-                  Transparent Container · Responsive compact mobile animation
+                  Full-bleed 4:5 (1080×1350) Transparent Hero · Overlaid Header &amp; Search
                 </p>
               </div>
             </div>
@@ -500,21 +505,44 @@ export function AdminBannerPage() {
             <div className="p-3">
               <div className="mx-auto max-w-[360px] overflow-hidden rounded-2xl border border-[#DFCEF7] bg-white shadow-sm">
                 {selectedMode === 'ANIMATED_HERO' ? (
-                  <div className="bg-transparent text-[#1E1B3A]">
-                    <div className="flex items-center justify-between px-3 pt-2 pb-1 text-[10px] font-bold">
-                      <BrandLogo size="xs" />
-                      <span className="text-[#685782]">Deliver to Your Area</span>
-                    </div>
-                    <div className="px-3 pb-1.5">
-                      <div className="flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
-                        Search for gifts, mugs, t-shirts, keychains...
-                      </div>
-                    </div>
+                  <div className="relative w-full overflow-hidden bg-transparent text-[#1E1B3A]">
                     <MobileAnimatedHero
                       preview
                       animation={activeMobileAnimation}
                       ignoreReducedMotion
                     />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
+                      <div className="flex items-center justify-between px-2.5 pt-2 pb-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-xs ring-1 ring-white/55 backdrop-blur-md">
+                            <Menu className="h-3.5 w-3.5" />
+                          </span>
+                          <BrandLogo size="xs" />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-xs ring-1 ring-white/55 backdrop-blur-md">
+                            <Bell className="h-3 w-3" />
+                          </span>
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-xs ring-1 ring-white/55 backdrop-blur-md">
+                            <ShoppingCart className="h-3 w-3" />
+                          </span>
+                        </div>
+                      </div>
+                      <div className="px-2.5 pb-1">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2 py-0.5 text-[9.5px] font-bold text-[#1E1B3A] shadow-xs ring-1 ring-white/55 backdrop-blur-md">
+                          <MapPin className="h-2.5 w-2.5 text-[#FF4D8D]" />
+                          <span>Deliver to Your Area</span>
+                        </span>
+                      </div>
+                      <div className="px-2.5 pb-1">
+                        <div className="flex h-7 items-center gap-1.5 rounded-full bg-white/95 px-2.5 text-[9.5px] text-[#7D708E] shadow-xs ring-1 ring-white/70 backdrop-blur-md">
+                          <Search className="h-3 w-3 text-[#1E1B3A]" />
+                          <span className="truncate">
+                            Search for gifts, mugs, t-shirts, keychains...
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="bg-white p-2.5">

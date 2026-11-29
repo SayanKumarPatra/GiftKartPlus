@@ -332,94 +332,183 @@ export function MobileHomePage() {
 
   return (
     <div className="w-full overflow-x-clip bg-white">
-      {/* =====================================================================
-          TOP ZONE: CLEAN TRANSPARENT WRAPPER FOR BOTH BANNER MODES
-          - Mode 1 (SLIDING_BANNER): Traditional Slider
-          - Mode 2 (ANIMATED_HERO): Completely Transparent Responsive Animation Container
-            (Zero fixed blue, purple, or white background behind uploaded animations)
-         ===================================================================== */}
-      <div className="w-full bg-transparent text-[#1E1B3A]">
-        {/* A. Delivery Location Row (Triggers Professional Native-Style Permission Popup) */}
-        <div className="px-3 pt-0.5 pb-1">
-          <button
-            type="button"
-            onClick={() => setLocationPopupOpen(true)}
-            aria-label="Select delivery location"
-            className="inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] text-[#1E1B3A] transition-opacity active:opacity-80"
-          >
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
-            <span className="shrink-0 text-[#594A6B]">Deliver to</span>
-            <span className="truncate font-bold">
-              {locationStatus === 'detecting' && !locationLabel
-                ? 'Detecting location...'
-                : locationLabel || 'Select Location'}
-            </span>
-            {matchedZone && (
-              <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
-                Available
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* B. White Pill Search Bar + Working Voice Microphone */}
+      {isAnimatedHero ? (
+        /* =====================================================================
+           MODE 2: UNIFIED FULL-BLEED ANIMATION HERO SECTION
+           - Starts at Mobile Status Bar (top: 0) and ends directly before Shop by Category
+           - Completely transparent container (zero fixed blue, purple, or white background)
+           - Header (fixed transparent overlay), Deliver To, and Search Bar float over Animation
+           ===================================================================== */
         <section
-          aria-label="Search gifts"
-          className="px-3 pb-1.5"
+          aria-label="GiftKart Animated Hero Section"
+          className="relative w-full overflow-hidden bg-transparent text-[#1E1B3A]"
         >
-          <form
-            onSubmit={handleSearchSubmit}
-            role="search"
-            className="flex h-[40px] w-full items-center gap-2 rounded-full border border-[#E5D8F6] bg-white px-3 shadow-[0_4px_14px_-8px_rgba(106,17,203,0.16)] transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50"
+          {/* Full-Bleed Animated Visual (Original Aspect Ratio & Transparency Preserved) */}
+          <MobileAnimatedHero animation={activeMobileAnimation} />
+
+          {/* Overlay Layer: Deliver To Location + Search Bar positioned below fixed Header */}
+          <div
+            className={
+              activeMobileAnimation
+                ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+54px)]'
+                : 'relative z-20 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+54px)] pb-1.5'
+            }
           >
-            <button
-              type="submit"
-              aria-label="Submit search"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-[#1E1B3A]"
-            >
-              <Search className="h-[18px] w-[18px] stroke-[2.1]" />
-            </button>
-            <label htmlFor="mobile-home-search" className="sr-only">
-              Search for gifts, mugs, t-shirts, keychains
-            </label>
-            <input
-              id="mobile-home-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search for gifts, mugs, t-shirts, keychains..."
-              className="w-full min-w-0 bg-transparent text-[13px] font-medium text-[#1E1B3A] placeholder:text-[#7D708E] focus:outline-none"
-            />
+            {/* A. Overlaid Delivery Location Chip */}
+            <div className="pointer-events-auto px-3 pt-0.5 pb-1.5">
+              <button
+                type="button"
+                onClick={() => setLocationPopupOpen(true)}
+                aria-label="Select delivery location"
+                className="inline-flex min-h-[28px] max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-white/75 px-2.5 py-0.5 text-[12px] text-[#1E1B3A] shadow-[0_2px_10px_-4px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-opacity active:opacity-80"
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
+                <span className="shrink-0 text-[#4F3E64]">Deliver to</span>
+                <span className="truncate font-bold">
+                  {locationStatus === 'detecting' && !locationLabel
+                    ? 'Detecting location...'
+                    : locationLabel || 'Select Location'}
+                </span>
+                {matchedZone && (
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
+                    Available
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* B. Overlaid White Pill Search Bar + Working Voice Microphone */}
+            <div aria-label="Search gifts" className="pointer-events-auto px-3 pb-1.5">
+              <form
+                onSubmit={handleSearchSubmit}
+                role="search"
+                className="flex h-[40px] w-full items-center gap-2 rounded-full bg-white/95 px-3 shadow-[0_8px_22px_-8px_rgba(18,3,42,0.28)] ring-1 ring-white/70 backdrop-blur-md transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50"
+              >
+                <button
+                  type="submit"
+                  aria-label="Submit search"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-[#1E1B3A]"
+                >
+                  <Search className="h-[18px] w-[18px] stroke-[2.1]" />
+                </button>
+                <label htmlFor="mobile-home-search" className="sr-only">
+                  Search for gifts, mugs, t-shirts, keychains
+                </label>
+                <input
+                  id="mobile-home-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search for gifts, mugs, t-shirts, keychains..."
+                  className="w-full min-w-0 bg-transparent text-[13px] font-medium text-[#1E1B3A] placeholder:text-[#7D708E] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleVoiceSearch}
+                  aria-label={voiceListening ? 'Stop voice search' : 'Search by voice'}
+                  className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                    voiceListening
+                      ? 'bg-[#FF4D8D] text-white'
+                      : 'text-[#1E1B3A] active:bg-[#F3E8FF]'
+                  }`}
+                >
+                  <Mic className="h-[17px] w-[17px] stroke-[2.1]" />
+                </button>
+              </form>
+
+              {voiceListening && (
+                <p className="mt-1.5 inline-block rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-semibold text-[#6A11CB] backdrop-blur-xs">
+                  Listening... speak a gift name (e.g. Coffee Mug, Photo Frame)
+                </p>
+              )}
+              {voiceFeedback && (
+                <p className="mt-1.5 inline-block rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-[#685782] backdrop-blur-xs">
+                  {voiceFeedback}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : (
+        /* =====================================================================
+           MODE 1: TRADITIONAL SLIDING BANNER (100% SEPARATE & UNCHANGED)
+           ===================================================================== */
+        <div className="w-full bg-white text-[#1E1B3A]">
+          {/* A. Delivery Location Row */}
+          <div className="px-3 pt-0.5 pb-1">
             <button
               type="button"
-              onClick={handleVoiceSearch}
-              aria-label={voiceListening ? 'Stop voice search' : 'Search by voice'}
-              className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
-                voiceListening
-                  ? 'bg-[#FF4D8D] text-white'
-                  : 'text-[#1E1B3A] active:bg-[#F3E8FF]'
-              }`}
+              onClick={() => setLocationPopupOpen(true)}
+              aria-label="Select delivery location"
+              className="inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] text-[#1E1B3A] transition-opacity active:opacity-80"
             >
-              <Mic className="h-[17px] w-[17px] stroke-[2.1]" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
+              <span className="shrink-0 text-[#594A6B]">Deliver to</span>
+              <span className="truncate font-bold">
+                {locationStatus === 'detecting' && !locationLabel
+                  ? 'Detecting location...'
+                  : locationLabel || 'Select Location'}
+              </span>
+              {matchedZone && (
+                <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
+                  Available
+                </span>
+              )}
             </button>
-          </form>
+          </div>
 
-          {voiceListening && (
-            <p className="mt-1.5 px-2 text-[11px] font-semibold text-[#6A11CB]">
-              Listening... speak a gift name (e.g. Coffee Mug, Photo Frame)
-            </p>
-          )}
-          {voiceFeedback && (
-            <p className="mt-1.5 px-2 text-[11px] font-medium text-[#685782]">
-              {voiceFeedback}
-            </p>
-          )}
-        </section>
+          {/* B. White Pill Search Bar + Working Voice Microphone */}
+          <section aria-label="Search gifts" className="px-3 pb-1.5">
+            <form
+              onSubmit={handleSearchSubmit}
+              role="search"
+              className="flex h-[40px] w-full items-center gap-2 rounded-full border border-[#E5D8F6] bg-white px-3 shadow-[0_4px_14px_-8px_rgba(106,17,203,0.16)] transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50"
+            >
+              <button
+                type="submit"
+                aria-label="Submit search"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-[#1E1B3A]"
+              >
+                <Search className="h-[18px] w-[18px] stroke-[2.1]" />
+              </button>
+              <label htmlFor="mobile-home-search" className="sr-only">
+                Search for gifts, mugs, t-shirts, keychains
+              </label>
+              <input
+                id="mobile-home-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for gifts, mugs, t-shirts, keychains..."
+                className="w-full min-w-0 bg-transparent text-[13px] font-medium text-[#1E1B3A] placeholder:text-[#7D708E] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleVoiceSearch}
+                aria-label={voiceListening ? 'Stop voice search' : 'Search by voice'}
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                  voiceListening
+                    ? 'bg-[#FF4D8D] text-white'
+                    : 'text-[#1E1B3A] active:bg-[#F3E8FF]'
+                }`}
+              >
+                <Mic className="h-[17px] w-[17px] stroke-[2.1]" />
+              </button>
+            </form>
 
-        {/* C. MUTUALLY EXCLUSIVE BANNER PRESENTATION (NEVER BOTH AT ONCE!) */}
-        {isAnimatedHero ? (
-          <MobileAnimatedHero animation={activeMobileAnimation} />
-        ) : (
+            {voiceListening && (
+              <p className="mt-1.5 px-2 text-[11px] font-semibold text-[#6A11CB]">
+                Listening... speak a gift name (e.g. Coffee Mug, Photo Frame)
+              </p>
+            )}
+            {voiceFeedback && (
+              <p className="mt-1.5 px-2 text-[11px] font-medium text-[#685782]">
+                {voiceFeedback}
+              </p>
+            )}
+          </section>
+
+          {/* C. Traditional Sliding Banner */}
           <section aria-label="Promotional offers" className="px-3 pt-0.5 pb-1.5">
             {heroEntries.length > 0 ? (
               <>
@@ -492,8 +581,8 @@ export function MobileHomePage() {
               </Link>
             )}
           </section>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* =====================================================================
           UNIFIED WHITE CONTENT ZONE (IDENTICAL IN BOTH MODES)

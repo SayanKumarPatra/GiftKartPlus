@@ -22,6 +22,7 @@ import {
 interface NotificationBellProps {
   variant: 'mobile' | 'desktop';
   inverted?: boolean;
+  overlay?: boolean;
 }
 
 interface CombinedNotificationItem {
@@ -33,7 +34,11 @@ interface CombinedNotificationItem {
   orderNumber?: string;
 }
 
-export function NotificationBell({ variant, inverted = false }: NotificationBellProps) {
+export function NotificationBell({
+  variant,
+  inverted = false,
+  overlay = false,
+}: NotificationBellProps) {
   const { customerAccount } = useAuth();
   const { data: activeStoreNotifications } = useStoreNotifications(false);
   const { data: orderNotifications } = useCustomerOrderNotifications(
@@ -192,9 +197,11 @@ export function NotificationBell({ variant, inverted = false }: NotificationBell
         aria-expanded={open}
         className={
           variant === 'mobile'
-            ? inverted
-              ? 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white transition-colors active:bg-white/15'
-              : 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50'
+            ? overlay
+              ? 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-[0_2px_10px_-3px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-colors active:bg-white/90'
+              : inverted
+                ? 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white transition-colors active:bg-white/15'
+                : 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50'
             : 'group relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#6A11CB] transition-colors hover:bg-[#FAF5FF] hover:text-[#FF4D8D]'
         }
       >

@@ -11,12 +11,15 @@ import {
   Menu,
   Package,
   Phone,
+  ShoppingCart,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 import { NotificationBell } from './NotificationBell';
+import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useStoreSettings } from '../../hooks/useStoreData';
 import type { TranslationKey } from '../../i18n/translations';
 
 interface MobileHeaderProps {
@@ -49,7 +52,10 @@ const MOBILE_DRAWER_POLICY_LINKS: { labelKey: TranslationKey; to: string }[] = [
 
 export function MobileHeader(_props: MobileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const { t } = useLanguage();
+  const { itemCount, openCartDrawer } = useCart();
+  const { data: settings } = useStoreSettings();
   const location = useLocation();
 
   useEffect(() => {
@@ -57,15 +63,40 @@ export function MobileHeader(_props: MobileHeaderProps) {
   }, [location.pathname, location.search]);
 
   const isHome = location.pathname === '/';
+  const isAnimatedHeroHome =
+    isHome && settings?.banner?.mobileBannerMode === 'ANIMATED_HERO';
+
+  useEffect(() => {
+    if (!isAnimatedHeroHome) {
+      setIsScrolled(false);
+      return;
+    }
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 18);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isAnimatedHeroHome]);
+
+  const showFloatingOverlay = isAnimatedHeroHome && !isScrolled;
 
   return (
     <>
       <header
-        className={`sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
-          isHome
-            ? 'border-b border-transparent bg-white'
-            : 'border-b border-[#EFE3FF]/90 bg-white'
-        }`}
+        className={
+          isAnimatedHeroHome
+            ? `fixed inset-x-0 top-0 z-40 flex min-h-[54px] w-full shrink-0 items-center justify-between px-2.5 pt-[env(safe-area-inset-top,0px)] transition-colors duration-200 lg:hidden ${
+                showFloatingOverlay
+                  ? 'border-b border-transparent bg-transparent'
+                  : 'border-b border-[#EFE3FF]/85 bg-white/92 shadow-xs backdrop-blur-md'
+              }`
+            : `sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
+                isHome
+                  ? 'border-b border-transparent bg-white'
+                  : 'border-b border-[#EFE3FF]/90 bg-white'
+              }`
+        }
       >
         {/* Left: Hamburger Menu + GiftKart Brand Logo (Transparent Background, Zero White Box) */}
         <div className="flex min-w-0 items-center gap-1.5">
@@ -73,9 +104,13 @@ export function MobileHeader(_props: MobileHeaderProps) {
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t('menu')}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50"
+            className={
+              showFloatingOverlay
+                ? 'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-[0_2px_10px_-3px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-colors active:bg-white/90'
+                : 'flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50'
+            }
           >
-            <Menu className="h-[22px] w-[22px] stroke-[2.1]" />
+            <Menu className="h-[20px] w-[20px] stroke-[2.15]" />
           </button>
 
           <Link
@@ -87,17 +122,37 @@ export function MobileHeader(_props: MobileHeaderProps) {
           </Link>
         </div>
 
-        {/* Right: Notification Bell + Help Icon Only */}
-        <div className="flex shrink-0 items-center gap-0.5">
-          <NotificationBell variant="mobile" />
+        {/* Right: Animation Hero Mode shows Notification + Cart; Sliding/Other pages keep Notification + Help */}
+        <div className="flex shrink-0 items-center gap-1">
+          <NotificationBell variant="mobile" overlay={showFloatingOverlay} />
 
-          <Link
-            to="/contact"
-            aria-label="Help and Support"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50"
-          >
-            <HelpCircle className="h-[19px] w-[19px] stroke-[1.9]" />
-          </Link>
+          {isAnimatedHeroHome ? (
+            <button
+              type="button"
+              onClick={openCartDrawer}
+              aria-label={t('cart')}
+              className={
+                showFloatingOverlay
+                  ? 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-[0_2px_10px_-3px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-colors active:bg-white/90'
+                  : 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50'
+              }
+            >
+              <ShoppingCart className="h-[19px] w-[19px] stroke-[1.95]" />
+              {itemCount > 0 && (
+                <span className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 text-[9.5px] font-extrabold leading-none text-white shadow-xs">
+                  {itemCount > 99 ? '99+' : itemCount}
+                </span>
+              )}
+            </button>
+          ) : (
+            <Link
+              to="/contact"
+              aria-label="Help and Support"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50"
+            >
+              <HelpCircle className="h-[19px] w-[19px] stroke-[1.9]" />
+            </Link>
+          )}
         </div>
       </header>
 

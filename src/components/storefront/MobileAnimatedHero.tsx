@@ -200,11 +200,12 @@ export function MobileAnimatedHero({
       ? safeAnimation.posterUrl
       : null;
 
-  // Responsive max-height: adapts to screen width, viewport height, and orientation
-  // (~136px on 320px SE, ~155px on 360px, ~168px on 390px, ~177px on 412px, ~130px in landscape)
+  // Responsive max-height: ~6 inches total hero span from Status Bar to Shop by Category
+  // Scales smoothly with mobile screen width & viewport height (680-750px ceiling on standard/large phones,
+  // compact on smaller screens, zero cropping/stretching of 4:5 1080x1350 or any aspect ratio)
   const responsiveMaxHeight = preview
-    ? '155px'
-    : 'clamp(130px, min(43vw, 24dvh), 210px)';
+    ? '460px'
+    : 'clamp(360px, min(175vw, 84dvh), 750px)';
 
   const naturalAspectRatio =
     safeAnimation?.width && safeAnimation?.height
@@ -220,14 +221,14 @@ export function MobileAnimatedHero({
       <section
         ref={containerRef}
         aria-label="GiftKart Featured Visual Banner"
-        className="flex min-h-[112px] w-full items-center justify-center bg-transparent px-3 py-3 text-center select-none"
+        className="flex min-h-[220px] w-full items-end justify-center bg-transparent px-3 pb-4 pt-[118px] text-center select-none"
       >
         <div className="w-full rounded-xl border border-dashed border-[#DFCEF7] bg-transparent px-3 py-4">
           <p className="text-[11px] font-bold text-[#4A3860]">
             No custom animation uploaded yet
           </p>
           <p className="mt-0.5 text-[10px] text-[#7D6C94]">
-            Upload MP4, WebM, GIF, PNG, or WebP below to display here.
+            Recommended: 1080×1350 px (4:5 Portrait) GIF or WebM.
           </p>
         </div>
       </section>
@@ -246,7 +247,9 @@ export function MobileAnimatedHero({
     <section
       ref={containerRef}
       aria-label="GiftKart Featured Visual Banner"
-      className="relative flex w-full items-center justify-center overflow-hidden bg-transparent px-0 py-0.5 select-none"
+      className={`relative flex w-full items-center justify-center overflow-hidden bg-transparent select-none ${
+        preview ? 'min-h-[150px]' : 'min-h-[164px]'
+      }`}
     >
       {/* Dynamic MP4 / WebM Video — Original Dimensions, Aspect Ratio & Alpha Preserved */}
       {showDynamicVideo && (
@@ -265,7 +268,7 @@ export function MobileAnimatedHero({
             style={mediaBoxStyle}
             onLoad={markReady}
             onError={markError}
-            className="block h-auto w-auto max-w-full bg-transparent object-contain"
+            className="block h-auto w-full bg-transparent object-contain"
           />
         ) : (
           <video
@@ -284,7 +287,7 @@ export function MobileAnimatedHero({
             onLoadedData={markReady}
             onCanPlay={markReady}
             onError={markError}
-            className="block h-auto w-auto max-w-full bg-transparent object-contain"
+            className="block h-auto w-full bg-transparent object-contain"
           >
             <source
               src={safeAnimation.url}
@@ -314,7 +317,7 @@ export function MobileAnimatedHero({
           style={mediaBoxStyle}
           onLoad={markReady}
           onError={markError}
-          className="block h-auto w-auto max-w-full bg-transparent object-contain"
+          className="block h-auto w-full bg-transparent object-contain"
         />
       )}
     </section>
