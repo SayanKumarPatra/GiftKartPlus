@@ -200,8 +200,8 @@ export function MobileAnimatedHero({
       ? safeAnimation.posterUrl
       : null;
 
-  // Responsive height reduced by 20% while keeping banner width 100% unchanged
-  // (scales smoothly across mobile screens with zero cropping, stretching, or distortion)
+  // Responsive height adjusted slightly taller (90% scale, +12.5% from previous 80%)
+  // while keeping banner width 100% full edge-to-edge with zero side gaps or distortion
   const responsiveMaxHeight = useMemo(() => {
     const hasDimensions =
       Boolean(safeAnimation?.width) &&
@@ -213,20 +213,20 @@ export function MobileAnimatedHero({
       if (hasDimensions) {
         const previewNaturalH =
           340 * ((safeAnimation!.height as number) / (safeAnimation!.width as number));
-        const reducedPreviewH = Math.round(Math.min(previewNaturalH, 460) * 0.8);
-        return `${Math.max(150, Math.min(368, reducedPreviewH))}px`;
+        const adjustedPreviewH = Math.round(Math.min(previewNaturalH, 460) * 0.9);
+        return `${Math.max(150, Math.min(414, adjustedPreviewH))}px`;
       }
-      return '368px';
+      return '414px';
     }
 
     if (hasDimensions) {
       const naturalVw =
         ((safeAnimation!.height as number) / (safeAnimation!.width as number)) * 100;
-      const targetVw = Number((Math.min(naturalVw, 175) * 0.8).toFixed(2));
-      return `clamp(164px, min(${targetVw}vw, 67dvh), 600px)`;
+      const targetVw = Number((Math.min(naturalVw, 175) * 0.9).toFixed(2));
+      return `clamp(164px, min(${targetVw}vw, 75dvh), 675px)`;
     }
 
-    return 'clamp(288px, min(140vw, 67dvh), 600px)';
+    return 'clamp(324px, min(157.5vw, 75dvh), 675px)';
   }, [preview, safeAnimation?.width, safeAnimation?.height]);
 
   // Collapse cleanly with ZERO unnecessary blank space when no animation exists or fails on live site
