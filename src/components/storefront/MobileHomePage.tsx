@@ -100,6 +100,14 @@ export function MobileHomePage() {
   const [visibleCount, setVisibleCount] = useState(12);
   const [dealCountdown, setDealCountdown] = useState<string>(() => getRemainingDealTime());
   const [locationPopupOpen, setLocationPopupOpen] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem('gk_mobile_home_selected_cat') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [failedCategoryIds, setFailedCategoryIds] = useState<Record<string, boolean>>({});
 
   const {
     locationLabel,
@@ -286,22 +294,40 @@ export function MobileHomePage() {
     return () => window.clearInterval(timer);
   }, [isAnimatedHero, slideCount, resetTick]);
 
-  // Real active categories (10 official categories displayed in 5-column × 2-row grid)
+  // Real active categories synchronized with Supabase in exact sortOrder
   const allMobileCategories = useMemo(
     () =>
-      buildStorefrontCategoryGroups(categories, products)
-        .slice(0, 10)
-        .map((group) => ({
-          id: group.id,
-          label: translateCategory(group.label),
-          to: group.isAllGifts
-            ? '/shop'
-            : `/category/${encodeURIComponent(group.slug)}`,
-          imageUrl: group.artworkUrl,
-          isPng: group.isPngArtwork,
-        })),
+      buildStorefrontCategoryGroups(categories, products).map((group) => ({
+        id: group.id,
+        label: translateCategory(group.label),
+        to: group.isAllGifts
+          ? '/shop'
+          : `/category/${encodeURIComponent(group.slug)}`,
+        imageUrl: group.artworkUrl,
+        isPng: group.isPngArtwork,
+        Icon: group.Icon,
+      })),
     [categories, products, translateCategory]
   );
+
+  const activeCategoryId = useMemo(() => {
+    if (
+      selectedCategoryId &&
+      allMobileCategories.some((cat) => cat.id === selectedCategoryId)
+    ) {
+      return selectedCategoryId;
+    }
+    return allMobileCategories[0]?.id ?? '';
+  }, [selectedCategoryId, allMobileCategories]);
+
+  function handleCategorySelect(categoryId: string) {
+    setSelectedCategoryId(categoryId);
+    try {
+      window.sessionStorage.setItem('gk_mobile_home_selected_cat', categoryId);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
 
   // Real active products from Supabase DB prioritized for Today's Deals (discounts & best sellers first)
   const dealProducts = useMemo(() => {
@@ -706,53 +732,87 @@ export function MobileHomePage() {
           2. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
          ===================================================================== */}
       <div className="bg-white">
-        {/* D. SHOP BY CATEGORY (5-Column Mobile Grid — 10 Official Categories) */}
-        <section aria-labelledby="mobile-categories-heading" className="px-3 pt-2 pb-1.5">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-4 w-1 rounded-full bg-gradient-to-b from-[#FF4D8D] to-[#6A11CB]"
-              />
-              <h2
-                id="mobile-categories-heading"
-                className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
-              >
-                Shop by Category
-              </h2>
-            </div>
+        {/* D. SHOP BY CATEGORY (Single Horizontal Swipeable Row — Reference Card Design) */}
+        <section aria-labelledby="mobile-categories-heading" className="pt-2.5 pb-2">
+          <div className="mb-2.5 flex items-center justify-between gap-2 px-3">
+            <h2
+              id="mobile-categories-heading"
+              className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
+            >
+              Shop by Category
+            </h2>
 
             <Link
               to="/categories"
-              className="inline-flex min-h-[28px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+              className="inline-flex min-h-[32px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
             >
               <span>{t('viewAll')}</span>
               <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-5 gap-x-1.5 gap-y-2">
-            {allMobileCategories.map((cat, idx) => (
-              <Link
-                key={cat.id}
-                to={cat.to}
-                className="group flex flex-col items-center text-center transition-transform duration-150 active:scale-95"
-              >
-                <div className="flex aspect-square w-full max-w-[58px] items-center justify-center overflow-hidden rounded-xl bg-[#F9F4FF] p-1.5 ring-1 ring-[#F1E6FF]">
-                  <img
-                    src={cat.imageUrl}
-                    alt={cat.label}
-                    loading={idx < 10 ? 'eager' : 'lazy'}
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-contain drop-shadow-[0_3px_6px_rgba(43,11,78,0.12)]"
-                  />
-                </div>
-                <span className="mt-1 line-clamp-2 w-full text-[10px] font-semibold leading-[1.15] text-[#1E1B3A] min-[390px]:text-[10.5px]">
-                  {cat.label}
-                </span>
-              </Link>
-            ))}
+          <div
+            role="list"
+            aria-label="Shop by Category"
+            className="no-scrollbar flex flex-nowrap items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 scroll-smooth"
+          >
+            {allMobileCategories.map((cat, idx) => {
+              const isSelected = cat.id === activeCategoryId;
+              const CategoryIcon = cat.Icon;
+              const isLongLabel = cat.label.length > 13;
+
+              return (
+                <Link
+                  key={cat.id}
+                  role="listitem"
+                  to={cat.to}
+                  aria-current={isSelected ? 'true' : undefined}
+                  onClick={() => handleCategorySelect(cat.id)}
+                  className={`flex h-[112px] w-[96px] shrink-0 flex-col overflow-hidden rounded-2xl border transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/50 ${
+                    isSelected
+                      ? 'border-[#FFB8D2] bg-[#FFF0F6]'
+                      : 'border-[#E5E7EB] bg-white active:border-[#FFB8D2] active:bg-[#FFF0F6]'
+                  }`}
+                >
+                  <div className="flex min-h-[28px] w-full shrink-0 items-center justify-center px-1.5 pt-2 text-center">
+                    <span
+                      className={`line-clamp-2 w-full text-center font-bold leading-[1.18] tracking-[-0.01em] ${
+                        isLongLabel ? 'text-[10px]' : 'text-[11px]'
+                      } ${isSelected ? 'text-[#B81D5E]' : 'text-[#1E1035]'}`}
+                    >
+                      {cat.label}
+                    </span>
+                  </div>
+
+                  <div className="mt-1 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-2 pb-2">
+                    {failedCategoryIds[cat.id] ? (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F8F2FF] text-[#6A11CB]">
+                        <CategoryIcon className="h-6 w-6 stroke-[1.9]" />
+                      </div>
+                    ) : (
+                      <img
+                        src={cat.imageUrl}
+                        alt={cat.label}
+                        loading={idx < 5 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedCategoryIds((prev) =>
+                            prev[cat.id] ? prev : { ...prev, [cat.id]: true }
+                          )
+                        }
+                        className={`h-full w-full select-none object-contain object-center ${
+                          cat.isPng
+                            ? 'drop-shadow-[0_3px_6px_rgba(30,16,53,0.10)]'
+                            : 'rounded-lg'
+                        }`}
+                      />
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
