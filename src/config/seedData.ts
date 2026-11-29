@@ -228,6 +228,7 @@ export const SEED_STORE_SETTINGS: StoreSettings = {
     subheadline: 'Personalized gifts crafted with love for Jalchak, West Bengal, India.',
     ctaLabel: 'Shop Now',
     ctaHref: '/shop',
+    mobileBannerMode: 'SLIDING_BANNER',
   },
   heroSlides: [],
   announcement: {

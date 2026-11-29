@@ -24,24 +24,26 @@ const LazyDesktopHomePage = lazy(() =>
 
 function MobileHomeSkeleton() {
   return (
-    <div className="min-h-screen w-full bg-gradient-to-b from-[#FDE4EC] via-[#F9ECFF] to-[#F5ECFF] px-2.5 pt-2 pb-6">
-      <div className="h-[38px] w-full animate-pulse rounded-full bg-white/90" />
-      <div className="mt-2 aspect-[3/1] w-full animate-pulse rounded-xl bg-[#EBD8FF]/70" />
-      <div className="mt-3 grid grid-cols-4 gap-2">
-        {Array.from({ length: 8 }).map((_, idx) => (
+    <div className="min-h-screen w-full bg-white px-3 pt-2 pb-6">
+      <div className="h-4 w-40 animate-pulse rounded bg-[#F3E8FF]" />
+      <div className="mt-2 h-[42px] w-full animate-pulse rounded-full bg-[#F5EEFF]" />
+      <div className="mt-3 aspect-[2.15/1] w-full animate-pulse rounded-2xl bg-[#EBD8FF]/65" />
+      <div className="mt-4 grid grid-cols-5 gap-2">
+        {Array.from({ length: 10 }).map((_, idx) => (
           <div key={idx} className="flex flex-col items-center gap-1.5">
-            <div className="h-14 w-14 animate-pulse rounded-xl bg-white/80" />
-            <div className="h-2.5 w-12 animate-pulse rounded bg-[#EBD8FF]/70" />
+            <div className="h-12 w-12 animate-pulse rounded-xl bg-[#F5EEFF]" />
+            <div className="h-2.5 w-10 animate-pulse rounded bg-[#EBD8FF]/70" />
           </div>
         ))}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 h-20 w-full animate-pulse rounded-2xl bg-[#F8EEFF]" />
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="overflow-hidden rounded-[14px] border border-[#EBD8FF]/80 bg-white p-1.5"
+            className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-2"
           >
-            <div className="aspect-square animate-pulse rounded-[10px] bg-[#F4EBFF]" />
+            <div className="aspect-square animate-pulse rounded-xl bg-[#F4EBFF]" />
             <div className="mt-2 h-3.5 w-4/5 animate-pulse rounded bg-[#F4EBFF]" />
             <div className="mt-1.5 h-3.5 w-1/2 animate-pulse rounded bg-[#F4EBFF]" />
           </div>

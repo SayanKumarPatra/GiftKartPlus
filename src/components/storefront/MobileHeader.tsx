@@ -18,6 +18,7 @@ import { BrandLogo } from '../ui/BrandLogo';
 import { NotificationBell } from './NotificationBell';
 import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useStoreSettings } from '../../hooks/useStoreData';
 import type { TranslationKey } from '../../i18n/translations';
 
 interface MobileHeaderProps {
@@ -33,6 +34,7 @@ interface DrawerMainLink {
 const MOBILE_DRAWER_MAIN_LINKS: DrawerMainLink[] = [
   { labelKey: 'home', to: '/', Icon: Home },
   { labelKey: 'myOrders', to: '/my-orders', Icon: Package },
+  { labelKey: 'wishlist', to: '/wishlist', Icon: Heart },
   { labelKey: 'savedAddresses', to: '/addresses', Icon: MapPin },
   { labelKey: 'language', to: '/account?tab=language', Icon: Globe },
   { labelKey: 'aboutUs', to: '/about', Icon: Info },
@@ -49,8 +51,9 @@ const MOBILE_DRAWER_POLICY_LINKS: { labelKey: TranslationKey; to: string }[] = [
 
 export function MobileHeader(_props: MobileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { itemCount, wishlistIds } = useCart();
+  const { itemCount } = useCart();
   const { t } = useLanguage();
+  const { data: settings } = useStoreSettings();
   const location = useLocation();
 
   useEffect(() => {
@@ -58,65 +61,61 @@ export function MobileHeader(_props: MobileHeaderProps) {
   }, [location.pathname, location.search]);
 
   const isHome = location.pathname === '/';
+  const isPurpleHeroMode =
+    isHome && settings?.banner?.mobileBannerMode === 'ANIMATED_HERO';
 
   return (
     <>
       <header
-        className={`sticky top-0 z-40 grid h-[56px] w-full grid-cols-[100px_minmax(0,1fr)_100px] items-center px-2 backdrop-blur-md min-[380px]:grid-cols-[108px_minmax(0,1fr)_108px] lg:hidden ${
-          isHome
-            ? 'border-b border-transparent bg-[#FDE4EC]/95'
-            : 'border-b border-[#EFE3FF]/80 bg-white/96'
+        className={`sticky top-0 z-40 flex h-[56px] w-full items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
+          isPurpleHeroMode
+            ? 'border-b border-transparent bg-[#3B0778]/96 backdrop-blur-md'
+            : isHome
+              ? 'border-b border-transparent bg-white/98 backdrop-blur-md'
+              : 'border-b border-[#EFE3FF]/90 bg-white/98 backdrop-blur-md'
         }`}
       >
-        {/* Left: Hamburger Menu */}
-        <div className="flex items-center justify-start">
+        {/* Left: Hamburger Menu + GiftKart Brand Logo */}
+        <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t('menu')}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4B148C] transition-colors active:bg-[#EBD8FF]/50"
+            className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-colors ${
+              isPurpleHeroMode
+                ? 'text-white active:bg-white/15'
+                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
+            }`}
           >
-            <Menu className="h-[22px] w-[22px] stroke-[2]" />
+            <Menu className="h-[22px] w-[22px] stroke-[2.1]" />
           </button>
-        </div>
 
-        {/* Center: Visually Centered Official GiftKart Logo */}
-        <div className="flex min-w-0 items-center justify-center overflow-hidden">
           <Link
             to="/"
             aria-label="GiftKart Home"
-            className="inline-flex max-w-full items-center justify-center"
+            className="inline-flex min-w-0 items-center"
           >
-            <BrandLogo size="sm" />
+            <BrandLogo size="sm" inverted={isPurpleHeroMode} />
           </Link>
         </div>
 
-        {/* Right: Exact Order — Wishlist -> Notification Bell -> Add to Cart */}
-        <div className="flex items-center justify-end gap-0.5">
-          <Link
-            to="/wishlist"
-            aria-label={`${t('wishlist')} (${wishlistIds.length})`}
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B148C] transition-colors active:bg-[#EBD8FF]/50"
-          >
-            <Heart className="h-[19px] w-[19px] stroke-[1.9]" />
-            {wishlistIds.length > 0 && (
-              <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#FF4D8D] px-0.5 text-[8.5px] font-bold tabular-nums text-white">
-                {wishlistIds.length}
-              </span>
-            )}
-          </Link>
-
-          <NotificationBell variant="mobile" />
+        {/* Right: Notification Bell + Cart with Count Badge */}
+        <div className="flex shrink-0 items-center gap-1">
+          <NotificationBell variant="mobile" inverted={isPurpleHeroMode} />
 
           <Link
             to="/cart"
             aria-label={`${t('cart')} (${itemCount})`}
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B148C] transition-colors active:bg-[#EBD8FF]/50"
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+              isPurpleHeroMode
+                ? 'text-white active:bg-white/15'
+                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
+            }`}
           >
-            <ShoppingCart className="h-[19px] w-[19px] stroke-[1.9]" />
+            <ShoppingCart className="h-[20px] w-[20px] stroke-[2]" />
             {itemCount > 0 && (
-              <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#FF4D8D] px-0.5 text-[8.5px] font-bold tabular-nums text-white">
-                {itemCount}
+              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 text-[9.5px] font-extrabold tabular-nums text-white shadow-xs">
+                {itemCount > 99 ? '99+' : itemCount}
               </span>
             )}
           </Link>
@@ -127,7 +126,7 @@ export function MobileHeader(_props: MobileHeaderProps) {
       {menuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
           <div
-            className="fixed inset-0 bg-[#2B0B4E]/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#2B0B4E]/40 backdrop-blur-xs"
             onClick={() => setMenuOpen(false)}
           />
           <div className="relative flex h-full w-[280px] max-w-[82vw] flex-col rounded-r-2xl bg-white shadow-[12px_0_32px_-12px_rgba(43,11,78,0.28)]">
@@ -138,7 +137,7 @@ export function MobileHeader(_props: MobileHeaderProps) {
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label={t('close')}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#4B148C] ring-1 ring-[#EBD8FF] transition-colors active:bg-[#EFE2FF]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/85 text-[#4B148C] ring-1 ring-[#EBD8FF] transition-colors active:bg-[#EFE2FF]"
               >
                 <X className="h-4 w-4 stroke-[2.2]" />
               </button>

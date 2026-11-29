@@ -28,12 +28,15 @@ export interface Coupon {
   createdAt: string;
 }
 
+export type MobileBannerMode = 'SLIDING_BANNER' | 'ANIMATED_HERO';
+
 export interface StoreBanner {
   enabled: boolean;
   headline: string;
   subheadline: string;
   ctaLabel: string;
   ctaHref: string;
+  mobileBannerMode?: MobileBannerMode;
 }
 
 export interface HeroSlide {

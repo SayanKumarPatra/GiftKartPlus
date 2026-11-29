@@ -478,6 +478,132 @@ html[lang="bn"] .tabular-nums {
   animation: gk-wind-streak 0.8s ease-out 0.25s infinite;
 }
 
+/* Mobile Premium 3D Animated Hero (GPU Compositor-Only Animations) */
+@keyframes gk-hero-float-main {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.012);
+  }
+}
+
+@keyframes gk-hero-float-mug {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(2deg);
+  }
+}
+
+@keyframes gk-hero-float-mini {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(4deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0) rotate(-4deg);
+  }
+}
+
+@keyframes gk-hero-heart-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes gk-hero-sparkle-twinkle {
+  0%, 100% {
+    transform: scale(0.65) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+@keyframes gk-hero-rays-breathe {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(1.08) rotate(8deg);
+    opacity: 0.65;
+  }
+}
+
+@keyframes gk-hero-trail-sweep {
+  0% {
+    stroke-dashoffset: 240;
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -240;
+    opacity: 0.2;
+  }
+}
+
+@keyframes gk-hero-platform-glow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+}
+
+.gk-hero-float-main {
+  animation: gk-hero-float-main 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gk-hero-float-mug {
+  animation: gk-hero-float-mug 4.2s ease-in-out 0.35s infinite;
+  will-change: transform;
+}
+
+.gk-hero-float-mini {
+  animation: gk-hero-float-mini 3.8s ease-in-out 0.15s infinite;
+  will-change: transform;
+}
+
+.gk-hero-heart {
+  animation: gk-hero-heart-float 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.gk-hero-sparkle {
+  animation: gk-hero-sparkle-twinkle 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.gk-hero-rays {
+  animation: gk-hero-rays-breathe 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.gk-hero-trail {
+  stroke-dasharray: 90 150;
+  animation: gk-hero-trail-sweep 5.2s linear infinite;
+}
+
+.gk-hero-platform {
+  animation: gk-hero-platform-glow 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

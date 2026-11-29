@@ -82,12 +82,13 @@ SELECT
     ELSE 'Unpaid'
   END,
   CASE
-    WHEN COALESCE((o.payment_details ->> 'collectedAmountInr')::numeric, 0) > 0
+    WHEN NULLIF(TRIM(COALESCE(o.payment_details ->> 'collectedAmountInr', '')), '') ~ '^[0-9]+(\.[0-9]+)?$'
+      AND (o.payment_details ->> 'collectedAmountInr')::numeric > 0
       THEN (o.payment_details ->> 'collectedAmountInr')::numeric
     ELSE GREATEST(0, COALESCE(o.grand_total_inr, 0))
   END,
   CASE
-    WHEN NULLIF(o.payment_details ->> 'collectionDate', '') IS NOT NULL
+    WHEN COALESCE(o.payment_details ->> 'collectionDate', '') ~ '^\d{4}-\d{2}-\d{2}'
       THEN (o.payment_details ->> 'collectionDate')::timestamptz
     WHEN UPPER(COALESCE(o.payment_status, '')) IN ('PAID', 'SUCCESS') THEN o.created_at
     ELSE NULL

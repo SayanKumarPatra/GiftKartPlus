@@ -21,6 +21,7 @@ import {
 
 interface NotificationBellProps {
   variant: 'mobile' | 'desktop';
+  inverted?: boolean;
 }
 
 interface CombinedNotificationItem {
@@ -32,7 +33,7 @@ interface CombinedNotificationItem {
   orderNumber?: string;
 }
 
-export function NotificationBell({ variant }: NotificationBellProps) {
+export function NotificationBell({ variant, inverted = false }: NotificationBellProps) {
   const { customerAccount } = useAuth();
   const { data: activeStoreNotifications } = useStoreNotifications(false);
   const { data: orderNotifications } = useCustomerOrderNotifications(
@@ -191,7 +192,9 @@ export function NotificationBell({ variant }: NotificationBellProps) {
         aria-expanded={open}
         className={
           variant === 'mobile'
-            ? 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#4B148C] transition-colors active:bg-[#EBD8FF]/50'
+            ? inverted
+              ? 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white transition-colors active:bg-white/15'
+              : 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50'
             : 'group relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#6A11CB] transition-colors hover:bg-[#FAF5FF] hover:text-[#FF4D8D]'
         }
       >

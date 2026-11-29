@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -6,15 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
+  PlayCircle,
   Plus,
   Save,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
-import type { HeroSlide } from '../../types';
+import type { HeroSlide, MobileBannerMode } from '../../types';
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -23,6 +27,7 @@ import {
   AdminToggleSwitch,
   readImageFileAsDataUrl,
 } from '../../components/admin/AdminSharedUI';
+import { MobileAnimatedHero } from '../../components/storefront/MobileAnimatedHero';
 
 interface BannerDraft {
   id: string;
@@ -54,6 +59,15 @@ export function AdminBannerPage() {
   const { data: settings } = useStoreSettings();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const savedBannerMode: MobileBannerMode =
+    settings?.banner?.mobileBannerMode === 'ANIMATED_HERO'
+      ? 'ANIMATED_HERO'
+      : 'SLIDING_BANNER';
+
+  const [selectedMode, setSelectedMode] = useState<MobileBannerMode>(savedBannerMode);
+  const [savingMode, setSavingMode] = useState(false);
+  const [showModePreview, setShowModePreview] = useState(true);
+
   const [previewIdx, setPreviewIdx] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [draft, setDraft] = useState<BannerDraft>(EMPTY_BANNER);
@@ -61,6 +75,11 @@ export function AdminBannerPage() {
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<HeroSlide | null>(null);
   const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
+
+  // Keep draft mode synced whenever live settings load/update from Supabase
+  useEffect(() => {
+    setSelectedMode(savedBannerMode);
+  }, [savedBannerMode]);
 
   const slides = useMemo(() => {
     const raw = Array.isArray(settings?.heroSlides) ? settings.heroSlides : [];
@@ -75,14 +94,52 @@ export function AdminBannerPage() {
   const safePreviewIdx =
     activeSlides.length > 0 ? previewIdx % activeSlides.length : 0;
   const activePreview = activeSlides[safePreviewIdx];
+  const hasUnsavedModeChange = selectedMode !== savedBannerMode;
 
   function showNotice(message: string, tone: 'success' | 'error' = 'success') {
     setToast({ message, tone });
     window.setTimeout(() => setToast(null), 3500);
   }
 
+  function handleSelectMode(nextMode: MobileBannerMode) {
+    setSelectedMode(nextMode);
+  }
+
+  async function handleSaveBannerMode() {
+    setSavingMode(true);
+    try {
+      const latestSettings = await services.settings.getSettings();
+      await services.settings.updateSettings({
+        ...latestSettings,
+        banner: {
+          ...latestSettings.banner,
+          mobileBannerMode: selectedMode,
+        },
+      });
+      await services.adminAuth.logActivity(
+        `Switched Mobile Banner Mode to ${
+          selectedMode === 'ANIMATED_HERO'
+            ? 'Premium 3D Animated Hero'
+            : 'Traditional Sliding Banner'
+        }`,
+        'Banner Settings'
+      );
+      showNotice(
+        selectedMode === 'ANIMATED_HERO'
+          ? 'Saved! Mobile Homepage now displays Premium 3D Animated Hero (Purple Theme).'
+          : 'Saved! Mobile Homepage now displays Traditional Sliding Banner (Light Theme).'
+      );
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Unable to save banner mode.',
+        'error'
+      );
+    } finally {
+      setSavingMode(false);
+    }
+  }
+
   async function persistSlides(nextSlides: HeroSlide[], activityLabel: string) {
-    // Always fetch latest settings before writing so rapid back-to-back banner additions never overwrite each other
     const currentSettings = await services.settings.getSettings();
     const reindexed = nextSlides.map((s, idx) => ({
       ...s,
@@ -253,14 +310,268 @@ export function AdminBannerPage() {
   const isEditingExisting = slides.some((s) => s.id === draft.id);
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Live Storefront Slider Preview */}
+      {/* =====================================================================
+          MOBILE HOMEPAGE BANNER SETTINGS (MUTUALLY EXCLUSIVE DUAL MODE CONTROL)
+         ===================================================================== */}
+      <section
+        aria-labelledby="admin-banner-mode-heading"
+        className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_10px_26px_-14px_rgba(106,17,203,0.22)]"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2
+              id="admin-banner-mode-heading"
+              className="text-[15px] font-extrabold text-[#1E1035]"
+            >
+              Banner Settings (Mobile Homepage Mode)
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-[#685782]">
+              Active live mode:{' '}
+              <span className="font-extrabold text-[#6A11CB]">
+                {savedBannerMode === 'ANIMATED_HERO'
+                  ? 'Premium 3D Animated Hero (Purple Theme)'
+                  : 'Traditional Sliding Banner (Light Theme)'}
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowModePreview((prev) => !prev)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2D1FA] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF]"
+          >
+            {showModePreview ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" />
+                <span>Hide Preview</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" />
+                <span>Show Preview</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Mutually Exclusive Option Cards (Turning one ON automatically turns the other OFF) */}
+        <div
+          role="radiogroup"
+          aria-label="Mobile Homepage Banner Mode"
+          className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+        >
+          {/* Option 1: Traditional Sliding Banner */}
+          <div
+            role="radio"
+            aria-checked={selectedMode === 'SLIDING_BANNER'}
+            tabIndex={0}
+            onClick={() => handleSelectMode('SLIDING_BANNER')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSelectMode('SLIDING_BANNER');
+              }
+            }}
+            className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 transition-all ${
+              selectedMode === 'SLIDING_BANNER'
+                ? 'border-emerald-400 bg-emerald-50/75 shadow-[0_6px_16px_-10px_rgba(16,185,129,0.35)]'
+                : 'border-[#EFE3FF] bg-[#FCFAFF] hover:border-[#D7C0F7]'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  selectedMode === 'SLIDING_BANNER'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#F3E8FF] text-[#6A11CB]'
+                }`}
+              >
+                <ImageIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-[#1E1035]">
+                  Traditional Sliding Banner
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-[#5D4C75]">
+                  Normal Light Theme · Rotates your uploaded banners
+                </p>
+              </div>
+            </div>
+
+            <div onClick={(e) => e.stopPropagation()}>
+              <AdminToggleSwitch
+                checked={selectedMode === 'SLIDING_BANNER'}
+                onChange={(checked) =>
+                  handleSelectMode(checked ? 'SLIDING_BANNER' : 'ANIMATED_HERO')
+                }
+                label="Enable Traditional Sliding Banner"
+              />
+            </div>
+          </div>
+
+          {/* Option 2: Premium 3D Animated Hero */}
+          <div
+            role="radio"
+            aria-checked={selectedMode === 'ANIMATED_HERO'}
+            tabIndex={0}
+            onClick={() => handleSelectMode('ANIMATED_HERO')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSelectMode('ANIMATED_HERO');
+              }
+            }}
+            className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 transition-all ${
+              selectedMode === 'ANIMATED_HERO'
+                ? 'border-[#6A11CB] bg-[#F5ECFF] shadow-[0_6px_16px_-10px_rgba(106,17,203,0.35)]'
+                : 'border-[#EFE3FF] bg-[#FCFAFF] hover:border-[#D7C0F7]'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  selectedMode === 'ANIMATED_HERO'
+                    ? 'bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white'
+                    : 'bg-[#F3E8FF] text-[#6A11CB]'
+                }`}
+              >
+                <PlayCircle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-[#1E1035]">
+                  Premium 3D Animated Hero
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-[#5D4C75]">
+                  Deep Purple Theme · Full-width 3D animated hero
+                </p>
+              </div>
+            </div>
+
+            <div onClick={(e) => e.stopPropagation()}>
+              <AdminToggleSwitch
+                checked={selectedMode === 'ANIMATED_HERO'}
+                onChange={(checked) =>
+                  handleSelectMode(checked ? 'ANIMATED_HERO' : 'SLIDING_BANNER')
+                }
+                label="Enable Premium 3D Animated Hero"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Live Interactive Mobile Mode Preview */}
+        {showModePreview && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-[#E5D5FA] bg-[#FAF7FF]">
+            <div className="flex items-center justify-between border-b border-[#EFE3FF] px-3 py-2 text-[11px] font-bold text-[#594A6B]">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#6A11CB]" />
+                <span>
+                  Mobile Live Preview:{' '}
+                  {selectedMode === 'ANIMATED_HERO'
+                    ? 'Mode 2 · Purple 3D Animated Hero'
+                    : 'Mode 1 · Light Traditional Sliding Banner'}
+                </span>
+              </span>
+              {hasUnsavedModeChange && (
+                <span className="text-[10.5px] font-extrabold text-[#C81E68]">
+                  Unsaved Preview
+                </span>
+              )}
+            </div>
+
+            <div className="p-3">
+              <div className="mx-auto max-w-[360px] overflow-hidden rounded-2xl border border-[#DFCEF7] bg-white shadow-sm">
+                {selectedMode === 'ANIMATED_HERO' ? (
+                  <div
+                    style={{
+                      background:
+                        'linear-gradient(180deg, #3B0778 0%, #580FB8 42%, #3D087D 82%, #2B0464 100%)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between px-3 pt-2.5 pb-1 text-[10px] font-bold text-white">
+                      <span>GiftKart</span>
+                      <span className="text-[#EBD8FF]">Deliver to Durgapur, WB</span>
+                    </div>
+                    <div className="px-3 pb-1.5">
+                      <div className="flex h-7 items-center rounded-full bg-white px-2.5 text-[10px] text-[#7D708E]">
+                        Search for gifts, mugs, t-shirts, keychains...
+                      </div>
+                    </div>
+                    <MobileAnimatedHero preview />
+                  </div>
+                ) : (
+                  <div className="bg-white p-2.5">
+                    <div className="flex items-center justify-between pb-1.5 text-[10px] font-bold text-[#1E1035]">
+                      <span className="text-[#6A11CB]">GiftKart</span>
+                      <span className="text-[#685782]">Deliver to Durgapur, WB</span>
+                    </div>
+                    <div className="mb-2 flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
+                      Search for gifts, mugs, t-shirts, keychains...
+                    </div>
+                    {activePreview ? (
+                      <div className="aspect-[2.15/1] w-full overflow-hidden rounded-xl bg-[#F4EAFF]">
+                        <img
+                          src={activePreview.imageUrl}
+                          alt="Active sliding banner preview"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex aspect-[2.15/1] w-full flex-col items-center justify-center rounded-xl bg-gradient-to-r from-[#FFF0F6] to-[#F3E8FF] text-center">
+                        <p className="text-xs font-extrabold text-[#4B148C]">
+                          Special Gift Collection
+                        </p>
+                        <p className="text-[10px] text-[#685782]">
+                          Upload banners below to rotate in Light Mode
+                        </p>
+                      </div>
+                    )}
+                    <div className="mt-2 flex justify-center gap-1">
+                      <span className="h-1.5 w-4 rounded-full bg-[#6A11CB]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#D6C6EC]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#D6C6EC]" />
+                    </div>
+                  </div>
+                )}
+
+                {/* Straight Flat Transition into White Category Strip */}
+                <div className="border-t border-[#F4ECFF] bg-white px-3 py-2">
+                  <p className="text-[10px] font-extrabold text-[#1E1035]">
+                    Shop by Category · Gift Wrapping · Today&apos;s Deals
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Save Changes Action Row */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F2E9FF] pt-3">
+          <p className="text-[11px] font-medium text-[#685782]">
+            Only one mode runs at a time. Desktop version stays unchanged.
+          </p>
+          <button
+            type="button"
+            disabled={savingMode || !hasUnsavedModeChange}
+            onClick={() => void handleSaveBannerMode()}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] px-4 text-xs font-extrabold text-white shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{savingMode ? 'Saving...' : 'Save Changes'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          EXISTING SLIDING BANNER MANAGEMENT (100% PRESERVED)
+         ===================================================================== */}
       <div className="rounded-2xl border border-[#EBD8FF] bg-white p-3 shadow-[0_8px_20px_-14px_rgba(106,17,203,0.2)]">
         {activePreview ? (
           <div className="relative aspect-[3/1] w-full overflow-hidden rounded-xl bg-[#F4EAFF]">
@@ -321,10 +632,10 @@ export function AdminBannerPage() {
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div>
             <h2 className="text-[14.5px] font-extrabold text-[#1E1035]">
-              Website Banner (Slider)
+              Sliding Banners Library
             </h2>
             <p className="text-[11.5px] text-[#75648E]">
-              Unlimited banners · Responsive homepage slider
+              Unlimited banners · Used on Desktop &amp; Mobile Sliding Banner Mode
             </p>
           </div>
           <div className="flex items-center gap-2">
