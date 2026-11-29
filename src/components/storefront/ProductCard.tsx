@@ -69,26 +69,26 @@ export const ProductCard = memo(function ProductCard({
 
   return (
     <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#ECE4F5] bg-white shadow-[0_1px_4px_rgba(43,11,78,0.04)] transition-all duration-200 hover:border-[#D7B9FA] hover:shadow-[0_12px_26px_-12px_rgba(106,17,203,0.18)]">
-      {/* Flush Square Product Image + Top-Right Circular Wishlist Toggle */}
+      {/* Flush Product Image (Compact on Mobile, Square on Desktop) */}
       <div className="relative overflow-hidden bg-[#FAF7FD]">
         <Link to={`/product/${product.slug}`} className="block">
           <ProductImage
             src={product.images[0]}
             alt={displayName}
-            aspectClass="aspect-square"
+            aspectClass="aspect-[5/4] lg:aspect-square"
             priority={priority}
           />
         </Link>
 
-        <div className="absolute right-2 top-2 flex flex-col gap-1.5 sm:right-2.5 sm:top-2.5">
+        <div className="absolute right-1.5 top-1.5 flex flex-col gap-1 lg:right-2.5 lg:top-2.5 lg:gap-1.5">
           <button
             type="button"
             onClick={handleWishlistClick}
             aria-label={saved ? t('removeFromWishlist') : t('saveToWishlist')}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#2B0B4E] shadow-xs transition-transform duration-150 hover:scale-105"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#2B0B4E] shadow-xs transition-transform duration-150 hover:scale-105 lg:h-8 lg:w-8"
           >
             <Heart
-              className={`h-4 w-4 ${
+              className={`h-3.5 w-3.5 lg:h-4 lg:w-4 ${
                 saved ? 'fill-[#FF4D8D] text-[#FF4D8D]' : 'text-[#2B0B4E]'
               }`}
             />
@@ -101,54 +101,54 @@ export const ProductCard = memo(function ProductCard({
               openProductShare(product);
             }}
             aria-label={`${t('share')} ${displayName}`}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs transition-transform duration-150 hover:scale-105 hover:text-[#FF4D8D]"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs transition-transform duration-150 hover:scale-105 hover:text-[#FF4D8D] lg:h-8 lg:w-8"
           >
-            <Share2 className="h-3.5 w-3.5 stroke-[2.2]" />
+            <Share2 className="h-3 w-3 stroke-[2.2] lg:h-3.5 lg:w-3.5" />
           </button>
         </div>
       </div>
 
       {/* Compact Clean Modern E-Commerce Card Body */}
-      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-2 sm:p-2.5' : 'p-2 sm:p-2.5'}`}>
+      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-1.5 lg:p-2.5' : 'p-1.5 lg:p-2.5'}`}>
         {displayCategory && (
-          <p className="truncate text-[10px] font-semibold text-[#6A11CB] sm:text-[10.5px]">
+          <p className="truncate text-[10px] font-semibold text-[#6A11CB] lg:text-[10.5px]">
             {displayCategory}
           </p>
         )}
 
         <Link
           to={`/product/${product.slug}`}
-          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.28] text-[#1E1035] transition-colors hover:text-[#6A11CB] ${
-            compact ? 'text-[12px] sm:text-[12.5px]' : 'text-[12.5px] sm:text-[13.5px]'
+          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.24] text-[#1E1035] transition-colors hover:text-[#6A11CB] lg:leading-[1.28] ${
+            compact ? 'text-[11.5px] lg:text-[12.5px]' : 'text-[11.5px] lg:text-[13.5px]'
           }`}
         >
           {displayName}
         </Link>
 
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1.5">
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
           <div className="flex items-baseline gap-1.5">
             <span
               className={`font-bold tabular-nums text-[#1E1035] ${
-                compact ? 'text-[13.5px] sm:text-[14px]' : 'text-[14.5px] sm:text-[15px]'
+                compact ? 'text-[13px] lg:text-[14px]' : 'text-[13px] lg:text-[15px]'
               }`}
             >
               {formatInr(product.priceInr)}
             </span>
             {(product.compareAtPriceInr ?? 0) > product.priceInr && (
-              <span className="text-[11px] font-medium tabular-nums text-[#8B7AA0] line-through">
+              <span className="text-[10.5px] font-medium tabular-nums text-[#8B7AA0] line-through lg:text-[11px]">
                 {formatInr(product.compareAtPriceInr!)}
               </span>
             )}
           </div>
           {product.stockCount <= 0 && (
-            <span className="text-[10.5px] font-semibold text-[#C81E68] sm:text-[11px]">
+            <span className="text-[10px] font-semibold text-[#C81E68] lg:text-[11px]">
               {t('outOfStock')}
             </span>
           )}
         </div>
 
-        {/* Bottom Full-Width Add to Cart / Go to Cart Button */}
-        <div className={`mt-auto ${compact ? 'pt-1.5' : 'pt-2'}`}>
+        {/* Bottom Full-Width Add to Cart / Go to Cart Button — Desktop Only (Hidden on Mobile) */}
+        <div className={`mt-auto hidden lg:block ${compact ? 'pt-1.5' : 'pt-2'}`}>
           <button
             type="button"
             onClick={handleAddToCart}

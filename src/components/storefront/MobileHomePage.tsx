@@ -2,15 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Check,
-  ChevronDown,
   Heart,
   LocateFixed,
   MapPin,
   Mic,
   Search,
   Share2,
-  ShoppingCart,
   X,
   Zap,
 } from 'lucide-react';
@@ -32,7 +29,7 @@ import {
   MobileAnimatedHero,
   resolveActiveMobileAnimation,
 } from './MobileAnimatedHero';
-import type { MobileBannerMode, Product } from '../../types';
+import type { MobileBannerMode } from '../../types';
 
 interface MobileHeroSlide {
   id: string;
@@ -84,7 +81,7 @@ export function MobileHomePage() {
   const { data: publishedAnimation } = usePublishedMobileAnimation();
   const { data: categories } = useCategories();
   const { data: products, isLoading: productsLoading } = useProducts();
-  const { addToCart, toggleWishlist, isWishlisted } = useCart();
+  const { toggleWishlist, isWishlisted } = useCart();
   const { customerAccount } = useAuth();
   const { t, translateCategory, localizeEntity } = useLanguage();
   const navigate = useNavigate();
@@ -97,16 +94,13 @@ export function MobileHomePage() {
   const [resetTick, setResetTick] = useState(0);
   const [visibleCount, setVisibleCount] = useState(12);
   const [dealCountdown, setDealCountdown] = useState<string>(() => getRemainingDealTime());
-  const [addedProductId, setAddedProductId] = useState<string | null>(null);
-  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [locationPopupOpen, setLocationPopupOpen] = useState(false);
 
   const {
     locationLabel,
     status: locationStatus,
     matchedZone,
-    activeZoneOptions,
     requestCurrentLocation,
-    selectManualLocation,
   } = useDeliveryLocation(settings?.deliveryZones);
 
   const touchStartX = useRef<number | null>(null);
@@ -143,18 +137,6 @@ export function MobileHomePage() {
       }
     };
   }, []);
-
-  const deliveryCityOptions = useMemo(() => {
-    const options = new Set<string>();
-    if (customerAccount?.defaultCity?.trim()) {
-      const city = customerAccount.defaultCity.trim();
-      options.add(city.includes(',') ? city : `${city}, WB`);
-    }
-    for (const opt of activeZoneOptions) {
-      options.add(opt);
-    }
-    return Array.from(options);
-  }, [activeZoneOptions, customerAccount?.defaultCity]);
 
   const heroEntries = useMemo<MobileHeroSlide[]>(() => {
     const sourceSlides = Array.isArray(settings?.heroSlides)
@@ -230,11 +212,6 @@ export function MobileHomePage() {
   function jumpToSlide(idx: number) {
     setActiveSlide(idx);
     setResetTick((tick) => tick + 1);
-  }
-
-  function handleSelectCity(city: string) {
-    selectManualLocation(city);
-    setLocationPickerOpen(false);
   }
 
   function handleTouchStart(e: React.TouchEvent) {
@@ -353,20 +330,6 @@ export function MobileHomePage() {
     toggleWishlist(productId);
   }
 
-  function handleQuickAddToCart(product: Product) {
-    const defaultVariants: Record<string, string> = {};
-    for (const group of product.variants ?? []) {
-      if (group.options.length > 0) {
-        defaultVariants[group.name] = group.options[0];
-      }
-    }
-    addToCart(product, { quantity: 1, selectedVariants: defaultVariants });
-    setAddedProductId(product.id);
-    window.setTimeout(() => {
-      setAddedProductId((current) => (current === product.id ? null : current));
-    }, 1500);
-  }
-
   return (
     <div className="w-full overflow-x-clip bg-white">
       {/* =====================================================================
@@ -386,11 +349,11 @@ export function MobileHomePage() {
             : undefined
         }
       >
-        {/* A. Delivery Location Row (Official Browser Geolocation + Area Check) */}
+        {/* A. Delivery Location Row (Triggers Professional Native-Style Permission Popup) */}
         <div className="px-3 pt-0.5 pb-1">
           <button
             type="button"
-            onClick={() => setLocationPickerOpen(true)}
+            onClick={() => setLocationPopupOpen(true)}
             aria-label="Select delivery location"
             className={`inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] transition-opacity active:opacity-80 ${
               isAnimatedHero ? 'text-white' : 'text-[#1E1B3A]'
@@ -420,11 +383,6 @@ export function MobileHomePage() {
                 Available
               </span>
             )}
-            <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 ${
-                isAnimatedHero ? 'text-[#EBD8FF]' : 'text-[#594A6B]'
-              }`}
-            />
           </button>
         </div>
 
@@ -691,37 +649,37 @@ export function MobileHomePage() {
                     'name',
                     product.translations
                   );
-                  const isAdded = addedProductId === product.id;
 
                   return (
                     <article
                       key={product.id}
-                      className="flex flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_6px_16px_-10px_rgba(106,17,203,0.16)]"
+                      className="flex flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_4px_14px_-10px_rgba(106,17,203,0.16)]"
                     >
                       <div className="relative overflow-hidden rounded-xl bg-[#FAF6FF]">
                         <Link to={`/product/${product.slug}`} className="block">
                           <ProductImage
                             src={product.images[0]}
                             alt={displayName}
-                            aspectClass="aspect-square"
+                            aspectClass="aspect-[5/4]"
+                            fit="contain"
                             priority={idx < 2}
                           />
                         </Link>
 
                         {discountPercent > 0 && (
-                          <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-[#FF4D8D] px-2 py-[3px] text-[9.5px] font-extrabold leading-none text-white shadow-xs">
+                          <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-[#FF4D8D] px-1.5 py-[2px] text-[9px] font-extrabold leading-none text-white shadow-xs">
                             {discountPercent}% OFF
                           </span>
                         )}
 
-                        <div className="absolute right-1.5 top-1.5 flex flex-col gap-1.5">
+                        <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
                           <button
                             type="button"
                             onClick={() => handleWishlistToggle(product.id)}
                             aria-label={
                               saved ? t('removeFromWishlist') : t('saveToWishlist')
                             }
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
+                            className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
                           >
                             <Heart
                               className={`h-3.5 w-3.5 ${
@@ -739,64 +697,43 @@ export function MobileHomePage() {
                               openProductShare(product);
                             }}
                             aria-label={`${t('share')} ${displayName}`}
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
+                            className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
                           >
-                            <Share2 className="h-3.5 w-3.5 stroke-[2.1]" />
+                            <Share2 className="h-3 w-3 stroke-[2.1]" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="flex flex-1 flex-col justify-between pt-1.5">
-                        <Link to={`/product/${product.slug}`} className="block">
-                          <h3 className="line-clamp-2 min-h-[29px] text-[12px] font-bold leading-[1.22] text-[#1E1035]">
-                            {displayName}
-                          </h3>
+                      <Link
+                        to={`/product/${product.slug}`}
+                        className="block px-0.5 pt-1.5 pb-0.5"
+                      >
+                        <h3 className="line-clamp-2 text-[11.5px] font-bold leading-[1.22] text-[#1E1035]">
+                          {displayName}
+                        </h3>
 
-                          <div className="mt-1 flex items-baseline gap-1.5">
-                            <span className="text-[13.5px] font-extrabold tabular-nums text-[#6A11CB]">
-                              {formatInr(product.priceInr)}
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className="text-[13px] font-extrabold tabular-nums text-[#6A11CB]">
+                            {formatInr(product.priceInr)}
+                          </span>
+                          {hasDiscount && (
+                            <span className="text-[10.5px] font-medium tabular-nums text-[#8B7AA0] line-through">
+                              {formatInr(compareAt)}
                             </span>
-                            {hasDiscount && (
-                              <span className="text-[11px] font-medium tabular-nums text-[#8B7AA0] line-through">
-                                {formatInr(compareAt)}
-                              </span>
-                            )}
-                          </div>
-                        </Link>
-
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAddToCart(product)}
-                          className={`mt-1.5 flex min-h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-extrabold transition-all duration-150 active:scale-95 ${
-                            isAdded
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-gradient-to-r from-[#6A11CB] to-[#8C24E3] text-white shadow-[0_6px_14px_-8px_rgba(106,17,203,0.65)]'
-                          }`}
-                        >
-                          {isAdded ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                              <span>Added</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingCart className="h-3.5 w-3.5 stroke-[2.2]" />
-                              <span>{t('addToCart')}</span>
-                            </>
                           )}
-                        </button>
-                      </div>
+                        </div>
+                      </Link>
                     </article>
                   );
                 })}
               </div>
 
               {dealProducts.length > visibleCount && (
-                <div className="mt-3 flex justify-center">
+                <div className="mt-2.5 flex justify-center">
                   <button
                     type="button"
                     onClick={() => setVisibleCount((prev) => prev + 12)}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[#DFC4FF] bg-white px-5 text-xs font-extrabold text-[#6A11CB] shadow-xs transition-colors hover:bg-[#FAF5FF] active:scale-95"
+                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#DFC4FF] bg-white px-5 text-xs font-extrabold text-[#6A11CB] shadow-xs transition-colors hover:bg-[#FAF5FF] active:scale-95"
                   >
                     <span>
                       {t('viewAll')} ({dealProducts.length - visibleCount}+)
@@ -809,76 +746,73 @@ export function MobileHomePage() {
         </section>
       </div>
 
-      {/* Clean Bottom Sheet for Delivery Location Selection */}
-      {locationPickerOpen && (
+      {/* Professional Native-Style Location Permission Popup (Mobile Only — Zero City List) */}
+      {locationPopupOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
+          className="fixed inset-0 z-50 flex items-center justify-center px-5 lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Choose delivery location"
+          aria-labelledby="mobile-location-permission-title"
         >
           <div
-            className="fixed inset-0 bg-[#1E1035]/45 backdrop-blur-xs"
-            onClick={() => setLocationPickerOpen(false)}
+            className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
+            onClick={() => setLocationPopupOpen(false)}
           />
-          <div className="relative z-10 w-full max-w-[480px] rounded-t-3xl bg-white px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl">
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#DFD2F2]" />
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-[15px] font-extrabold text-[#1E1035]">
-                Choose Delivery Location
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLocationPickerOpen(false)}
-                aria-label="Close location picker"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5ECFF] text-[#6A11CB]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          <div className="relative z-10 w-full max-w-[330px] overflow-hidden rounded-3xl border border-[#EFE3FF] bg-white px-5 pt-5 pb-4 text-center shadow-[0_24px_54px_-16px_rgba(43,11,78,0.45)]">
+            <button
+              type="button"
+              onClick={() => setLocationPopupOpen(false)}
+              aria-label="Close location permission dialog"
+              className="absolute right-3 top-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
+            >
+              <X className="h-3.5 w-3.5 stroke-[2.4]" />
+            </button>
+
+            <div className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.55)]">
+              <MapPin className="h-6 w-6 stroke-[2.2]" />
             </div>
 
-            <div className="space-y-2">
+            <h3
+              id="mobile-location-permission-title"
+              className="mt-3 text-[16px] font-extrabold tracking-tight text-[#1E1035]"
+            >
+              Allow Location Access
+            </h3>
+
+            <p className="mt-1.5 text-[12px] leading-relaxed text-[#5D4C75]">
+              Allow GiftKart to detect your current location automatically so we can show accurate delivery availability for your area.
+            </p>
+
+            {locationStatus === 'denied' && (
+              <p className="mt-2 rounded-xl bg-[#FAF5FF] px-3 py-1.5 text-[11px] font-medium text-[#6A11CB]">
+                Location access was previously blocked. Tap Allow below or enable it in your browser settings.
+              </p>
+            )}
+
+            <div className="mt-4 space-y-2">
               <button
                 type="button"
                 onClick={() => {
+                  setLocationPopupOpen(false);
                   requestCurrentLocation(true);
-                  setLocationPickerOpen(false);
                 }}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6A11CB] px-3.5 text-[13px] font-bold text-white shadow-xs transition-colors active:bg-[#540CA6]"
+                className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#8C24E3] px-4 text-[13px] font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(106,17,203,0.65)] transition-transform active:scale-[0.98]"
               >
                 <LocateFixed className="h-4 w-4 shrink-0" />
                 <span>
                   {locationStatus === 'detecting'
-                    ? 'Detecting Current Location...'
-                    : 'Use Current Location'}
+                    ? 'Detecting Location...'
+                    : 'Allow Location Access'}
                 </span>
               </button>
 
-              {deliveryCityOptions.length > 0 && (
-                <div className="space-y-1.5 pt-1">
-                  {deliveryCityOptions.map((city) => {
-                    const active = city === locationLabel;
-                    return (
-                      <button
-                        key={city}
-                        type="button"
-                        onClick={() => handleSelectCity(city)}
-                        className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 text-left text-[13px] font-bold transition-colors ${
-                          active
-                            ? 'border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB]'
-                            : 'border-[#EFE3FF] bg-white text-[#1E1B3A] active:bg-[#FAF6FF]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 shrink-0 text-[#FF4D8D]" />
-                          <span>{city}</span>
-                        </span>
-                        {active && <Check className="h-4 w-4 text-[#6A11CB]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setLocationPopupOpen(false)}
+                className="flex min-h-[36px] w-full cursor-pointer items-center justify-center rounded-xl text-[12px] font-bold text-[#6E5B85] transition-colors active:bg-[#F8F2FF]"
+              >
+                Not Now
+              </button>
             </div>
           </div>
         </div>

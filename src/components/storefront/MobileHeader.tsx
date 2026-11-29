@@ -97,21 +97,20 @@ export function MobileHeader(_props: MobileHeaderProps) {
           </Link>
         </div>
 
-        {/* Right: Notification Bell + Help Option */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Right: Notification Bell + Help Icon Only */}
+        <div className="flex shrink-0 items-center gap-0.5">
           <NotificationBell variant="mobile" inverted={isPurpleHeroMode} />
 
           <Link
             to="/contact"
             aria-label="Help and Support"
-            className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold transition-colors ${
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
               isPurpleHeroMode
-                ? 'border border-white/25 bg-white/14 text-white active:bg-white/25'
-                : 'border border-[#E5D3FF] bg-[#F6EEFF] text-[#4B148C] active:bg-[#EAD9FF]'
+                ? 'text-white active:bg-white/15'
+                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
             }`}
           >
-            <HelpCircle className="h-[15px] w-[15px] shrink-0 stroke-[2.2]" />
-            <span>Help</span>
+            <HelpCircle className="h-[19px] w-[19px] stroke-[1.9]" />
           </Link>
         </div>
       </header>

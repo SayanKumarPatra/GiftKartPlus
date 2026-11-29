@@ -226,12 +226,12 @@ export function StorefrontFooter() {
         </div>
       </div>
 
-      {/* COMPACT TWO-COLUMN MOBILE FOOTER (Normal Mobile < 900px — Home Page Only) */}
+      {/* COMPACT & FLAT TWO-COLUMN MOBILE FOOTER (Mobile Only < 900px — Home Page Only) */}
       {isHome && (
       <>
-      <div className="bg-gradient-to-br from-[#F5E8FF] via-[#F2E3FF] to-[#EFE0FF] px-2.5 py-3 lg:hidden">
-        <div className="grid grid-cols-[minmax(0,41%)_1px_minmax(0,59%)] items-center gap-2">
-          {/* Left Column: Official GiftKart Logo (with Tagline) + 3 Social Icons Only */}
+      <div className="bg-gradient-to-br from-[#F5E8FF] via-[#F2E3FF] to-[#EFE0FF] px-2.5 py-2 lg:hidden">
+        <div className="grid grid-cols-[minmax(0,40%)_1px_minmax(0,60%)] items-center gap-1.5">
+          {/* Left Column: Official GiftKart Logo + 3 Compact Social Icons */}
           <div className="flex flex-col items-center justify-center text-center">
             <Link
               to="/"
@@ -248,46 +248,46 @@ export function StorefrontFooter() {
                     img.src = BRAND_ASSETS.logo;
                   }
                 }}
-                className="h-auto w-full max-w-[132px] object-contain select-none min-[390px]:max-w-[146px]"
+                className="h-auto w-full max-w-[104px] object-contain select-none min-[390px]:max-w-[114px]"
               />
             </Link>
 
-            <div className="mt-2.5 flex items-center justify-center gap-2 min-[390px]:gap-2.5">
+            <div className="mt-1.5 flex items-center justify-center gap-1.5 min-[390px]:gap-2">
               <a
                 href={instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GiftKart on Instagram"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-9 min-[390px]:w-9"
+                className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-7 min-[390px]:w-7"
               >
-                <Instagram className="h-4 w-4 stroke-[2.2]" />
+                <Instagram className="h-3.5 w-3.5 stroke-[2.2]" />
               </a>
               <a
                 href={facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GiftKart on Facebook"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1877F2] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-9 min-[390px]:w-9"
+                className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#1877F2] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-7 min-[390px]:w-7"
               >
-                <Facebook className="h-4 w-4 fill-white stroke-white stroke-[1.5]" />
+                <Facebook className="h-3.5 w-3.5 fill-white stroke-white stroke-[1.5]" />
               </a>
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GiftKart on WhatsApp"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#25D366] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-9 min-[390px]:w-9"
+                className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#25D366] text-white shadow-xs transition-transform active:scale-95 min-[390px]:h-7 min-[390px]:w-7"
               >
-                <MessageCircle className="h-4 w-4 stroke-[2.2]" />
+                <MessageCircle className="h-3.5 w-3.5 stroke-[2.2]" />
               </a>
             </div>
           </div>
 
           {/* Thin Vertical Lavender Divider */}
-          <div aria-hidden="true" className="my-1 w-[1px] self-stretch bg-[#C8A8EC]/70" />
+          <div aria-hidden="true" className="my-0.5 w-[1px] self-stretch bg-[#C8A8EC]/70" />
 
-          {/* Right Column: 4 Compact Interactive Accordions */}
-          <div className="min-w-0 space-y-1.5">
+          {/* Right Column: 4 Flat Compact Interactive Accordions */}
+          <div className="min-w-0 space-y-1">
             {[
               { id: 'quick', title: t('quickLinks'), Icon: Link2, links: QUICK_LINKS },
               { id: 'support', title: t('footerSupport'), Icon: Headset, links: SUPPORT_LINKS },
@@ -297,32 +297,32 @@ export function StorefrontFooter() {
               return (
                 <div
                   key={id}
-                  className={`overflow-hidden border border-[#E5D3FF]/90 bg-white/78 shadow-[0_2px_8px_-4px_rgba(106,17,203,0.14)] transition-all ${
-                    isOpen ? 'rounded-2xl' : 'rounded-full'
+                  className={`overflow-hidden border border-[#E5D3FF]/90 bg-white/78 shadow-[0_1px_6px_-4px_rgba(106,17,203,0.14)] transition-all ${
+                    isOpen ? 'rounded-xl' : 'rounded-full'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => toggleGroup(id)}
                     aria-expanded={isOpen}
-                    className="flex min-h-[32px] w-full items-center justify-between gap-1.5 px-2 py-1 text-left"
+                    className="flex min-h-[25px] w-full items-center justify-between gap-1 px-1.5 py-0.5 text-left"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-[#5B11B8] min-[390px]:h-6 min-[390px]:w-6">
-                        <Icon className="h-3 w-3 stroke-[2.1] min-[390px]:h-3.5 min-[390px]:w-3.5" />
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-[#5B11B8] min-[390px]:h-[18px] min-[390px]:w-[18px]">
+                        <Icon className="h-2.5 w-2.5 stroke-[2.1] min-[390px]:h-3 min-[390px]:w-3" />
                       </span>
-                      <span className="truncate text-[11px] font-bold text-[#2B0B4E] min-[390px]:text-[11.5px]">
+                      <span className="truncate text-[10px] font-bold text-[#2B0B4E] min-[390px]:text-[10.5px]">
                         {title}
                       </span>
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 text-[#5B11B8] transition-transform duration-200 ${
+                      className={`h-3 w-3 shrink-0 text-[#5B11B8] transition-transform duration-200 ${
                         isOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <ul className="space-y-1 border-t border-[#EFE3FF] px-3 py-2 text-[11px] font-medium text-[#4A3860]">
+                    <ul className="space-y-0.5 border-t border-[#EFE3FF] px-2.5 py-1.5 text-[10px] font-medium text-[#4A3860]">
                       {links.map((item) => (
                         <li key={item.label}>
                           <Link
@@ -341,45 +341,45 @@ export function StorefrontFooter() {
 
             {/* 4th Accordion: We Deliver To */}
             <div
-              className={`overflow-hidden border border-[#E5D3FF]/90 bg-white/78 shadow-[0_2px_8px_-4px_rgba(106,17,203,0.14)] transition-all ${
-                openMobileGroup === 'deliver' ? 'rounded-2xl' : 'rounded-full'
+              className={`overflow-hidden border border-[#E5D3FF]/90 bg-white/78 shadow-[0_1px_6px_-4px_rgba(106,17,203,0.14)] transition-all ${
+                openMobileGroup === 'deliver' ? 'rounded-xl' : 'rounded-full'
               }`}
             >
               <button
                 type="button"
                 onClick={() => toggleGroup('deliver')}
                 aria-expanded={openMobileGroup === 'deliver'}
-                className="flex min-h-[32px] w-full items-center justify-between gap-1.5 px-2 py-1 text-left"
+                className="flex min-h-[25px] w-full items-center justify-between gap-1 px-1.5 py-0.5 text-left"
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-[#5B11B8] min-[390px]:h-6 min-[390px]:w-6">
-                    <Truck className="h-3 w-3 stroke-[2.1] min-[390px]:h-3.5 min-[390px]:w-3.5" />
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-[#5B11B8] min-[390px]:h-[18px] min-[390px]:w-[18px]">
+                    <Truck className="h-2.5 w-2.5 stroke-[2.1] min-[390px]:h-3 min-[390px]:w-3" />
                   </span>
-                  <span className="truncate text-[11px] font-bold text-[#2B0B4E] min-[390px]:text-[11.5px]">
+                  <span className="truncate text-[10px] font-bold text-[#2B0B4E] min-[390px]:text-[10.5px]">
                     {t('deliveryInfo')}
                   </span>
                 </span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-[#5B11B8] transition-transform duration-200 ${
+                  className={`h-3 w-3 shrink-0 text-[#5B11B8] transition-transform duration-200 ${
                     openMobileGroup === 'deliver' ? 'rotate-180' : ''
                   }`}
                 />
               </button>
               {openMobileGroup === 'deliver' && (
-                <div className="space-y-1 border-t border-[#EFE3FF] px-3 py-2 text-[11px] text-[#4A3860]">
-                  <p className="flex items-center gap-1.5 font-semibold text-[#2B0B4E]">
-                    <MapPin className="h-3 w-3 shrink-0 text-[#FF4D8D]" />
+                <div className="space-y-0.5 border-t border-[#EFE3FF] px-2.5 py-1.5 text-[10px] text-[#4A3860]">
+                  <p className="flex items-center gap-1 font-semibold text-[#2B0B4E]">
+                    <MapPin className="h-2.5 w-2.5 shrink-0 text-[#FF4D8D]" />
                     <span>{officialDeliveryAddress}</span>
                   </p>
                   <a
                     href={`mailto:${supportEmail}`}
-                    className="block break-all text-[10.5px] leading-snug text-[#594A6B] hover:text-[#6A11CB]"
+                    className="block break-all text-[10px] leading-snug text-[#594A6B] hover:text-[#6A11CB]"
                   >
                     {supportEmail}
                   </a>
                   <a
                     href={supportPhoneTel}
-                    className="block text-[10.5px] leading-snug text-[#594A6B] hover:text-[#6A11CB]"
+                    className="block text-[10px] leading-snug text-[#594A6B] hover:text-[#6A11CB]"
                   >
                     {supportPhone}
                   </a>
@@ -390,9 +390,9 @@ export function StorefrontFooter() {
         </div>
       </div>
 
-      {/* Compact Purple Copyright Bar — Mobile Only (< 900px, Home Page Only) */}
-      <div className="bg-[#6A11CB] px-3 py-2 text-center text-[10px] font-medium text-white min-[390px]:text-[10.5px] lg:hidden">
-        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 leading-snug">
+      {/* Compact Flat Purple Copyright Bar — Mobile Only (< 900px, Home Page Only) */}
+      <div className="bg-[#6A11CB] px-2.5 py-1.5 text-center text-[9.5px] font-medium text-white min-[390px]:text-[10px] lg:hidden">
+        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 leading-tight">
           <span>{copyrightText}</span>
           <span className="text-white/55">|</span>
           <span>{t('madeInIndia')} 🇮🇳</span>

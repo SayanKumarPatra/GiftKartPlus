@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Heart, Search, Share2, ShoppingCart } from 'lucide-react';
+import { Heart, Search, Share2 } from 'lucide-react';
 import { useCategories, useProducts } from '../../hooks/useStoreData';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { Product } from '../../types';
 import { formatInr } from '../../utils/format';
 import {
   buildStorefrontCategoryGroups,
@@ -17,9 +15,8 @@ import { openProductShare } from './ProductShareModal';
 export function MobileCategoriesPage() {
   const { data: categories } = useCategories();
   const { data: products, isLoading } = useProducts();
-  const { addToCart, toggleWishlist, isWishlisted } = useCart();
+  const { toggleWishlist, isWishlisted } = useCart();
   const { customerAccount } = useAuth();
-  const { pushToast } = useToast();
   const { t, translateCategory, localizeEntity } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -93,23 +90,6 @@ export function MobileCategoriesPage() {
       return;
     }
     toggleWishlist(productId);
-  }
-
-  function handleAddToCart(e: React.MouseEvent, product: Product) {
-    e.preventDefault();
-    e.stopPropagation();
-    const defaultVariants: Record<string, string> = {};
-    for (const v of product.variants) {
-      if (v.options.length > 0) {
-        defaultVariants[v.name] = v.options[0];
-      }
-    }
-    addToCart(product, { quantity: 1, selectedVariants: defaultVariants });
-    pushToast({
-      title: t('addedToCart'),
-      variant: 'success',
-      compact: true,
-    });
   }
 
   return (
@@ -252,7 +232,7 @@ export function MobileCategoriesPage() {
                     {/* Product Image + Discount Badge + Wishlist Heart */}
                     <Link
                       to={`/product/${product.slug}`}
-                      className="relative block aspect-square w-full overflow-hidden bg-[#FAF6FF]"
+                      className="relative block aspect-[5/4] w-full overflow-hidden bg-[#FAF6FF]"
                     >
                       <img
                         src={product.images[0]}
@@ -269,14 +249,14 @@ export function MobileCategoriesPage() {
                         </span>
                       )}
 
-                      <div className="absolute right-1.5 top-1.5 flex flex-col gap-1.5">
+                      <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
                         <button
                           type="button"
                           onClick={(e) => handleWishlistToggle(e, product.id)}
                           aria-label={
                             wishlisted ? t('removeFromWishlist') : t('saveToWishlist')
                           }
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/92 text-[#6A11CB] shadow-xs active:scale-90"
+                          className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-white/92 text-[#6A11CB] shadow-xs active:scale-90"
                         >
                           <Heart
                             className={`h-3.5 w-3.5 ${
@@ -294,44 +274,33 @@ export function MobileCategoriesPage() {
                             openProductShare(product);
                           }}
                           aria-label={`${t('share')} ${displayName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/92 text-[#6A11CB] shadow-xs active:scale-90"
+                          className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-white/92 text-[#6A11CB] shadow-xs active:scale-90"
                         >
-                          <Share2 className="h-3.5 w-3.5 stroke-[2.1]" />
+                          <Share2 className="h-3 w-3 stroke-[2.1]" />
                         </button>
                       </div>
                     </Link>
 
-                    {/* Product Info + Price + Add to Cart */}
-                    <div className="flex flex-1 flex-col justify-between p-2">
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className="line-clamp-2 text-[11px] font-bold leading-[1.3] text-[#2B0B4E] min-[390px]:text-[11.5px]"
-                      >
+                    {/* Compact Product Info + Price */}
+                    <Link
+                      to={`/product/${product.slug}`}
+                      className="block p-1.5"
+                    >
+                      <p className="line-clamp-2 text-[11px] font-bold leading-[1.22] text-[#2B0B4E] min-[390px]:text-[11.5px]">
                         {displayName}
-                      </Link>
+                      </p>
 
-                      <div className="mt-2 flex items-end justify-between gap-1">
-                        <div className="min-w-0 flex-1 leading-tight">
-                          <p className="truncate text-[12px] font-extrabold tabular-nums text-[#6A11CB] min-[390px]:text-[13px]">
-                            {formatInr(product.priceInr)}
-                          </p>
-                          {hasDiscount && (
-                            <p className="truncate text-[10px] font-medium tabular-nums text-[#8E7DA6] line-through">
-                              {formatInr(product.compareAtPriceInr!)}
-                            </p>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => handleAddToCart(e, product)}
-                          aria-label={`Add ${product.name} to cart`}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] text-white shadow-[0_3px_8px_rgba(106,17,203,0.24)] active:scale-90 min-[390px]:h-[30px] min-[390px]:w-[30px]"
-                        >
-                          <ShoppingCart className="h-3.5 w-3.5 stroke-[2.2]" />
-                        </button>
+                      <div className="mt-1 flex items-baseline gap-1.5">
+                        <span className="truncate text-[12px] font-extrabold tabular-nums text-[#6A11CB] min-[390px]:text-[12.5px]">
+                          {formatInr(product.priceInr)}
+                        </span>
+                        {hasDiscount && (
+                          <span className="truncate text-[10px] font-medium tabular-nums text-[#8E7DA6] line-through">
+                            {formatInr(product.compareAtPriceInr!)}
+                          </span>
+                        )}
                       </div>
-                    </div>
+                    </Link>
                   </article>
                 );
               })}
