@@ -203,7 +203,7 @@ export const CONTACT_MIGRATION_VERSION = 2;
 export const SEED_STORE_SETTINGS: StoreSettings = {
   storeName: 'GiftKart',
   tagline: 'Har Gift Mein Ek Kahani.',
-  logoUrl: '',
+  logoUrl: '/assets/aistudio/GiftKart_Gift_Cart_Logo_604a8052.png',
   maintenanceMode: false,
   currencyCode: 'INR',
   currencySymbol: '₹',

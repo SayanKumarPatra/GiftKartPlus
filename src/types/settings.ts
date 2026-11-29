@@ -30,6 +30,39 @@ export interface Coupon {
 
 export type MobileBannerMode = 'SLIDING_BANNER' | 'ANIMATED_HERO';
 
+export type MobileAnimationFormat =
+  | 'mp4'
+  | 'webm'
+  | 'gif'
+  | 'png'
+  | 'webp'
+  | 'rive'
+  | 'lottie';
+
+export type MobileAnimationStatus = 'DRAFT' | 'PUBLISHED' | 'BACKUP' | 'DISABLED';
+
+export interface MobileAnimationBanner {
+  id: string;
+  fileName: string;
+  storageBucket: string;
+  storagePath: string;
+  publicUrl: string;
+  fileFormat: MobileAnimationFormat;
+  mimeType: string;
+  fileSizeBytes: number;
+  durationSeconds?: number | null;
+  width?: number | null;
+  height?: number | null;
+  videoCodec?: string | null;
+  posterUrl?: string | null;
+  posterStoragePath?: string | null;
+  status: MobileAnimationStatus;
+  uploadedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string | null;
+}
+
 export interface StoreBanner {
   enabled: boolean;
   headline: string;
@@ -37,6 +70,15 @@ export interface StoreBanner {
   ctaLabel: string;
   ctaHref: string;
   mobileBannerMode?: MobileBannerMode;
+  animationMaxSizeMb?: number;
+  activeAnimationId?: string;
+  activeAnimationUrl?: string;
+  activeAnimationFormat?: MobileAnimationFormat;
+  activeAnimationMimeType?: string;
+  activeAnimationPosterUrl?: string | null;
+  activeAnimationWidth?: number | null;
+  activeAnimationHeight?: number | null;
+  activeAnimationUpdatedAt?: string;
 }
 
 export interface HeroSlide {

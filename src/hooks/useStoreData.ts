@@ -9,6 +9,7 @@ import type {
   Coupon,
   DemoOrder,
   GiftWrapConfig,
+  MobileAnimationBanner,
   NewsletterSubscriber,
   OrderNotificationRecord,
   Product,
@@ -20,6 +21,7 @@ import type {
   StoreNotification,
   StoreSettings,
 } from '../types';
+import type { MobileAnimationListResult } from '../services/interfaces';
 
 interface AsyncState<T> {
   data: T;
@@ -147,6 +149,10 @@ const EMPTY_RECENTLY_DELETED: RecentlyDeletedBundle = {
   customers: [],
   orders: [],
   payments: [],
+};
+const EMPTY_MOBILE_ANIMATIONS: MobileAnimationListResult = {
+  items: [],
+  migrationRequired: false,
 };
 
 export function useCategories(includeInactive = false): AsyncState<Category[]> {
@@ -356,4 +362,32 @@ export function useRecentlyDeleted(): AsyncState<RecentlyDeletedBundle> {
     staleTimeMs: 10_000,
     persist: false,
   });
+}
+
+export function usePublishedMobileAnimation(): AsyncState<MobileAnimationBanner | null> {
+  const fetcher = useCallback(() => services.mobileAnimations.getPublishedAnimation(), []);
+  return useAsyncStoreResource<MobileAnimationBanner | null>(
+    fetcher,
+    null,
+    SETTINGS_TOPICS,
+    {
+      cacheKey: 'mobile_animation_banner:published',
+      staleTimeMs: 30_000,
+      persist: true,
+    }
+  );
+}
+
+export function useAdminMobileAnimations(): AsyncState<MobileAnimationListResult> {
+  const fetcher = useCallback(() => services.mobileAnimations.listAllAnimations(), []);
+  return useAsyncStoreResource<MobileAnimationListResult>(
+    fetcher,
+    EMPTY_MOBILE_ANIMATIONS,
+    SETTINGS_TOPICS,
+    {
+      cacheKey: 'mobile_animation_banner:admin_all',
+      staleTimeMs: 10_000,
+      persist: false,
+    }
+  );
 }

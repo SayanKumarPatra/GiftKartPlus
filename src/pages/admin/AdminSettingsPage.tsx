@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useStoreSettings } from '../../hooks/useStoreData';
+import { BRAND_ASSETS } from '../../config/appConfig';
 import { services } from '../../services/registry';
 import type { StoreSettings } from '../../types';
 import {
@@ -302,13 +303,17 @@ export function AdminSettingsPage() {
                     </button>
                   )}
                 </div>
-                {draft.logoUrl && (
+                <div className="mt-2 flex items-center gap-2.5">
                   <img
-                    src={draft.logoUrl}
-                    alt="Custom logo preview"
-                    className="mt-2 h-11 w-auto rounded-lg border border-[#EFE3FF] bg-[#FAF6FF] p-1 object-contain"
+                    src={draft.logoUrl?.trim() || BRAND_ASSETS.logo}
+                    alt="Active GiftKart logo preview"
+                    referrerPolicy="no-referrer"
+                    className="h-11 w-auto rounded-lg border border-[#EFE3FF] bg-white px-2 py-1 object-contain"
                   />
-                )}
+                  <span className="text-[11px] font-semibold text-[#685782]">
+                    {draft.logoUrl?.trim() ? 'Custom Logo Active' : 'Official GiftKart Logo Active'}
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center justify-between rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] p-3">

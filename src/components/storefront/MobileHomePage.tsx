@@ -19,6 +19,7 @@ import {
 import {
   useCategories,
   useProducts,
+  usePublishedMobileAnimation,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { useCart } from '../../context/CartContext';
@@ -31,7 +32,10 @@ import {
   isProductPersonalized,
 } from '../../utils/storefrontHelpers';
 import { openProductShare } from './ProductShareModal';
-import { MobileAnimatedHero } from './MobileAnimatedHero';
+import {
+  MobileAnimatedHero,
+  resolveActiveMobileAnimation,
+} from './MobileAnimatedHero';
 import type { MobileBannerMode, Product } from '../../types';
 import giftWrapHandsImg from '../../assets/images/mobile_gift_wrap_hands_1795934761907.jpg';
 
@@ -84,6 +88,7 @@ interface SpeechRecognitionInstanceLike {
 
 export function MobileHomePage() {
   const { data: settings } = useStoreSettings();
+  const { data: publishedAnimation } = usePublishedMobileAnimation();
   const { data: categories } = useCategories();
   const { data: products, isLoading: productsLoading } = useProducts();
   const { addToCart, toggleWishlist, isWishlisted } = useCart();
@@ -121,6 +126,11 @@ export function MobileHomePage() {
       ? 'ANIMATED_HERO'
       : 'SLIDING_BANNER';
   const isAnimatedHero = bannerMode === 'ANIMATED_HERO';
+
+  const activeMobileAnimation = useMemo(
+    () => resolveActiveMobileAnimation(publishedAnimation, settings?.banner),
+    [publishedAnimation, settings?.banner]
+  );
 
   // Live Today's Deals countdown timer (updates every second)
   useEffect(() => {
@@ -425,7 +435,10 @@ export function MobileHomePage() {
         </div>
 
         {/* B. White Pill Search Bar + Working Voice Microphone */}
-        <section aria-label="Search gifts" className="px-3 pb-2.5">
+        <section
+          aria-label="Search gifts"
+          className={isAnimatedHero ? 'px-3 pb-1.5' : 'px-3 pb-2.5'}
+        >
           <form
             onSubmit={handleSearchSubmit}
             role="search"
@@ -489,7 +502,7 @@ export function MobileHomePage() {
 
         {/* C. MUTUALLY EXCLUSIVE BANNER PRESENTATION (NEVER BOTH AT ONCE!) */}
         {isAnimatedHero ? (
-          <MobileAnimatedHero />
+          <MobileAnimatedHero animation={activeMobileAnimation} />
         ) : (
           <section aria-label="Promotional offers" className="px-3 pt-0.5 pb-3">
             {heroEntries.length > 0 ? (

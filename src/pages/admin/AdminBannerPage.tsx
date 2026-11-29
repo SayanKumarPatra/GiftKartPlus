@@ -16,7 +16,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useStoreSettings } from '../../hooks/useStoreData';
+import { usePublishedMobileAnimation, useStoreSettings } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import type { HeroSlide, MobileBannerMode } from '../../types';
 import {
@@ -27,7 +27,12 @@ import {
   AdminToggleSwitch,
   readImageFileAsDataUrl,
 } from '../../components/admin/AdminSharedUI';
-import { MobileAnimatedHero } from '../../components/storefront/MobileAnimatedHero';
+import { AdminAnimationBannerManager } from '../../components/admin/AdminAnimationBannerManager';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import {
+  MobileAnimatedHero,
+  resolveActiveMobileAnimation,
+} from '../../components/storefront/MobileAnimatedHero';
 
 interface BannerDraft {
   id: string;
@@ -57,12 +62,18 @@ function createUniqueBannerId(): string {
 
 export function AdminBannerPage() {
   const { data: settings } = useStoreSettings();
+  const { data: publishedAnimation } = usePublishedMobileAnimation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const savedBannerMode: MobileBannerMode =
     settings?.banner?.mobileBannerMode === 'ANIMATED_HERO'
       ? 'ANIMATED_HERO'
       : 'SLIDING_BANNER';
+
+  const activeMobileAnimation = useMemo(
+    () => resolveActiveMobileAnimation(publishedAnimation, settings?.banner),
+    [publishedAnimation, settings?.banner]
+  );
 
   const [selectedMode, setSelectedMode] = useState<MobileBannerMode>(savedBannerMode);
   const [savingMode, setSavingMode] = useState(false);
@@ -495,8 +506,8 @@ export function AdminBannerPage() {
                         'linear-gradient(180deg, #3B0778 0%, #580FB8 42%, #3D087D 82%, #2B0464 100%)',
                     }}
                   >
-                    <div className="flex items-center justify-between px-3 pt-2.5 pb-1 text-[10px] font-bold text-white">
-                      <span>GiftKart</span>
+                    <div className="flex items-center justify-between px-3 pt-2 pb-1.5 text-[10px] font-bold text-white">
+                      <BrandLogo size="xs" inverted />
                       <span className="text-[#EBD8FF]">Deliver to Durgapur, WB</span>
                     </div>
                     <div className="px-3 pb-1.5">
@@ -504,12 +515,16 @@ export function AdminBannerPage() {
                         Search for gifts, mugs, t-shirts, keychains...
                       </div>
                     </div>
-                    <MobileAnimatedHero preview />
+                    <MobileAnimatedHero
+                      preview
+                      animation={activeMobileAnimation}
+                      ignoreReducedMotion
+                    />
                   </div>
                 ) : (
                   <div className="bg-white p-2.5">
                     <div className="flex items-center justify-between pb-1.5 text-[10px] font-bold text-[#1E1035]">
-                      <span className="text-[#6A11CB]">GiftKart</span>
+                      <BrandLogo size="xs" />
                       <span className="text-[#685782]">Deliver to Durgapur, WB</span>
                     </div>
                     <div className="mb-2 flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
@@ -568,6 +583,14 @@ export function AdminBannerPage() {
           </button>
         </div>
       </section>
+
+      {/* =====================================================================
+          DYNAMIC ANIMATION BANNER UPLOAD, PREVIEW, PUBLISH & ROLLBACK SYSTEM
+         ===================================================================== */}
+      <AdminAnimationBannerManager
+        activeMode={savedBannerMode}
+        onNotice={showNotice}
+      />
 
       {/* =====================================================================
           EXISTING SLIDING BANNER MANAGEMENT (100% PRESERVED)

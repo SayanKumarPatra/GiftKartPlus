@@ -1,8 +1,8 @@
-// GiftKart PWA Service Worker v8 — fast Cache-First static bundles/icons,
+// GiftKart PWA Service Worker v9 — fast Cache-First static bundles/icons,
 // Stale-While-Revalidate for public Supabase product media, Network-Only for live APIs & HTML,
 // plus background Web Push notifications.
-const STATIC_CACHE = 'giftkart-static-v8';
-const MEDIA_CACHE = 'giftkart-media-v8';
+const STATIC_CACHE = 'giftkart-static-v9';
+const MEDIA_CACHE = 'giftkart-media-v9';
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 120;
 

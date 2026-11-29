@@ -8,6 +8,7 @@ const supabasePublishableKey = (
 ).trim();
 
 export const SUPABASE_MEDIA_BUCKET = 'giftkart-media';
+export const SUPABASE_ANIMATION_BUCKET = 'giftkart-hero-animations';
 
 let cachedClient: SupabaseClient | null = null;
 let schemaMissingLogged = false;
@@ -18,6 +19,10 @@ export function isSupabaseConfigured(): boolean {
 
 export function getSupabaseProjectUrl(): string {
   return supabaseUrl;
+}
+
+export function getSupabasePublishableKey(): string {
+  return supabasePublishableKey;
 }
 
 export function getSupabaseClient(): SupabaseClient {

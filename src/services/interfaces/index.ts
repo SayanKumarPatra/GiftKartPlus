@@ -228,3 +228,27 @@ export interface IDeleteManagementService {
   restorePayment(paymentId: string): Promise<void>;
   permanentDeletePayment(paymentId: string): Promise<void>;
 }
+
+export interface MobileAnimationUploadProgress {
+  phase: 'VALIDATING' | 'UPLOADING_POSTER' | 'UPLOADING_MEDIA' | 'SAVING_METADATA' | 'PUBLISHING';
+  percent: number;
+  label: string;
+}
+
+export interface MobileAnimationListResult {
+  items: import('../../types').MobileAnimationBanner[];
+  migrationRequired: boolean;
+}
+
+export interface IMobileAnimationService {
+  getPublishedAnimation(): Promise<import('../../types').MobileAnimationBanner | null>;
+  listAllAnimations(): Promise<MobileAnimationListResult>;
+  uploadAndPublishAnimation(
+    validated: import('../../utils/animationValidation').ValidatedAnimationFile,
+    onProgress?: (progress: MobileAnimationUploadProgress) => void
+  ): Promise<import('../../types').MobileAnimationBanner>;
+  publishExistingAnimation(animationId: string): Promise<import('../../types').MobileAnimationBanner>;
+  rollbackToBackup(backupId?: string): Promise<import('../../types').MobileAnimationBanner>;
+  disableAnimation(animationId: string): Promise<import('../../types').MobileAnimationBanner>;
+  removeAnimation(animationId: string): Promise<void>;
+}

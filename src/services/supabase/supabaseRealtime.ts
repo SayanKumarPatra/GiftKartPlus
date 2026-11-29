@@ -7,6 +7,7 @@ const TABLE_TO_TOPIC: Record<string, StoreEventTopic> = {
   products: 'catalog',
   store_settings: 'settings',
   hero_banners: 'settings',
+  mobile_animation_banners: 'settings',
   delivery_zones: 'settings',
   store_notifications: 'settings',
   gift_wrap_config: 'giftWrap',

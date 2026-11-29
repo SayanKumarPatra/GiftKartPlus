@@ -1,12 +1,71 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MobileAnimationBanner, MobileAnimationFormat, StoreBanner } from '../../types';
+import { isSafeMediaUrl } from '../../utils/animationValidation';
 import heroTeddyGiftImg from '../../assets/images/mobile_hero_teddy_gift_1795934759620.jpg';
 import heroCoffeeMugImg from '../../assets/images/mobile_hero_coffee_mug_1795934760691.jpg';
 import heroMiniGiftImg from '../../assets/images/mobile_hero_mini_gift_1795934761603.jpg';
 
+export interface ActiveMobileAnimationMedia {
+  url: string;
+  format: MobileAnimationFormat;
+  mimeType?: string;
+  posterUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
+}
+
 interface MobileAnimatedHeroProps {
   /** Compact preview mode used inside Admin Banner Settings */
   preview?: boolean;
+  /** Published dynamic animation (or local draft preview blob in Admin) */
+  animation?: ActiveMobileAnimationMedia | null;
+  /** Optional callback for Admin Preview verification before allowing Publish */
+  onMediaStatusChange?: (status: 'loading' | 'ready' | 'error') => void;
+  /** Allows Admin preview to verify playback even if OS reduced-motion is toggled */
+  ignoreReducedMotion?: boolean;
+}
+
+/**
+ * Resolves the active published animation from either the dedicated
+ * mobile_animation_banners record or the fast store_settings.banner snapshot.
+ */
+export function resolveActiveMobileAnimation(
+  publishedRow?: MobileAnimationBanner | null,
+  bannerSettings?: StoreBanner | null
+): ActiveMobileAnimationMedia | null {
+  if (
+    publishedRow &&
+    publishedRow.status === 'PUBLISHED' &&
+    isSafeMediaUrl(publishedRow.publicUrl)
+  ) {
+    return {
+      url: publishedRow.publicUrl,
+      format: publishedRow.fileFormat,
+      mimeType: publishedRow.mimeType,
+      posterUrl: isSafeMediaUrl(publishedRow.posterUrl) ? publishedRow.posterUrl : null,
+      width: publishedRow.width,
+      height: publishedRow.height,
+    };
+  }
+
+  if (
+    bannerSettings?.activeAnimationUrl &&
+    bannerSettings?.activeAnimationFormat &&
+    isSafeMediaUrl(bannerSettings.activeAnimationUrl)
+  ) {
+    return {
+      url: bannerSettings.activeAnimationUrl,
+      format: bannerSettings.activeAnimationFormat,
+      mimeType: bannerSettings.activeAnimationMimeType,
+      posterUrl: isSafeMediaUrl(bannerSettings.activeAnimationPosterUrl)
+        ? bannerSettings.activeAnimationPosterUrl
+        : null,
+      width: bannerSettings.activeAnimationWidth,
+      height: bannerSettings.activeAnimationHeight,
+    };
+  }
+
+  return null;
 }
 
 function SparkleStar({
@@ -26,10 +85,10 @@ function SparkleStar({
     >
       <path
         d="M12 1.5L14.2 9.8L22.5 12L14.2 14.2L12 22.5L9.8 14.2L1.5 12L9.8 9.8L12 1.5Z"
-        fill="url(#gkSparkleGrad)"
+        fill="url(#gkHeroSparkleGrad)"
       />
       <defs>
-        <radialGradient id="gkSparkleGrad" cx="50%" cy="50%" r="50%">
+        <radialGradient id="gkHeroSparkleGrad" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#FFFFFF" />
           <stop offset="55%" stopColor="#F5D0FE" />
           <stop offset="100%" stopColor="#FF4D8D" stopOpacity="0.4" />
@@ -39,7 +98,7 @@ function SparkleStar({
   );
 }
 
-function GlowingHeart({
+function NeonHeartOutline({
   className,
   delay = '0s',
 }: {
@@ -48,66 +107,69 @@ function GlowingHeart({
 }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 36 34"
       fill="none"
       aria-hidden="true"
       style={{ animationDelay: delay }}
-      className={`gk-hero-heart pointer-events-none absolute drop-shadow-[0_0_8px_rgba(255,77,141,0.85)] ${className}`}
+      className={`gk-hero-heart pointer-events-none absolute drop-shadow-[0_0_12px_rgba(255,77,141,0.95)] ${className}`}
     >
       <path
-        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-        fill="url(#gkHeartGrad)"
+        d="M18 30.2C18 30.2 5 22.2 4.2 13C3.6 7.5 8 4 12.6 4.4C15.5 4.7 17.3 6.6 18 8.3C18.7 6.6 20.5 4.7 23.4 4.4C28 4 32.4 7.5 31.8 13C31 22.2 18 30.2 18 30.2Z"
+        stroke="#FF70B0"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <defs>
-        <linearGradient id="gkHeartGrad" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FF7BB0" />
-          <stop offset="55%" stopColor="#FF4D8D" />
-          <stop offset="100%" stopColor="#D91B60" />
-        </linearGradient>
-      </defs>
+      <path
+        d="M18 30.2C18 30.2 5 22.2 4.2 13C3.6 7.5 8 4 12.6 4.4C15.5 4.7 17.3 6.6 18 8.3C18.7 6.6 20.5 4.7 23.4 4.4C28 4 32.4 7.5 31.8 13C31 22.2 18 30.2 18 30.2Z"
+        stroke="#FFE4F2"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
 /**
- * Mode 2: Premium 3D Animated Hero Banner (Mobile Only)
- * - Continuous deep purple atmospheric environment with pink & violet radial glow
- * - Layered animated 3D Gift Box, Teddy Bear, Coffee Mug, Red Roses, Mini Gift Boxes,
- *   Glowing Hearts, Light Trails, Sparkles & Glowing Platform
- * - Strictly flat straight bottom boundary directly transitioning to white Category grid
- * - Zero sliders, zero carousels, zero pagination dots, zero floating card frames
+ * Pure visual full-width built-in 3D GiftKart stage (zero text, zero buttons, zero dots).
+ * Used both as the default Mobile Animation Banner AND as the instant static fallback
+ * while dynamic video/media loads, on network error, or when prefers-reduced-motion is enabled.
  */
-export function MobileAnimatedHero({ preview = false }: MobileAnimatedHeroProps) {
+function BuiltInVisualStage({
+  preview,
+  staticOnly,
+}: {
+  preview: boolean;
+  staticOnly: boolean;
+}) {
   return (
-    <section
-      aria-label="GiftKart Featured Collection"
-      className={`relative w-full overflow-hidden select-none ${
-        preview ? 'min-h-[210px] px-3 pt-2.5 pb-4' : 'min-h-[256px] px-3.5 pt-2 pb-5 min-[390px]:min-h-[272px]'
-      }`}
-    >
-      {/* Layer 0: Deep Purple Atmospheric Lighting + Pink/Violet Radial Glow + Light Rays */}
+    <div className="relative h-full w-full overflow-hidden">
+      {/* Deep Purple + Magenta Pink Atmospheric Radial Glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(68% 72% at 72% 48%, rgba(255, 77, 141, 0.30) 0%, rgba(154, 46, 232, 0.22) 45%, rgba(43, 4, 100, 0) 78%), radial-gradient(62% 58% at 24% 38%, rgba(192, 132, 252, 0.20) 0%, rgba(59, 7, 120, 0) 72%)',
+            'radial-gradient(72% 76% at 54% 58%, rgba(255, 77, 141, 0.34) 0%, rgba(168, 85, 247, 0.24) 46%, rgba(43, 4, 100, 0) 78%), radial-gradient(60% 56% at 18% 36%, rgba(236, 72, 153, 0.22) 0%, rgba(59, 7, 120, 0) 72%)',
         }}
       />
 
-      {/* Animated Radial Light Rays */}
-      <div
-        aria-hidden="true"
-        className="gk-hero-rays pointer-events-none absolute -top-10 right-[-10%] h-[290px] w-[290px] rounded-full opacity-50"
-        style={{
-          background:
-            'conic-gradient(from 15deg at 50% 50%, rgba(235,216,255,0) 0deg, rgba(235,216,255,0.16) 18deg, rgba(235,216,255,0) 36deg, rgba(255,77,141,0.18) 64deg, rgba(235,216,255,0) 90deg, rgba(235,216,255,0.15) 128deg, rgba(235,216,255,0) 158deg, rgba(255,77,141,0.16) 202deg, rgba(235,216,255,0) 240deg, rgba(235,216,255,0.14) 290deg, rgba(235,216,255,0) 360deg)',
-          maskImage: 'radial-gradient(closest-side, black 25%, transparent 100%)',
-          WebkitMaskImage: 'radial-gradient(closest-side, black 25%, transparent 100%)',
-        }}
-      />
+      {/* Soft Radial Light Rays (disabled for staticOnly / reduced motion) */}
+      {!staticOnly && (
+        <div
+          aria-hidden="true"
+          className="gk-hero-rays pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45"
+          style={{
+            background:
+              'conic-gradient(from 10deg at 50% 50%, rgba(235,216,255,0) 0deg, rgba(235,216,255,0.16) 18deg, rgba(235,216,255,0) 38deg, rgba(255,77,141,0.18) 68deg, rgba(235,216,255,0) 96deg, rgba(255,214,138,0.14) 136deg, rgba(235,216,255,0) 170deg, rgba(255,77,141,0.17) 216deg, rgba(235,216,255,0) 254deg, rgba(235,216,255,0.14) 304deg, rgba(235,216,255,0) 360deg)',
+            maskImage: 'radial-gradient(closest-side, black 24%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(closest-side, black 24%, transparent 100%)',
+          }}
+        />
+      )}
 
-      {/* Animated Curved Neon Light Trails */}
+      {/* Sweeping Golden & Pink Glowing Light Trails wrapping around Teddy & Gift Box */}
       <svg
         viewBox="0 0 390 250"
         fill="none"
@@ -116,194 +178,385 @@ export function MobileAnimatedHero({ preview = false }: MobileAnimatedHeroProps)
         preserveAspectRatio="none"
       >
         <path
-          d="M150 226 C215 244, 338 238, 378 202 C398 182, 374 150, 326 142"
-          stroke="url(#gkTrailPink)"
-          strokeWidth="2.4"
+          d="M90 218 C145 246, 304 246, 368 206 C388 192, 370 164, 324 156"
+          stroke="url(#gkBuiltTrailGold)"
+          strokeWidth="2.6"
           strokeLinecap="round"
-          className="gk-hero-trail"
+          className={staticOnly ? 'opacity-75' : 'gk-hero-trail'}
         />
         <path
-          d="M185 44 C248 16, 330 28, 366 78"
-          stroke="url(#gkTrailLavender)"
-          strokeWidth="1.6"
+          d="M132 138 C108 118, 128 96, 198 86 C272 76, 342 74, 368 58"
+          stroke="url(#gkBuiltTrailPink)"
+          strokeWidth="2.1"
           strokeLinecap="round"
-          className="gk-hero-trail"
-          style={{ animationDelay: '1.6s' }}
+          className={staticOnly ? 'opacity-70' : 'gk-hero-trail'}
+          style={staticOnly ? undefined : { animationDelay: '1.3s' }}
         />
         <defs>
-          <linearGradient id="gkTrailPink" x1="150" y1="226" x2="378" y2="142" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#EBD8FF" stopOpacity="0.1" />
-            <stop offset="50%" stopColor="#FF4D8D" stopOpacity="0.95" />
+          <linearGradient id="gkBuiltTrailGold" x1="90" y1="218" x2="368" y2="156" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FF7BB0" stopOpacity="0.2" />
+            <stop offset="48%" stopColor="#FFE19C" stopOpacity="0.95" />
             <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.85" />
           </linearGradient>
-          <linearGradient id="gkTrailLavender" x1="185" y1="44" x2="366" y2="78" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#EBD8FF" stopOpacity="0" />
-            <stop offset="50%" stopColor="#EBD8FF" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#FF7BB0" stopOpacity="0.1" />
+          <linearGradient id="gkBuiltTrailPink" x1="132" y1="138" x2="368" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFE19C" stopOpacity="0.85" />
+            <stop offset="55%" stopColor="#FF4D8D" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#EBD8FF" stopOpacity="0.2" />
           </linearGradient>
         </defs>
       </svg>
 
-      {/* Soft Floating Particles & Twinkling Sparkles */}
-      <SparkleStar className="left-[42%] top-[10%] h-3.5 w-3.5" delay="0s" />
-      <SparkleStar className="right-[22%] top-[14%] h-3 w-3" delay="0.9s" />
-      <SparkleStar className="left-[50%] bottom-[26%] h-3 w-3" delay="1.4s" />
-      <SparkleStar className="right-[6%] bottom-[38%] h-4 w-4" delay="0.5s" />
-      <SparkleStar className="left-[12%] bottom-[16%] h-2.5 w-2.5" delay="1.8s" />
-
-      <span
-        aria-hidden="true"
-        className="gk-hero-sparkle pointer-events-none absolute left-[38%] top-[28%] h-1.5 w-1.5 rounded-full bg-[#FFE4F2] shadow-[0_0_8px_#FF4D8D]"
-        style={{ animationDelay: '0.4s' }}
-      />
-      <span
-        aria-hidden="true"
-        className="gk-hero-sparkle pointer-events-none absolute right-[36%] top-[6%] h-1.5 w-1.5 rounded-full bg-[#EBD8FF] shadow-[0_0_8px_#EBD8FF]"
-        style={{ animationDelay: '1.2s' }}
-      />
-
-      {/* Glowing Heart Elements */}
-      <GlowingHeart
-        className={preview ? 'right-[38%] top-[18%] h-3.5 w-3.5' : 'right-[39%] top-[16%] h-4 w-4'}
+      {/* Glowing Neon Heart Outline (Left, matching Reference Image) */}
+      <NeonHeartOutline
+        className={`${preview ? 'left-[10%] top-[24%] h-7 w-7' : 'left-[9%] top-[23%] h-9 w-9 min-[390px]:h-10 min-[390px]:w-10'} ${
+          staticOnly ? '!animate-none' : ''
+        }`}
         delay="0.2s"
       />
-      <GlowingHeart
-        className={preview ? 'right-[7%] bottom-[26%] h-3 w-3' : 'right-[6%] bottom-[24%] h-3.5 w-3.5'}
-        delay="1.5s"
+
+      {/* Twinkling Sparkles & Soft Bokeh Orbs */}
+      <SparkleStar
+        className={`left-[23%] top-[26%] h-3.5 w-3.5 ${staticOnly ? '!animate-none' : ''}`}
+        delay="0s"
+      />
+      <SparkleStar
+        className={`left-[36%] top-[10%] h-3 w-3 ${staticOnly ? '!animate-none' : ''}`}
+        delay="0.8s"
+      />
+      <SparkleStar
+        className={`right-[26%] top-[12%] h-3.5 w-3.5 ${staticOnly ? '!animate-none' : ''}`}
+        delay="1.4s"
+      />
+      <SparkleStar
+        className={`right-[8%] top-[44%] h-4 w-4 ${staticOnly ? '!animate-none' : ''}`}
+        delay="0.5s"
+      />
+      <SparkleStar
+        className={`left-[14%] bottom-[22%] h-3 w-3 ${staticOnly ? '!animate-none' : ''}`}
+        delay="1.7s"
       />
 
-      {/* Two-Column Composition: Left Copy + Right Layered 3D Objects */}
-      <div className="relative z-10 grid grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] items-center gap-1">
-        {/* Left: Hero Heading, Supporting Text & CTA Button */}
-        <div className="flex flex-col items-start pr-1">
-          <h1
-            className={`font-black italic uppercase tracking-tight leading-[0.98] text-white drop-shadow-[0_4px_14px_rgba(24,3,52,0.55)] ${
-              preview
-                ? 'text-[17px]'
-                : 'text-[23px] min-[375px]:text-[25px] min-[410px]:text-[27px]'
-            }`}
-          >
-            <span className="block">GIFT</span>
-            <span className="block">SOMETHING</span>
-            <span className="relative inline-block bg-gradient-to-r from-[#FF6DA3] via-[#FF4D8D] to-[#FFA6C9] bg-clip-text text-transparent drop-shadow-[0_3px_14px_rgba(255,77,141,0.45)]">
-              SPECIAL
-              <span
-                aria-hidden="true"
-                className="mt-0.5 block h-[2.5px] w-full rounded-full bg-gradient-to-r from-[#FF4D8D] via-[#FFD166] to-transparent"
-              />
-            </span>
-          </h1>
+      {/* Floating Mini Pink/Purple Gift Box (Top-Left of Teddy) */}
+      <div
+        className={`${staticOnly ? '' : 'gk-hero-float-mini'} pointer-events-none absolute z-20 ${
+          preview
+            ? 'left-[22%] top-[2%] h-12 w-12'
+            : 'left-[23%] top-[2%] h-14 w-14 min-[390px]:h-16 min-[390px]:w-16'
+        }`}
+      >
+        <img
+          src={heroMiniGiftImg}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-full w-full rounded-full object-cover mix-blend-lighten"
+          style={{
+            maskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
+          }}
+        />
+      </div>
 
-          <p
-            className={`mt-2.5 max-w-[178px] font-medium leading-[1.35] text-[#F3E8FF] ${
-              preview ? 'text-[10.5px]' : 'text-[12.5px] min-[390px]:text-[13.5px]'
-            }`}
-          >
-            Make Every Moment Unforgettable
-          </p>
+      {/* Floating Premium Coffee Mug with Red Heart (Top-Right) */}
+      <div
+        className={`${staticOnly ? '' : 'gk-hero-float-mug'} pointer-events-none absolute z-20 ${
+          preview
+            ? 'right-[6%] top-[5%] h-14 w-14'
+            : 'right-[6%] top-[5%] h-[68px] w-[68px] min-[390px]:h-[78px] min-[390px]:w-[78px]'
+        }`}
+      >
+        <img
+          src={heroCoffeeMugImg}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-full w-full rounded-full object-cover mix-blend-lighten"
+          style={{
+            maskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
+          }}
+        />
+      </div>
 
-          <div className={preview ? 'mt-3' : 'mt-4'}>
-            {preview ? (
-              <span className="inline-flex h-7 items-center gap-1 rounded-full bg-gradient-to-r from-[#FF4D8D] to-[#FF2473] px-3 text-[10px] font-extrabold tracking-wide text-white shadow-[0_6px_18px_-4px_rgba(255,77,141,0.75)]">
-                <span>SHOP NOW</span>
-                <ArrowRight className="h-3 w-3 stroke-[2.6]" />
-              </span>
-            ) : (
-              <Link
-                to="/shop"
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#FF4D8D] to-[#FF2473] px-4.5 py-2 text-[12.5px] font-extrabold tracking-wide text-white shadow-[0_10px_24px_-6px_rgba(255,77,141,0.85)] ring-1 ring-white/25 transition-transform duration-150 active:scale-95"
-              >
-                <span>SHOP NOW</span>
-                <ArrowRight className="h-3.5 w-3.5 stroke-[2.6]" />
-              </Link>
-            )}
-          </div>
-        </div>
+      {/* Soft Glowing Neon Platform Aura */}
+      <div
+        aria-hidden="true"
+        className={`${staticOnly ? '' : 'gk-hero-platform'} pointer-events-none absolute bottom-1.5 left-1/2 h-9 w-[80%] -translate-x-1/2 rounded-full blur-md`}
+        style={{
+          background:
+            'radial-gradient(50% 50% at 50% 50%, rgba(255, 77, 141, 0.78) 0%, rgba(168, 85, 247, 0.48) 56%, rgba(59, 7, 120, 0) 100%)',
+        }}
+      />
 
-        {/* Right: Multi-Layer 3D Objects Stage */}
-        <div
-          className={`relative flex items-end justify-center ${
-            preview ? 'h-[175px]' : 'h-[222px] min-[390px]:h-[238px]'
+      {/* Full-Width Centered 3D Teddy Bear, Gift Box & Red Roses Stage */}
+      <div
+        className={`${staticOnly ? '' : 'gk-hero-float-main'} relative z-10 flex h-full w-full items-end justify-center px-2 pt-2`}
+      >
+        <img
+          src={heroTeddyGiftImg}
+          alt="GiftKart 3D Teddy Bear, Gift Boxes, Coffee Mug and Red Roses"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-full w-auto max-w-full object-contain object-bottom mix-blend-lighten"
+          style={{
+            maskImage:
+              'radial-gradient(ellipse 88% 92% at 50% 56%, black 68%, transparent 100%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 88% 92% at 50% 56%, black 68%, transparent 100%)',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Mode 2: Dynamic Mobile Animation Banner (Mobile Customer Website ONLY)
+ * - Strictly pure visual full-width animation area:
+ *   • ZERO headline / promotional text
+ *   • ZERO buttons / CTAs
+ *   • ZERO pagination dots / sliders / carousels
+ *   • Strictly straight flat bottom edge seamlessly joining Shop by Category (zero extra gap)
+ * - Supports dynamic uploaded MP4, WebM, GIF, PNG, WebP animations from Supabase Storage
+ * - Instant static poster/artwork fallback while loading, on error, or for prefers-reduced-motion
+ * - Viewport IntersectionObserver pauses offscreen video for battery & 60fps scroll hygiene
+ */
+export function MobileAnimatedHero({
+  preview = false,
+  animation = null,
+  onMediaStatusChange,
+  ignoreReducedMotion = false,
+}: MobileAnimatedHeroProps) {
+  const containerRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  const [mediaState, setMediaState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+
+  const safeAnimation = useMemo(() => {
+    if (!animation || !isSafeMediaUrl(animation.url)) return null;
+    if (!['mp4', 'webm', 'gif', 'png', 'webp'].includes(animation.format)) return null;
+    return animation;
+  }, [animation]);
+
+  const effectiveReducedMotion = prefersReducedMotion && !ignoreReducedMotion;
+  const isVideoFormat =
+    safeAnimation?.format === 'mp4' || safeAnimation?.format === 'webm';
+  const isGifFormat = safeAnimation?.format === 'gif';
+  const isStaticImageFormat =
+    safeAnimation?.format === 'png' || safeAnimation?.format === 'webp';
+
+  // Listen to OS prefers-reduced-motion changes cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (evt: MediaQueryListEvent) => setPrefersReducedMotion(evt.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  // Reset media load state whenever animation URL/format changes
+  useEffect(() => {
+    if (!safeAnimation) {
+      setMediaState('idle');
+      onMediaStatusChange?.('ready');
+      return;
+    }
+    // If reduced motion suppresses moving video/gif, fallback static image is immediately ready
+    if (effectiveReducedMotion && (isVideoFormat || isGifFormat)) {
+      setMediaState('ready');
+      onMediaStatusChange?.('ready');
+      return;
+    }
+    setMediaState('loading');
+    onMediaStatusChange?.('loading');
+  }, [
+    safeAnimation?.url,
+    safeAnimation?.format,
+    effectiveReducedMotion,
+    isVideoFormat,
+    isGifFormat,
+  ]);
+
+  // Pause video when scrolled completely out of viewport (memory + scroll performance)
+  useEffect(() => {
+    if (preview || !isVideoFormat || effectiveReducedMotion) return;
+    const el = containerRef.current;
+    const video = videoRef.current;
+    if (!el || !video || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting) {
+          void video.play().catch(() => {
+            // Autoplay fallback handled smoothly by poster/static layer
+          });
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.08 }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [preview, isVideoFormat, effectiveReducedMotion, safeAnimation?.url]);
+
+  // Ensure video reference is paused on unmount to prevent background media leaks
+  useEffect(() => {
+    return () => {
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+      }
+    };
+  }, []);
+
+  function markReady() {
+    setMediaState('ready');
+    onMediaStatusChange?.('ready');
+  }
+
+  function markError() {
+    setMediaState('error');
+    onMediaStatusChange?.('error');
+  }
+
+  const safePosterUrl =
+    safeAnimation?.posterUrl && isSafeMediaUrl(safeAnimation.posterUrl)
+      ? safeAnimation.posterUrl
+      : null;
+
+  // Responsive container ratio matching uploaded asset safely (clamped so it never stretches too tall or crops key visuals)
+  const containerAspectStyle = useMemo(() => {
+    if (safeAnimation?.width && safeAnimation?.height) {
+      const rawRatio = safeAnimation.width / safeAnimation.height;
+      const clampedRatio = Math.max(1.25, Math.min(2.1, rawRatio));
+      return { aspectRatio: String(clampedRatio) };
+    }
+    return undefined;
+  }, [safeAnimation?.width, safeAnimation?.height]);
+
+  const showDynamicVideo =
+    Boolean(safeAnimation) &&
+    isVideoFormat &&
+    !effectiveReducedMotion &&
+    mediaState !== 'error';
+
+  const showDynamicImage =
+    Boolean(safeAnimation) &&
+    (isStaticImageFormat || (isGifFormat && !effectiveReducedMotion)) &&
+    mediaState !== 'error';
+
+  const showReducedMotionPoster =
+    Boolean(safeAnimation) &&
+    effectiveReducedMotion &&
+    (isVideoFormat || isGifFormat) &&
+    Boolean(safePosterUrl);
+
+  return (
+    <section
+      ref={containerRef}
+      aria-label="GiftKart Featured Visual Banner"
+      style={containerAspectStyle}
+      className={`relative w-full overflow-hidden select-none ${
+        containerAspectStyle
+          ? preview
+            ? 'max-h-[250px] min-h-[168px]'
+            : 'max-h-[320px] min-h-[210px]'
+          : preview
+            ? 'aspect-[16/10] min-h-[186px]'
+            : 'aspect-[16/10.4] min-h-[224px] min-[390px]:min-h-[248px] max-h-[310px]'
+      }`}
+    >
+      {/* Layer 1: Always-ready Static/Built-in Fallback underneath so loading or network errors never flash empty */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-300 ${
+          (showDynamicVideo || showDynamicImage) && mediaState === 'ready'
+            ? 'pointer-events-none opacity-0'
+            : 'opacity-100'
+        }`}
+      >
+        {showReducedMotionPoster && safePosterUrl ? (
+          <img
+            src={safePosterUrl}
+            alt="GiftKart featured animation static preview"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover object-center"
+          />
+        ) : (
+          <BuiltInVisualStage
+            preview={preview}
+            staticOnly={effectiveReducedMotion || Boolean(safeAnimation)}
+          />
+        )}
+      </div>
+
+      {/* Layer 2A: Dynamic MP4 / WebM Looping Video (Muted, Inline, Lazy-aware, Poster-backed) */}
+      {showDynamicVideo && safeAnimation && (
+        <video
+          key={safeAnimation.url}
+          ref={videoRef}
+          autoPlay
+          loop
+          muted
+          playsInline
+          disablePictureInPicture
+          preload={preview ? 'auto' : 'metadata'}
+          poster={safePosterUrl ?? undefined}
+          onLoadedData={markReady}
+          onCanPlay={markReady}
+          onError={markError}
+          className={`relative z-10 block h-full w-full object-cover object-center transition-opacity duration-300 ${
+            mediaState === 'ready' ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          {/* Soft Glowing Neon Platform Aura */}
-          <div
-            aria-hidden="true"
-            className="gk-hero-platform pointer-events-none absolute bottom-1 left-1/2 h-8 w-[92%] -translate-x-1/2 rounded-full blur-md"
-            style={{
-              background:
-                'radial-gradient(50% 50% at 50% 50%, rgba(255, 77, 141, 0.72) 0%, rgba(168, 85, 247, 0.45) 55%, rgba(59, 7, 120, 0) 100%)',
-            }}
+          <source
+            src={safeAnimation.url}
+            type={
+              safeAnimation.mimeType ||
+              (safeAnimation.format === 'webm' ? 'video/webm' : 'video/mp4')
+            }
           />
+        </video>
+      )}
 
-          {/* Separate Layer: Small Floating 3D Gift Box (Top-Left of Teddy) */}
-          <div
-            className={`gk-hero-float-mini pointer-events-none absolute z-20 ${
-              preview
-                ? '-left-1 top-0 h-11 w-11'
-                : '-left-2 -top-1 h-14 w-14 min-[390px]:h-16 min-[390px]:w-16'
-            }`}
-          >
-            <img
-              src={heroMiniGiftImg}
-              alt=""
-              aria-hidden="true"
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="h-full w-full rounded-full object-cover mix-blend-lighten"
-              style={{
-                maskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
-                WebkitMaskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
-              }}
-            />
-          </div>
-
-          {/* Separate Layer: Floating 3D Coffee Mug with Red Heart (Top-Right) */}
-          <div
-            className={`gk-hero-float-mug pointer-events-none absolute z-20 ${
-              preview
-                ? '-right-1 -top-1 h-12 w-12'
-                : '-right-1.5 -top-1 h-16 w-16 min-[390px]:h-[72px] min-[390px]:w-[72px]'
-            }`}
-          >
-            <img
-              src={heroCoffeeMugImg}
-              alt=""
-              aria-hidden="true"
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="h-full w-full rounded-full object-cover mix-blend-lighten"
-              style={{
-                maskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
-                WebkitMaskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
-              }}
-            />
-          </div>
-
-          {/* Centerpiece Layer: 3D Teddy Bear + Pink Gift Box + Red Roses + Glowing Platform */}
-          <div className="gk-hero-float-main relative z-10 flex h-full w-full items-end justify-center">
-            <img
-              src={heroTeddyGiftImg}
-              alt="3D GiftKart Teddy Bear, Pink Gift Box and Red Roses"
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className={`h-full w-auto max-w-[112%] object-contain object-bottom mix-blend-lighten ${
-                preview ? 'scale-[1.05]' : 'scale-[1.08]'
-              }`}
-              style={{
-                maskImage:
-                  'radial-gradient(ellipse 84% 88% at 50% 56%, black 66%, transparent 100%)',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 84% 88% at 50% 56%, black 66%, transparent 100%)',
-              }}
-            />
-          </div>
-        </div>
-      </div>
+      {/* Layer 2B: Dynamic GIF / PNG / WebP Full-Width Visual */}
+      {showDynamicImage && safeAnimation && (
+        <img
+          key={safeAnimation.url}
+          src={safeAnimation.url}
+          alt="GiftKart animated banner"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={markReady}
+          onError={markError}
+          className={`relative z-10 block h-full w-full object-cover object-center transition-opacity duration-300 ${
+            mediaState === 'ready' ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
     </section>
   );
 }

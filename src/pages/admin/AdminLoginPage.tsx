@@ -5,12 +5,12 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  Gift,
   Lock,
   Mail,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 
 export function AdminLoginPage() {
   const {
@@ -101,13 +101,8 @@ export function AdminLoginPage() {
         />
 
         <div className="relative mx-auto flex max-w-sm flex-col items-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 shadow-inner ring-1 ring-white/25 backdrop-blur-sm">
-            <Gift className="h-8 w-8 text-white" />
-          </div>
-          <h1 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight text-white">
-            GiftKart
-          </h1>
-          <p className="mt-0.5 text-[13.5px] font-semibold text-white/90">
+          <BrandLogo size="md" inverted />
+          <p className="mt-2.5 text-[13.5px] font-bold tracking-wide text-white/95">
             Admin Panel
           </p>
         </div>

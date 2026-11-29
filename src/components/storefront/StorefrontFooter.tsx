@@ -249,6 +249,12 @@ export function StorefrontFooter() {
                 src={footerLogoSrc}
                 alt={`${settings?.storeName || 'GiftKart'} — ${settings?.tagline || 'Har Gift Mein Ek Kahani.'}`}
                 referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.src.endsWith(BRAND_ASSETS.logo)) {
+                    img.src = BRAND_ASSETS.logo;
+                  }
+                }}
                 className="h-auto w-full max-w-[132px] object-contain select-none min-[390px]:max-w-[146px]"
               />
             </Link>

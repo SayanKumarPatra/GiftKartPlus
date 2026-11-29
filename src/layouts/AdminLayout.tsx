@@ -4,7 +4,6 @@ import {
   Bell,
   CreditCard,
   ExternalLink,
-  Gift,
   Home,
   Image as ImageIcon,
   Layers,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AdminMobileBottomNav } from '../components/admin/AdminMobileBottomNav';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 interface PageHeaderMeta {
   title: string;
@@ -100,16 +100,13 @@ export function AdminLayout() {
     <div className="min-h-screen w-full overflow-x-clip bg-[#F7F3FF] text-[#1E1035] lg:flex">
       {/* Clean Desktop Sidebar (>= 1024px) */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#EBD8FF] lg:bg-white">
-        <div className="flex items-center gap-2.5 bg-gradient-to-r from-[#5B0EB7] via-[#6A11CB] to-[#9333EA] px-4 py-4 text-white">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 backdrop-blur-xs">
-            <Gift className="h-5 w-5 text-white" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold leading-tight">GiftKart Admin</p>
-            <p className="truncate text-[11px] text-white/80">
-              {adminSession?.email ?? 'Store Management'}
-            </p>
-          </div>
+        <div className="flex flex-col gap-1.5 bg-gradient-to-r from-[#5B0EB7] via-[#6A11CB] to-[#9333EA] px-4 py-3.5 text-white">
+          <Link to="/admin" aria-label="GiftKart Admin Dashboard" className="inline-flex w-fit">
+            <BrandLogo size="xs" inverted />
+          </Link>
+          <p className="truncate text-[11px] font-medium text-white/85">
+            Admin · {adminSession?.email ?? 'Store Management'}
+          </p>
         </div>
 
         <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
@@ -175,9 +172,16 @@ export function AdminLayout() {
               </Link>
             )}
 
-            <h1 className="truncate text-center text-[16px] font-extrabold tracking-tight text-white lg:text-left lg:text-[17px]">
-              {headerMeta.title}
-            </h1>
+            {headerMeta.title === 'GiftKart Admin' ? (
+              <div className="flex min-w-0 items-center justify-center gap-2 lg:justify-start">
+                <BrandLogo size="xs" inverted />
+                <span className="sr-only">GiftKart Admin</span>
+              </div>
+            ) : (
+              <h1 className="truncate text-center text-[16px] font-extrabold tracking-tight text-white lg:text-left lg:text-[17px]">
+                {headerMeta.title}
+              </h1>
+            )}
 
             <Link
               to="/"
