@@ -128,18 +128,11 @@ export function StorefrontFooter() {
   };
 
   return (
-    <>
-      {!isHome && (
-        <div
-          aria-hidden="true"
-          className="h-[calc(82px+env(safe-area-inset-bottom,0px))] bg-transparent lg:hidden"
-        />
-      )}
-      <footer
-        className={`gk-footer-gradient relative overflow-hidden border-t border-[#EBD8FF] ${
-          isHome ? 'pb-[calc(82px+env(safe-area-inset-bottom,0px))] lg:pb-0' : 'hidden lg:block'
-        }`}
-      >
+    <footer
+      className={`gk-footer-gradient relative overflow-hidden border-t border-[#EBD8FF] ${
+        isHome ? 'block' : 'hidden lg:block'
+      }`}
+    >
       {/* COMPACT DESKTOP 5-COLUMN FOOTER */}
       <div className="mx-auto hidden max-w-7xl px-6 py-6 lg:block">
         <div className="grid grid-cols-12 items-start gap-6">
@@ -419,6 +412,5 @@ export function StorefrontFooter() {
         </div>
       </div>
       </footer>
-    </>
   );
 }

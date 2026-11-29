@@ -84,10 +84,10 @@ export function MobileBottomNav() {
 
   return (
     <>
-      {/* Spacer matching fixed bottom bar height + safe area so content never gets clipped */}
+      {/* Exact spacer matching fixed 60px bottom bar + 1px border + safe area */}
       <div
         aria-hidden="true"
-        className="h-[calc(64px+env(safe-area-inset-bottom,0px))] bg-white lg:hidden"
+        className="h-[calc(61px+env(safe-area-inset-bottom,0px))] shrink-0 lg:hidden"
       />
 
       <nav

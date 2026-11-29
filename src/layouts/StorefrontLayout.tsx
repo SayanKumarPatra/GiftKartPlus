@@ -55,7 +55,7 @@ export function StorefrontLayout() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-white">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-white">
       <AnnouncementBar />
       <DesktopHeader onOpenSearch={() => setSearchOpen(true)} />
       <MobileHeader onOpenSearch={() => setSearchOpen(true)} />

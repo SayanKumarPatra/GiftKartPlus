@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Flame, LocateFixed, MapPin } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { ProductImage } from '../ui/ProductImage';
 import {
@@ -8,11 +8,122 @@ import {
   useProducts,
   useStoreSettings,
 } from '../../hooks/useStoreData';
+import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import {
   buildPopulatedCategoryGroups,
   getAvailableStorefrontProducts,
 } from '../../utils/storefrontHelpers';
 import { useLanguage } from '../../context/LanguageContext';
+
+/* ============================================================================
+ * 0. DESKTOP DELIVERY LOCATION BAR (Automatic Official Browser Geolocation)
+ * ========================================================================== */
+export function DesktopDeliveryLocationBar() {
+  const { data: settings } = useStoreSettings();
+  const {
+    locationLabel,
+    status,
+    matchedZone,
+    activeZoneOptions,
+    requestCurrentLocation,
+    selectManualLocation,
+  } = useDeliveryLocation(settings?.deliveryZones);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  return (
+    <div className="bg-white pt-2 pb-0.5">
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 xl:px-8">
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            aria-expanded={dropdownOpen}
+            aria-label="Select delivery location"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] text-[#1E1035] transition-colors hover:bg-[#FAF5FF]"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
+            <span className="text-[#594A6B]">Deliver to</span>
+            <span className="font-bold text-[#1E1035]">
+              {status === 'detecting' && !locationLabel
+                ? 'Detecting location...'
+                : locationLabel || 'Select Location'}
+            </span>
+            {matchedZone && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                Delivery Available
+              </span>
+            )}
+            <ChevronDown
+              className={`h-3.5 w-3.5 text-[#594A6B] transition-transform duration-150 ${
+                dropdownOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute left-0 top-full z-30 mt-1 w-64 rounded-xl border border-[#EBD8FF] bg-white p-2 shadow-lg shadow-[#2B0B4E]/10">
+              <button
+                type="button"
+                onClick={() => {
+                  requestCurrentLocation(true);
+                  setDropdownOpen(false);
+                }}
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#6A11CB] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#550DA8]"
+              >
+                <LocateFixed className="h-3.5 w-3.5" />
+                <span>
+                  {status === 'detecting'
+                    ? 'Detecting...'
+                    : 'Use Current Location'}
+                </span>
+              </button>
+
+              {activeZoneOptions.length > 0 && (
+                <div className="mt-2 space-y-1 border-t border-[#F2E8FF] pt-2">
+                  {activeZoneOptions.map((zoneLabel) => {
+                    const active = zoneLabel === locationLabel;
+                    return (
+                      <button
+                        key={zoneLabel}
+                        type="button"
+                        onClick={() => {
+                          selectManualLocation(zoneLabel);
+                          setDropdownOpen(false);
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[#F5ECFF] text-[#6A11CB]'
+                            : 'text-[#2B0B4E] hover:bg-[#FAF5FF]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
+                          <span>{zoneLabel}</span>
+                        </span>
+                        {active && <Check className="h-3.5 w-3.5 text-[#6A11CB]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ============================================================================
  * 1. DESKTOP PROMOTIONAL HERO BANNER CAROUSEL
@@ -42,14 +153,14 @@ export function HeroSliderSection() {
   if (!activeSlide) return null;
 
   return (
-    <section aria-label="Promotional Banners" className="bg-white pt-5 pb-4">
+    <section aria-label="Promotional Banners" className="bg-white pt-1.5 pb-2">
       <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
-        <div className="group relative overflow-hidden rounded-2xl border border-[#EBD8FF] bg-[#FAF5FF] shadow-[0_10px_32px_-16px_rgba(106,17,203,0.22)]">
+        <div className="group relative overflow-hidden rounded-2xl border border-[#EBD8FF] bg-[#FAF5FF] shadow-[0_8px_24px_-14px_rgba(106,17,203,0.2)]">
           <Link
             to={activeSlide.ctaHref || '/shop'}
             className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]"
           >
-            <div className="relative h-[320px] w-full xl:h-[380px]">
+            <div className="relative h-[235px] w-full xl:h-[275px]">
               <ProductImage
                 src={activeSlide.imageUrl}
                 alt={`${activeSlide.titlePrefix} ${activeSlide.titleHighlight}`.trim()}
@@ -62,42 +173,21 @@ export function HeroSliderSection() {
           </Link>
 
           {slides.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveIndex((safeIndex - 1 + slides.length) % slides.length)
-                }
-                aria-label="Previous banner"
-                className="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-white/90 text-[#2B0B4E] shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-[#6A11CB]"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveIndex((safeIndex + 1) % slides.length)}
-                aria-label="Next banner"
-                className="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-white/90 text-[#2B0B4E] shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-[#6A11CB]"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-
-              <div className="absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/25 px-3 py-1.5 backdrop-blur-sm">
-                {slides.map((slide, idx) => (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    onClick={() => setActiveIndex(idx)}
-                    aria-label={`Go to banner ${idx + 1}`}
-                    className={`h-2 cursor-pointer rounded-full transition-all ${
-                      idx === safeIndex
-                        ? 'w-7 bg-[#FF4D8D]'
-                        : 'w-2 bg-white/75 hover:bg-white'
-                    }`}
-                  />
-                ))}
-              </div>
-            </>
+            <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 backdrop-blur-sm">
+              {slides.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => setActiveIndex(idx)}
+                  aria-label={`Go to banner ${idx + 1}`}
+                  className={`h-1.5 cursor-pointer rounded-full transition-all ${
+                    idx === safeIndex
+                      ? 'w-6 bg-[#FF4D8D]'
+                      : 'w-1.5 bg-white/75 hover:bg-white'
+                  }`}
+                />
+              ))}
+            </div>
           )}
         </div>
       </div>
@@ -123,18 +213,18 @@ export function ShopByCategorySection() {
   return (
     <section
       aria-labelledby="desktop-shop-by-category"
-      className="bg-white py-6"
+      className="bg-white py-3.5"
     >
       <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-2.5 flex items-end justify-between gap-4">
           <div>
             <h2
               id="desktop-shop-by-category"
-              className="font-display text-[22px] font-bold tracking-tight text-[#1E1035]"
+              className="font-display text-[20px] font-bold tracking-tight text-[#1E1035]"
             >
               {t('shopByCategory')}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#685782]">
+            <p className="mt-0.5 text-[12.5px] text-[#685782]">
               {t('browseOurCuratedCategories')}
             </p>
           </div>
@@ -147,7 +237,7 @@ export function ShopByCategorySection() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-5 gap-3">
           {categoryGroups.map((group) => {
             const localizedLabel = translateCategory(group.label);
             return (
@@ -218,22 +308,22 @@ export function TrendingGiftsSection() {
   return (
     <section
       aria-labelledby="desktop-trending-gifts"
-      className="border-y border-[#F2E9FF] bg-[#FAF7FF] py-8"
+      className="border-y border-[#F2E9FF] bg-[#FAF7FF] py-4"
     >
       <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
-        <div className="mb-5 flex items-end justify-between gap-4">
+        <div className="mb-3 flex items-end justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-xs">
-              <Flame className="h-5 w-5" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-xs">
+              <Flame className="h-4 w-4" />
             </span>
             <div>
               <h2
                 id="desktop-trending-gifts"
-                className="font-display text-[22px] font-bold tracking-tight text-[#1E1035]"
+                className="font-display text-[20px] font-bold tracking-tight text-[#1E1035]"
               >
                 {t('trendingGifts')}
               </h2>
-              <p className="text-[13px] text-[#685782]">
+              <p className="text-[12.5px] text-[#685782]">
                 {t('popularRightNow')}
               </p>
             </div>
@@ -249,16 +339,16 @@ export function TrendingGiftsSection() {
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-4 gap-4 xl:grid-cols-5">
+          <div className="grid grid-cols-4 gap-3.5 xl:grid-cols-5">
             {Array.from({ length: 5 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-[310px] animate-pulse rounded-xl border border-[#ECE2FA] bg-white"
+                className="h-[290px] animate-pulse rounded-xl border border-[#ECE2FA] bg-white"
               />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-4 gap-4 xl:grid-cols-5">
+          <div className="grid grid-cols-4 gap-3.5 xl:grid-cols-5">
             {trendingProducts.map((product, idx) => (
               <ProductCard
                 key={product.id}
@@ -317,19 +407,19 @@ export function ProductListingSection() {
   return (
     <section
       aria-labelledby="desktop-product-listing"
-      className="bg-white py-9"
+      className="bg-white py-5"
     >
       <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
         {/* Heading + Sort Control */}
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE4FF] pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EFE4FF] pb-3">
           <div>
             <h2
               id="desktop-product-listing"
-              className="font-display text-[22px] font-bold tracking-tight text-[#1E1035]"
+              className="font-display text-[20px] font-bold tracking-tight text-[#1E1035]"
             >
               {t('exploreAllGifts')}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#685782]">
+            <p className="mt-0.5 text-[12.5px] text-[#685782]">
               {t('showingResults')}{' '}
               <span className="font-semibold tabular-nums text-[#2B0B4E]">
                 {displayedProducts.length}
@@ -363,7 +453,7 @@ export function ProductListingSection() {
         </div>
 
         {/* Clean Category Filter Tabs (Only Populated Categories) */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {categoryGroups.map((group) => {
             const active = selectedGroupId === group.id;
             return (
@@ -371,7 +461,7 @@ export function ProductListingSection() {
                 key={group.id}
                 type="button"
                 onClick={() => setSelectedGroupId(group.id)}
-                className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-[#6A11CB] text-white shadow-xs'
                     : 'border border-[#EBD8FF] bg-[#FCFAFF] text-[#3A2259] hover:border-[#6A11CB]/40 hover:text-[#6A11CB]'
@@ -385,23 +475,23 @@ export function ProductListingSection() {
 
         {/* 4–5 Column Product Grid */}
         {isLoading ? (
-          <div className="mt-6 grid grid-cols-4 gap-4 xl:grid-cols-5">
+          <div className="mt-4 grid grid-cols-4 gap-3.5 xl:grid-cols-5">
             {Array.from({ length: 10 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-[310px] animate-pulse rounded-xl border border-[#ECE2FA] bg-[#FAF7FF]"
+                className="h-[290px] animate-pulse rounded-xl border border-[#ECE2FA] bg-[#FAF7FF]"
               />
             ))}
           </div>
         ) : displayedProducts.length === 0 ? (
-          <div className="mt-6 rounded-xl border border-[#EBD8FF] bg-[#FAF7FF] px-6 py-12 text-center">
+          <div className="mt-4 rounded-xl border border-[#EBD8FF] bg-[#FAF7FF] px-6 py-10 text-center">
             <p className="text-sm font-semibold text-[#2B0B4E]">
               {t('noProductsMatch')}
             </p>
           </div>
         ) : (
           <>
-            <div className="mt-6 grid grid-cols-4 gap-4 xl:grid-cols-5">
+            <div className="mt-4 grid grid-cols-4 gap-3.5 xl:grid-cols-5">
               {displayedProducts.slice(0, visibleCount).map((product) => (
                 <ProductCard
                   key={product.id}
@@ -411,11 +501,11 @@ export function ProductListingSection() {
               ))}
             </div>
             {displayedProducts.length > visibleCount && (
-              <div className="mt-6 flex justify-center">
+              <div className="mt-4 flex justify-center">
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + 15)}
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#DFC4FF] bg-[#FCFAFF] px-6 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB] hover:bg-white"
+                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[#DFC4FF] bg-[#FCFAFF] px-6 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB] hover:bg-white"
                 >
                   <span>
                     {t('viewAll')} ({displayedProducts.length - visibleCount}+)

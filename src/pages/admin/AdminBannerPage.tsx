@@ -508,7 +508,7 @@ export function AdminBannerPage() {
                   >
                     <div className="flex items-center justify-between px-3 pt-2 pb-1.5 text-[10px] font-bold text-white">
                       <BrandLogo size="xs" inverted />
-                      <span className="text-[#EBD8FF]">Deliver to Durgapur, WB</span>
+                      <span className="text-[#EBD8FF]">Deliver to Your Area</span>
                     </div>
                     <div className="px-3 pb-1.5">
                       <div className="flex h-7 items-center rounded-full bg-white px-2.5 text-[10px] text-[#7D708E]">
@@ -525,13 +525,13 @@ export function AdminBannerPage() {
                   <div className="bg-white p-2.5">
                     <div className="flex items-center justify-between pb-1.5 text-[10px] font-bold text-[#1E1035]">
                       <BrandLogo size="xs" />
-                      <span className="text-[#685782]">Deliver to Durgapur, WB</span>
+                      <span className="text-[#685782]">Deliver to Your Area</span>
                     </div>
                     <div className="mb-2 flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
                       Search for gifts, mugs, t-shirts, keychains...
                     </div>
                     {activePreview ? (
-                      <div className="aspect-[2.15/1] w-full overflow-hidden rounded-xl bg-[#F4EAFF]">
+                      <div className="aspect-[2.55/1] w-full overflow-hidden rounded-xl bg-[#F4EAFF]">
                         <img
                           src={activePreview.imageUrl}
                           alt="Active sliding banner preview"
@@ -539,7 +539,7 @@ export function AdminBannerPage() {
                         />
                       </div>
                     ) : (
-                      <div className="flex aspect-[2.15/1] w-full flex-col items-center justify-center rounded-xl bg-gradient-to-r from-[#FFF0F6] to-[#F3E8FF] text-center">
+                      <div className="flex aspect-[2.55/1] w-full flex-col items-center justify-center rounded-xl bg-gradient-to-r from-[#FFF0F6] to-[#F3E8FF] text-center">
                         <p className="text-xs font-extrabold text-[#4B148C]">
                           Special Gift Collection
                         </p>
@@ -548,7 +548,7 @@ export function AdminBannerPage() {
                         </p>
                       </div>
                     )}
-                    <div className="mt-2 flex justify-center gap-1">
+                    <div className="mt-1.5 flex justify-center gap-1">
                       <span className="h-1.5 w-4 rounded-full bg-[#6A11CB]" />
                       <span className="h-1.5 w-1.5 rounded-full bg-[#D6C6EC]" />
                       <span className="h-1.5 w-1.5 rounded-full bg-[#D6C6EC]" />
@@ -559,7 +559,7 @@ export function AdminBannerPage() {
                 {/* Straight Flat Transition into White Category Strip */}
                 <div className="border-t border-[#F4ECFF] bg-white px-3 py-2">
                   <p className="text-[10px] font-extrabold text-[#1E1035]">
-                    Shop by Category · Gift Wrapping · Today&apos;s Deals
+                    Shop by Category · Today&apos;s Deals
                   </p>
                 </div>
               </div>

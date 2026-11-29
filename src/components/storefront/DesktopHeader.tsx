@@ -5,6 +5,7 @@ import {
   Globe,
   Headset,
   Heart,
+  HelpCircle,
   LogOut,
   MapPin,
   Package,
@@ -74,7 +75,7 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 hidden border-b border-[#EBD8FF] bg-white/98 backdrop-blur-xl lg:block"
+      className="sticky top-0 z-40 hidden shrink-0 border-b border-[#EBD8FF] bg-white lg:block"
     >
       {/* Primary Brand + Search + Utility Row */}
       <div className="mx-auto flex h-[66px] max-w-[1400px] items-center justify-between gap-6 px-6 xl:px-8">
@@ -114,7 +115,7 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
           </button>
         </form>
 
-        {/* Right: Wishlist | Notification Bell | Account Dropdown | Cart */}
+        {/* Right: Wishlist | Notification Bell | Account Dropdown | Help */}
         <div className="flex shrink-0 items-center gap-4">
           <Link
             to="/wishlist"
@@ -200,6 +201,20 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
                     <span>{t('savedAddresses')}</span>
                   </Link>
                   <Link
+                    to="/cart"
+                    className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#2B0B4E] transition-colors hover:bg-[#FAF5FF] hover:text-[#6A11CB]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShoppingCart className="h-3.5 w-3.5 text-[#6A11CB]" />
+                      <span>{t('cart')}</span>
+                    </span>
+                    {itemCount > 0 && (
+                      <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 font-mono text-[9px] font-bold tabular-nums text-white">
+                        {itemCount}
+                      </span>
+                    )}
+                  </Link>
+                  <Link
                     to="/contact"
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#2B0B4E] transition-colors hover:bg-[#FAF5FF] hover:text-[#6A11CB]"
                   >
@@ -227,21 +242,14 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
 
           <span className="h-4 w-px bg-[#EBD8FF]" aria-hidden="true" />
 
-          {/* Cart Direct Link */}
+          {/* Help Direct Link */}
           <Link
-            to="/cart"
-            aria-label={`${t('cart')} (${itemCount})`}
-            className="group relative inline-flex items-center gap-2 rounded-lg bg-[#FAF5FF] px-3.5 py-2 text-[13px] font-bold text-[#6A11CB] transition-colors hover:bg-[#F1E4FF]"
+            to="/contact"
+            aria-label="Help and Support"
+            className="group relative inline-flex items-center gap-1.5 rounded-lg bg-[#FAF5FF] px-3.5 py-2 text-[13px] font-bold text-[#6A11CB] transition-colors hover:bg-[#F1E4FF]"
           >
-            <span className="relative flex items-center justify-center">
-              <ShoppingCart className="h-[18px] w-[18px]" />
-              {itemCount > 0 && (
-                <span className="absolute -right-2 -top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 font-mono text-[9px] font-bold tabular-nums text-white">
-                  {itemCount}
-                </span>
-              )}
-            </span>
-            <span>{t('cart')}</span>
+            <HelpCircle className="h-[18px] w-[18px] shrink-0" />
+            <span>Help</span>
           </Link>
         </div>
       </div>

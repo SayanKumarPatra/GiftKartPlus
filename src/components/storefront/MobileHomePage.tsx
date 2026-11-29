@@ -4,10 +4,8 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Gift,
   Heart,
+  LocateFixed,
   MapPin,
   Mic,
   Search,
@@ -22,22 +20,19 @@ import {
   usePublishedMobileAnimation,
   useStoreSettings,
 } from '../../hooks/useStoreData';
+import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
-import {
-  buildStorefrontCategoryGroups,
-  isProductPersonalized,
-} from '../../utils/storefrontHelpers';
+import { buildStorefrontCategoryGroups } from '../../utils/storefrontHelpers';
 import { openProductShare } from './ProductShareModal';
 import {
   MobileAnimatedHero,
   resolveActiveMobileAnimation,
 } from './MobileAnimatedHero';
 import type { MobileBannerMode, Product } from '../../types';
-import giftWrapHandsImg from '../../assets/images/mobile_gift_wrap_hands_1795934761907.jpg';
 
 interface MobileHeroSlide {
   id: string;
@@ -49,8 +44,6 @@ interface MobileHeroSlide {
   subtitle: string;
   ctaLabel: string;
 }
-
-const DELIVERY_LOCATION_STORAGE_KEY = 'giftkart:mobile_delivery_city';
 
 function getRemainingDealTime(): string {
   const now = new Date();
@@ -106,15 +99,15 @@ export function MobileHomePage() {
   const [dealCountdown, setDealCountdown] = useState<string>(() => getRemainingDealTime());
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [selectedCity, setSelectedCity] = useState<string>(() => {
-    try {
-      const saved = window.localStorage.getItem(DELIVERY_LOCATION_STORAGE_KEY);
-      if (saved && saved.trim()) return saved.trim();
-    } catch {
-      // Ignore storage access errors
-    }
-    return 'Durgapur, WB';
-  });
+
+  const {
+    locationLabel,
+    status: locationStatus,
+    matchedZone,
+    activeZoneOptions,
+    requestCurrentLocation,
+    selectManualLocation,
+  } = useDeliveryLocation(settings?.deliveryZones);
 
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -152,21 +145,16 @@ export function MobileHomePage() {
   }, []);
 
   const deliveryCityOptions = useMemo(() => {
-    const options = new Set<string>(['Durgapur, WB']);
+    const options = new Set<string>();
     if (customerAccount?.defaultCity?.trim()) {
       const city = customerAccount.defaultCity.trim();
       options.add(city.includes(',') ? city : `${city}, WB`);
     }
-    for (const zone of settings?.deliveryZones ?? []) {
-      if (!zone.isActive) continue;
-      const stateShort =
-        zone.state.trim().toLowerCase() === 'west bengal'
-          ? 'WB'
-          : zone.state.trim();
-      options.add(`${zone.name.trim()}, ${stateShort}`);
+    for (const opt of activeZoneOptions) {
+      options.add(opt);
     }
     return Array.from(options);
-  }, [customerAccount?.defaultCity, settings?.deliveryZones]);
+  }, [activeZoneOptions, customerAccount?.defaultCity]);
 
   const heroEntries = useMemo<MobileHeroSlide[]>(() => {
     const sourceSlides = Array.isArray(settings?.heroSlides)
@@ -245,13 +233,8 @@ export function MobileHomePage() {
   }
 
   function handleSelectCity(city: string) {
-    setSelectedCity(city);
+    selectManualLocation(city);
     setLocationPickerOpen(false);
-    try {
-      window.localStorage.setItem(DELIVERY_LOCATION_STORAGE_KEY, city);
-    } catch {
-      // Ignore storage errors
-    }
   }
 
   function handleTouchStart(e: React.TouchEvent) {
@@ -371,10 +354,6 @@ export function MobileHomePage() {
   }
 
   function handleQuickAddToCart(product: Product) {
-    if (isProductPersonalized(product)) {
-      navigate(`/product/${product.slug}`);
-      return;
-    }
     const defaultVariants: Record<string, string> = {};
     for (const group of product.variants ?? []) {
       if (group.options.length > 0) {
@@ -389,7 +368,7 @@ export function MobileHomePage() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-white pb-4">
+    <div className="w-full overflow-x-clip bg-white">
       {/* =====================================================================
           TOP ZONE: AUTOMATICALLY SWITCHES BETWEEN MODE 1 (LIGHT) & MODE 2 (PURPLE)
           - Mode 1 (SLIDING_BANNER): Clean White Background + Traditional Slider
@@ -407,13 +386,13 @@ export function MobileHomePage() {
             : undefined
         }
       >
-        {/* A. Delivery Location Row */}
-        <div className="px-3 pt-1 pb-1.5">
+        {/* A. Delivery Location Row (Official Browser Geolocation + Area Check) */}
+        <div className="px-3 pt-0.5 pb-1">
           <button
             type="button"
             onClick={() => setLocationPickerOpen(true)}
             aria-label="Select delivery location"
-            className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12.5px] transition-opacity active:opacity-80 ${
+            className={`inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] transition-opacity active:opacity-80 ${
               isAnimatedHero ? 'text-white' : 'text-[#1E1B3A]'
             }`}
           >
@@ -422,10 +401,25 @@ export function MobileHomePage() {
                 isAnimatedHero ? 'text-[#FF6DA3]' : 'text-[#FF4D8D]'
               }`}
             />
-            <span className={isAnimatedHero ? 'text-[#EBD8FF]' : 'text-[#594A6B]'}>
+            <span className={isAnimatedHero ? 'shrink-0 text-[#EBD8FF]' : 'shrink-0 text-[#594A6B]'}>
               Deliver to
             </span>
-            <span className="font-bold">{selectedCity}</span>
+            <span className="truncate font-bold">
+              {locationStatus === 'detecting' && !locationLabel
+                ? 'Detecting location...'
+                : locationLabel || 'Select Location'}
+            </span>
+            {matchedZone && (
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-[1px] text-[9.5px] font-bold ${
+                  isAnimatedHero
+                    ? 'bg-emerald-400/20 text-emerald-200'
+                    : 'bg-emerald-50 text-emerald-700'
+                }`}
+              >
+                Available
+              </span>
+            )}
             <ChevronDown
               className={`h-3.5 w-3.5 shrink-0 ${
                 isAnimatedHero ? 'text-[#EBD8FF]' : 'text-[#594A6B]'
@@ -437,12 +431,12 @@ export function MobileHomePage() {
         {/* B. White Pill Search Bar + Working Voice Microphone */}
         <section
           aria-label="Search gifts"
-          className={isAnimatedHero ? 'px-3 pb-1.5' : 'px-3 pb-2.5'}
+          className="px-3 pb-1.5"
         >
           <form
             onSubmit={handleSearchSubmit}
             role="search"
-            className={`flex h-[42px] w-full items-center gap-2 rounded-full bg-white px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50 ${
+            className={`flex h-[40px] w-full items-center gap-2 rounded-full bg-white px-3 transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50 ${
               isAnimatedHero
                 ? 'shadow-[0_8px_22px_-8px_rgba(18,3,42,0.55)] ring-1 ring-white/40'
                 : 'border border-[#E5D8F6] shadow-[0_4px_14px_-8px_rgba(106,17,203,0.16)]'
@@ -504,13 +498,13 @@ export function MobileHomePage() {
         {isAnimatedHero ? (
           <MobileAnimatedHero animation={activeMobileAnimation} />
         ) : (
-          <section aria-label="Promotional offers" className="px-3 pt-0.5 pb-3">
+          <section aria-label="Promotional offers" className="px-3 pt-0.5 pb-1.5">
             {heroEntries.length > 0 ? (
               <>
                 <div
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
-                  className="relative aspect-[2.15/1] w-full overflow-hidden rounded-2xl bg-[#F6EEFF] shadow-[0_10px_24px_-12px_rgba(106,17,203,0.28)] ring-1 ring-[#EFE3FF]"
+                  className="relative aspect-[2.55/1] w-full overflow-hidden rounded-2xl bg-[#F6EEFF] shadow-[0_8px_20px_-12px_rgba(106,17,203,0.24)] ring-1 ring-[#EFE3FF]"
                 >
                   <div
                     className="flex h-full w-full transition-transform duration-500 ease-out will-change-transform"
@@ -537,35 +531,11 @@ export function MobileHomePage() {
                       </Link>
                     ))}
                   </div>
-
-                  {/* Manual Left / Right Navigation Arrows */}
-                  {slideCount > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          jumpToSlide((safeSlideIndex - 1 + slideCount) % slideCount)
-                        }
-                        aria-label="Previous banner"
-                        className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#2B0B4E]/65 text-white shadow-sm backdrop-blur-xs transition-transform active:scale-90"
-                      >
-                        <ChevronLeft className="h-4 w-4 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => jumpToSlide((safeSlideIndex + 1) % slideCount)}
-                        aria-label="Next banner"
-                        className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#2B0B4E]/65 text-white shadow-sm backdrop-blur-xs transition-transform active:scale-90"
-                      >
-                        <ChevronRight className="h-4 w-4 stroke-[2.5]" />
-                      </button>
-                    </>
-                  )}
                 </div>
 
-                {/* Pagination Dots cleanly below banner (matches Reference Image Mode 1) */}
+                {/* Compact Pagination Dots below banner */}
                 {slideCount > 1 && (
-                  <div className="mt-2.5 flex items-center justify-center gap-1.5">
+                  <div className="mt-1.5 flex items-center justify-center gap-1.5">
                     {heroEntries.map((entry, idx) => (
                       <button
                         key={entry.id}
@@ -574,8 +544,8 @@ export function MobileHomePage() {
                         onClick={() => jumpToSlide(idx)}
                         className={`block cursor-pointer rounded-full transition-all duration-300 ${
                           idx === safeSlideIndex
-                            ? 'h-2 w-5 bg-[#6A11CB]'
-                            : 'h-2 w-2 bg-[#D6C6EC]'
+                            ? 'h-1.5 w-4 bg-[#6A11CB]'
+                            : 'h-1.5 w-1.5 bg-[#D6C6EC]'
                         }`}
                       />
                     ))}
@@ -585,15 +555,15 @@ export function MobileHomePage() {
             ) : (
               <Link
                 to="/shop"
-                className="flex aspect-[2.15/1] w-full flex-col justify-center rounded-2xl bg-gradient-to-r from-[#FFF0F6] via-[#FCE6F3] to-[#F2E6FF] px-5 shadow-[0_8px_20px_-12px_rgba(106,17,203,0.22)] ring-1 ring-[#EBD8FF]"
+                className="flex aspect-[2.55/1] w-full flex-col justify-center rounded-2xl bg-gradient-to-r from-[#FFF0F6] via-[#FCE6F3] to-[#F2E6FF] px-5 shadow-[0_8px_20px_-12px_rgba(106,17,203,0.22)] ring-1 ring-[#EBD8FF]"
               >
-                <p className="text-[19px] font-black leading-tight text-[#4B148C]">
+                <p className="text-[18px] font-black leading-tight text-[#4B148C]">
                   Special Gift Collection
                 </p>
-                <p className="mt-1 text-[12px] font-semibold text-[#5E4A75]">
+                <p className="mt-0.5 text-[11.5px] font-semibold text-[#5E4A75]">
                   For Your Loved Ones
                 </p>
-                <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-[#6A11CB] px-3.5 py-1.5 text-[11.5px] font-extrabold text-white">
+                <span className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-[#6A11CB] px-3 py-1 text-[11px] font-extrabold text-white">
                   <span>Shop Now</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
@@ -606,13 +576,12 @@ export function MobileHomePage() {
       {/* =====================================================================
           UNIFIED WHITE CONTENT ZONE (IDENTICAL IN BOTH MODES)
           1. Shop by Category (5 Columns × 2 Rows = 10 Official Categories)
-          2. Gift Wrapping Available! Banner
-          3. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
+          2. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
          ===================================================================== */}
       <div className="bg-white">
         {/* D. SHOP BY CATEGORY (5-Column Mobile Grid — 10 Official Categories) */}
-        <section aria-labelledby="mobile-categories-heading" className="px-3 pt-3.5 pb-2">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
+        <section aria-labelledby="mobile-categories-heading" className="px-3 pt-2 pb-1.5">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
@@ -620,7 +589,7 @@ export function MobileHomePage() {
               />
               <h2
                 id="mobile-categories-heading"
-                className="text-[16px] font-extrabold tracking-tight text-[#1E1035]"
+                className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
               >
                 Shop by Category
               </h2>
@@ -628,21 +597,21 @@ export function MobileHomePage() {
 
             <Link
               to="/categories"
-              className="inline-flex min-h-[32px] items-center gap-0.5 text-[12.5px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+              className="inline-flex min-h-[28px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
             >
               <span>{t('viewAll')}</span>
               <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-5 gap-x-1.5 gap-y-3">
+          <div className="grid grid-cols-5 gap-x-1.5 gap-y-2">
             {allMobileCategories.map((cat, idx) => (
               <Link
                 key={cat.id}
                 to={cat.to}
                 className="group flex flex-col items-center text-center transition-transform duration-150 active:scale-95"
               >
-                <div className="flex aspect-square w-full max-w-[60px] items-center justify-center overflow-hidden rounded-xl bg-[#F9F4FF] p-1.5 ring-1 ring-[#F1E6FF]">
+                <div className="flex aspect-square w-full max-w-[58px] items-center justify-center overflow-hidden rounded-xl bg-[#F9F4FF] p-1.5 ring-1 ring-[#F1E6FF]">
                   <img
                     src={cat.imageUrl}
                     alt={cat.label}
@@ -652,7 +621,7 @@ export function MobileHomePage() {
                     className="h-full w-full object-contain drop-shadow-[0_3px_6px_rgba(43,11,78,0.12)]"
                   />
                 </div>
-                <span className="mt-1.5 line-clamp-2 w-full text-[10px] font-semibold leading-[1.18] text-[#1E1B3A] min-[390px]:text-[10.5px]">
+                <span className="mt-1 line-clamp-2 w-full text-[10px] font-semibold leading-[1.15] text-[#1E1B3A] min-[390px]:text-[10.5px]">
                   {cat.label}
                 </span>
               </Link>
@@ -660,61 +629,24 @@ export function MobileHomePage() {
           </div>
         </section>
 
-        {/* E. GIFT WRAPPING AVAILABLE! PROMO BANNER */}
-        <section aria-label="Gift wrapping service" className="px-3 pt-2.5 pb-2">
-          <Link
-            to="/shop"
-            className="group flex min-h-[82px] w-full items-center justify-between overflow-hidden rounded-2xl border border-[#EBD8FF] bg-gradient-to-r from-[#F4EBFF] via-[#FCF4FF] to-[#FFE7F1] shadow-[0_6px_18px_-12px_rgba(106,17,203,0.22)] transition-transform duration-150 active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3 pr-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#6A11CB] shadow-xs ring-1 ring-[#EBD8FF]">
-                <Gift className="h-5 w-5 stroke-[2.1]" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="truncate text-[13.5px] font-extrabold leading-snug text-[#4B148C] min-[390px]:text-[14.5px]">
-                  Gift Wrapping Available!
-                </h2>
-                <p className="mt-0.5 line-clamp-2 text-[11px] font-medium leading-[1.3] text-[#4E3D66]">
-                  Make your gift more special with premium wrapping.
-                </p>
-              </div>
-            </div>
-
-            <div className="relative h-[84px] w-[108px] shrink-0 overflow-hidden min-[390px]:w-[120px]">
-              <img
-                src={giftWrapHandsImg}
-                alt="Premium pink and purple gift wrapping"
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-[42%_26%]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#FDEBF4] to-transparent"
-              />
-            </div>
-          </Link>
-        </section>
-
-        {/* F. TODAY'S DEALS (Live Countdown + Real Products + Add to Cart) */}
+        {/* E. TODAY'S DEALS (Live Countdown + Real Products + Add to Cart) */}
         <section
           aria-labelledby="mobile-deals-heading"
-          className="px-3 pt-3 pb-3"
+          className="px-3 pt-2 pb-2"
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <h2
               id="mobile-deals-heading"
-              className="flex items-center gap-1.5 text-[16px] font-extrabold tracking-tight text-[#1E1035]"
+              className="flex items-center gap-1.5 text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
             >
               <Zap
                 aria-hidden="true"
-                className="h-[18px] w-[18px] shrink-0 fill-[#FF4D8D] text-[#FF4D8D]"
+                className="h-[17px] w-[17px] shrink-0 fill-[#FF4D8D] text-[#FF4D8D]"
               />
               <span>Today&apos;s Deals</span>
             </h2>
 
-            <span className="inline-flex items-center rounded-full bg-[#FFEAF2] px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-[#C81E68] ring-1 ring-[#FF4D8D]/20">
+            <span className="inline-flex items-center rounded-full bg-[#FFEAF2] px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums text-[#C81E68] ring-1 ring-[#FF4D8D]/20">
               Ends in {dealCountdown}
             </span>
           </div>
@@ -746,7 +678,7 @@ export function MobileHomePage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 {dealProducts.slice(0, visibleCount).map((product, idx) => {
                   const saved = isWishlisted(product.id);
                   const compareAt = product.compareAtPriceInr ?? 0;
@@ -764,7 +696,7 @@ export function MobileHomePage() {
                   return (
                     <article
                       key={product.id}
-                      className="flex flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-2 shadow-[0_6px_16px_-10px_rgba(106,17,203,0.16)]"
+                      className="flex flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_6px_16px_-10px_rgba(106,17,203,0.16)]"
                     >
                       <div className="relative overflow-hidden rounded-xl bg-[#FAF6FF]">
                         <Link to={`/product/${product.slug}`} className="block">
@@ -814,14 +746,14 @@ export function MobileHomePage() {
                         </div>
                       </div>
 
-                      <div className="flex flex-1 flex-col justify-between pt-2">
+                      <div className="flex flex-1 flex-col justify-between pt-1.5">
                         <Link to={`/product/${product.slug}`} className="block">
-                          <h3 className="line-clamp-2 min-h-[32px] text-[12px] font-bold leading-[1.3] text-[#1E1035]">
+                          <h3 className="line-clamp-2 min-h-[29px] text-[12px] font-bold leading-[1.22] text-[#1E1035]">
                             {displayName}
                           </h3>
 
-                          <div className="mt-1.5 flex items-baseline gap-1.5">
-                            <span className="text-[14px] font-extrabold tabular-nums text-[#6A11CB]">
+                          <div className="mt-1 flex items-baseline gap-1.5">
+                            <span className="text-[13.5px] font-extrabold tabular-nums text-[#6A11CB]">
                               {formatInr(product.priceInr)}
                             </span>
                             {hasDiscount && (
@@ -835,7 +767,7 @@ export function MobileHomePage() {
                         <button
                           type="button"
                           onClick={() => handleQuickAddToCart(product)}
-                          className={`mt-2 flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-extrabold transition-all duration-150 active:scale-95 ${
+                          className={`mt-1.5 flex min-h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-extrabold transition-all duration-150 active:scale-95 ${
                             isAdded
                               ? 'bg-emerald-600 text-white'
                               : 'bg-gradient-to-r from-[#6A11CB] to-[#8C24E3] text-white shadow-[0_6px_14px_-8px_rgba(106,17,203,0.65)]'
@@ -849,11 +781,7 @@ export function MobileHomePage() {
                           ) : (
                             <>
                               <ShoppingCart className="h-3.5 w-3.5 stroke-[2.2]" />
-                              <span>
-                                {isProductPersonalized(product)
-                                  ? 'Customize'
-                                  : 'Add to Cart'}
-                              </span>
+                              <span>{t('addToCart')}</span>
                             </>
                           )}
                         </button>
@@ -864,11 +792,11 @@ export function MobileHomePage() {
               </div>
 
               {dealProducts.length > visibleCount && (
-                <div className="mt-4 flex justify-center">
+                <div className="mt-3 flex justify-center">
                   <button
                     type="button"
                     onClick={() => setVisibleCount((prev) => prev + 12)}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[#DFC4FF] bg-white px-5 text-xs font-extrabold text-[#6A11CB] shadow-xs transition-colors hover:bg-[#FAF5FF] active:scale-95"
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[#DFC4FF] bg-white px-5 text-xs font-extrabold text-[#6A11CB] shadow-xs transition-colors hover:bg-[#FAF5FF] active:scale-95"
                   >
                     <span>
                       {t('viewAll')} ({dealProducts.length - visibleCount}+)
@@ -909,28 +837,48 @@ export function MobileHomePage() {
               </button>
             </div>
 
-            <div className="space-y-1.5">
-              {deliveryCityOptions.map((city) => {
-                const active = city === selectedCity;
-                return (
-                  <button
-                    key={city}
-                    type="button"
-                    onClick={() => handleSelectCity(city)}
-                    className={`flex min-h-[46px] w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 text-left text-[13px] font-bold transition-colors ${
-                      active
-                        ? 'border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB]'
-                        : 'border-[#EFE3FF] bg-white text-[#1E1B3A] active:bg-[#FAF6FF]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 shrink-0 text-[#FF4D8D]" />
-                      <span>{city}</span>
-                    </span>
-                    {active && <Check className="h-4 w-4 text-[#6A11CB]" />}
-                  </button>
-                );
-              })}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  requestCurrentLocation(true);
+                  setLocationPickerOpen(false);
+                }}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6A11CB] px-3.5 text-[13px] font-bold text-white shadow-xs transition-colors active:bg-[#540CA6]"
+              >
+                <LocateFixed className="h-4 w-4 shrink-0" />
+                <span>
+                  {locationStatus === 'detecting'
+                    ? 'Detecting Current Location...'
+                    : 'Use Current Location'}
+                </span>
+              </button>
+
+              {deliveryCityOptions.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {deliveryCityOptions.map((city) => {
+                    const active = city === locationLabel;
+                    return (
+                      <button
+                        key={city}
+                        type="button"
+                        onClick={() => handleSelectCity(city)}
+                        className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 text-left text-[13px] font-bold transition-colors ${
+                          active
+                            ? 'border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB]'
+                            : 'border-[#EFE3FF] bg-white text-[#1E1B3A] active:bg-[#FAF6FF]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 shrink-0 text-[#FF4D8D]" />
+                          <span>{city}</span>
+                        </span>
+                        {active && <Check className="h-4 w-4 text-[#6A11CB]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

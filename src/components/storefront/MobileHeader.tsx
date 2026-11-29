@@ -4,19 +4,18 @@ import {
   ChevronRight,
   Globe,
   Heart,
+  HelpCircle,
   Home,
   Info,
   MapPin,
   Menu,
   Package,
   Phone,
-  ShoppingCart,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 import { NotificationBell } from './NotificationBell';
-import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import type { TranslationKey } from '../../i18n/translations';
@@ -51,7 +50,6 @@ const MOBILE_DRAWER_POLICY_LINKS: { labelKey: TranslationKey; to: string }[] = [
 
 export function MobileHeader(_props: MobileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { itemCount } = useCart();
   const { t } = useLanguage();
   const { data: settings } = useStoreSettings();
   const location = useLocation();
@@ -67,12 +65,12 @@ export function MobileHeader(_props: MobileHeaderProps) {
   return (
     <>
       <header
-        className={`sticky top-0 z-40 flex h-[56px] w-full items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
+        className={`sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
           isPurpleHeroMode
-            ? 'border-b border-transparent bg-[#3B0778]/96 backdrop-blur-md'
+            ? 'border-b border-transparent bg-[#3B0778]'
             : isHome
-              ? 'border-b border-transparent bg-white/98 backdrop-blur-md'
-              : 'border-b border-[#EFE3FF]/90 bg-white/98 backdrop-blur-md'
+              ? 'border-b border-transparent bg-white'
+              : 'border-b border-[#EFE3FF]/90 bg-white'
         }`}
       >
         {/* Left: Hamburger Menu + GiftKart Brand Logo */}
@@ -99,25 +97,21 @@ export function MobileHeader(_props: MobileHeaderProps) {
           </Link>
         </div>
 
-        {/* Right: Notification Bell + Cart with Count Badge */}
-        <div className="flex shrink-0 items-center gap-1">
+        {/* Right: Notification Bell + Help Option */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <NotificationBell variant="mobile" inverted={isPurpleHeroMode} />
 
           <Link
-            to="/cart"
-            aria-label={`${t('cart')} (${itemCount})`}
-            className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+            to="/contact"
+            aria-label="Help and Support"
+            className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold transition-colors ${
               isPurpleHeroMode
-                ? 'text-white active:bg-white/15'
-                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
+                ? 'border border-white/25 bg-white/14 text-white active:bg-white/25'
+                : 'border border-[#E5D3FF] bg-[#F6EEFF] text-[#4B148C] active:bg-[#EAD9FF]'
             }`}
           >
-            <ShoppingCart className="h-[20px] w-[20px] stroke-[2]" />
-            {itemCount > 0 && (
-              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 text-[9.5px] font-extrabold tabular-nums text-white shadow-xs">
-                {itemCount > 99 ? '99+' : itemCount}
-              </span>
-            )}
+            <HelpCircle className="h-[15px] w-[15px] shrink-0 stroke-[2.2]" />
+            <span>Help</span>
           </Link>
         </div>
       </header>

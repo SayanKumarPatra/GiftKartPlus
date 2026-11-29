@@ -108,31 +108,38 @@ export const ProductCard = memo(function ProductCard({
         </div>
       </div>
 
-      {/* Clean Modern E-Commerce Card Body */}
-      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-2.5 sm:p-3' : 'p-2.5 sm:p-3.5'}`}>
+      {/* Compact Clean Modern E-Commerce Card Body */}
+      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-2 sm:p-2.5' : 'p-2 sm:p-2.5'}`}>
         {displayCategory && (
-          <p className="truncate text-[10.5px] font-semibold text-[#6A11CB] sm:text-[11px]">
+          <p className="truncate text-[10px] font-semibold text-[#6A11CB] sm:text-[10.5px]">
             {displayCategory}
           </p>
         )}
 
         <Link
           to={`/product/${product.slug}`}
-          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.35] text-[#1E1035] transition-colors hover:text-[#6A11CB] ${
-            compact ? 'text-[12.5px] sm:text-[13px]' : 'text-[13px] sm:text-[14px]'
+          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.28] text-[#1E1035] transition-colors hover:text-[#6A11CB] ${
+            compact ? 'text-[12px] sm:text-[12.5px]' : 'text-[12.5px] sm:text-[13.5px]'
           }`}
         >
           {displayName}
         </Link>
 
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-1.5">
-          <span
-            className={`font-bold tabular-nums text-[#1E1035] ${
-              compact ? 'text-[14px] sm:text-[14.5px]' : 'text-[15px] sm:text-[16px]'
-            }`}
-          >
-            {formatInr(product.priceInr)}
-          </span>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1.5">
+          <div className="flex items-baseline gap-1.5">
+            <span
+              className={`font-bold tabular-nums text-[#1E1035] ${
+                compact ? 'text-[13.5px] sm:text-[14px]' : 'text-[14.5px] sm:text-[15px]'
+              }`}
+            >
+              {formatInr(product.priceInr)}
+            </span>
+            {(product.compareAtPriceInr ?? 0) > product.priceInr && (
+              <span className="text-[11px] font-medium tabular-nums text-[#8B7AA0] line-through">
+                {formatInr(product.compareAtPriceInr!)}
+              </span>
+            )}
+          </div>
           {product.stockCount <= 0 && (
             <span className="text-[10.5px] font-semibold text-[#C81E68] sm:text-[11px]">
               {t('outOfStock')}
@@ -141,13 +148,13 @@ export const ProductCard = memo(function ProductCard({
         </div>
 
         {/* Bottom Full-Width Add to Cart / Go to Cart Button */}
-        <div className={`mt-auto ${compact ? 'pt-2.5' : 'pt-3'}`}>
+        <div className={`mt-auto ${compact ? 'pt-1.5' : 'pt-2'}`}>
           <button
             type="button"
             onClick={handleAddToCart}
             disabled={!isInCart && product.stockCount <= 0}
             className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 ${
-              compact ? 'h-8 text-[11px] sm:text-[11.5px]' : 'h-[38px] text-[12px] sm:text-[12.5px]'
+              compact ? 'h-8 text-[11px] sm:text-[11.5px]' : 'h-[34px] text-[12px] sm:text-[12.5px]'
             } ${
               isInCart
                 ? 'border border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB] hover:bg-[#EDE0FF]'

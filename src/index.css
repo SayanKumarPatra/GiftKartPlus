@@ -31,6 +31,7 @@
     color: #2B0B4E;
     background-color: #FFFFFF;
     scroll-behavior: smooth;
+    overscroll-behavior-y: none;
     overflow-x: clip;
     max-width: 100%;
     -webkit-font-smoothing: antialiased;
@@ -39,9 +40,10 @@
 
   body {
     margin: 0;
-    min-height: 100vh;
+    min-height: 100dvh;
     background-color: #FFFFFF;
     color: #2B0B4E;
+    overscroll-behavior-y: none;
     overflow-x: clip;
     max-width: 100%;
   }
