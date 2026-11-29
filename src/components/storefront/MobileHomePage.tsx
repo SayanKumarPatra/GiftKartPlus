@@ -6,7 +6,6 @@ import {
   LocateFixed,
   MapPin,
   Mic,
-  RefreshCw,
   Search,
   Share2,
   X,
@@ -83,15 +82,10 @@ interface SpeechRecognitionInstanceLike {
 }
 
 export function MobileHomePage() {
-  const { data: settings, refresh: refreshSettings } = useStoreSettings();
-  const { data: publishedAnimation, refresh: refreshPublishedAnimation } =
-    usePublishedMobileAnimation();
-  const { data: categories, refresh: refreshCategories } = useCategories();
-  const {
-    data: products,
-    isLoading: productsLoading,
-    refresh: refreshProducts,
-  } = useProducts();
+  const { data: settings } = useStoreSettings();
+  const { data: publishedAnimation } = usePublishedMobileAnimation();
+  const { data: categories } = useCategories();
+  const { data: products, isLoading: productsLoading } = useProducts();
   const { toggleWishlist, isWishlisted } = useCart();
   const { customerAccount } = useAuth();
   const { t, translateCategory, localizeEntity } = useLanguage();
@@ -106,8 +100,6 @@ export function MobileHomePage() {
   const [visibleCount, setVisibleCount] = useState(12);
   const [dealCountdown, setDealCountdown] = useState<string>(() => getRemainingDealTime());
   const [locationPopupOpen, setLocationPopupOpen] = useState(false);
-  const [pullDistance, setPullDistance] = useState(0);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const {
     locationLabel,
@@ -119,23 +111,8 @@ export function MobileHomePage() {
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
-  const pullDistanceRef = useRef(0);
-  const isRefreshingRef = useRef(false);
   const locationPopupOpenRef = useRef(false);
   locationPopupOpenRef.current = locationPopupOpen;
-
-  const refreshCallbacksRef = useRef({
-    refreshSettings,
-    refreshPublishedAnimation,
-    refreshCategories,
-    refreshProducts,
-  });
-  refreshCallbacksRef.current = {
-    refreshSettings,
-    refreshPublishedAnimation,
-    refreshCategories,
-    refreshProducts,
-  };
 
   // Strictly mutually exclusive Banner Mode read from existing Supabase store_settings.banner JSONB
   const bannerMode: MobileBannerMode =
@@ -168,44 +145,45 @@ export function MobileHomePage() {
     };
   }, []);
 
-  // Mobile Homescreen ONLY: Pull-to-Refresh gesture + Refresh Sound on every pull
+  // Mobile Homescreen ONLY: Play Refresh Sound on normal native browser pull-to-refresh
+  // (100% passive listeners — zero custom UI, zero preventDefault, normal browser PTR preserved)
   useEffect(() => {
     preloadRefreshSound();
 
-    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
-    const prevBodyOverscroll = document.body.style.overscrollBehaviorY;
-    // Contain browser-native hard reload on Mobile Home so our custom PTR & audio play cleanly
-    document.documentElement.style.overscrollBehaviorY = 'contain';
-    document.body.style.overscrollBehaviorY = 'contain';
-
-    const PULL_THRESHOLD = 58;
-    const MAX_PULL = 92;
+    const MOVE_TRIGGER_DY = 72;
+    const END_TRIGGER_DY = 58;
+    const CANCEL_TRIGGER_DY = 24;
+    const PLAY_COOLDOWN_MS = 400;
 
     let startX = 0;
     let startY = 0;
+    let maxDownwardDy = 0;
     let tracking = false;
-    let pulling = false;
+    let soundPlayedForGesture = false;
+    let lastPlayedAt = 0;
 
     const getScrollTop = () =>
       window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+
+    const triggerSoundOnce = () => {
+      if (soundPlayedForGesture) return;
+      const now = Date.now();
+      if (now - lastPlayedAt < PLAY_COOLDOWN_MS) return;
+      soundPlayedForGesture = true;
+      lastPlayedAt = now;
+      playRefreshSound();
+    };
 
     const handlePtrTouchStart = (e: TouchEvent) => {
       unlockRefreshSound();
 
       if (
         e.touches.length !== 1 ||
-        isRefreshingRef.current ||
         locationPopupOpenRef.current ||
-        Boolean(document.querySelector('[role="dialog"]'))
+        Boolean(document.querySelector('[role="dialog"]')) ||
+        getScrollTop() > 2
       ) {
         tracking = false;
-        pulling = false;
-        return;
-      }
-
-      if (getScrollTop() > 1) {
-        tracking = false;
-        pulling = false;
         return;
       }
 
@@ -213,20 +191,16 @@ export function MobileHomePage() {
       if (!touch) return;
       startX = touch.clientX;
       startY = touch.clientY;
+      maxDownwardDy = 0;
+      soundPlayedForGesture = false;
       tracking = true;
-      pulling = false;
     };
 
     const handlePtrTouchMove = (e: TouchEvent) => {
-      if (!tracking || isRefreshingRef.current || e.touches.length !== 1) return;
+      if (!tracking || e.touches.length !== 1) return;
 
-      if (getScrollTop() > 1) {
+      if (getScrollTop() > 2) {
         tracking = false;
-        pulling = false;
-        if (pullDistanceRef.current !== 0) {
-          pullDistanceRef.current = 0;
-          setPullDistance(0);
-        }
         return;
       }
 
@@ -235,100 +209,48 @@ export function MobileHomePage() {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
 
-      if (!pulling) {
-        // Preserve horizontal swipes (e.g. Sliding Banner) and normal upward scroll
-        if (dy < 0 || (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy))) {
-          tracking = false;
-          return;
-        }
-        if (dy > 10 && dy > Math.abs(dx) * 1.35) {
-          pulling = true;
-        } else {
-          return;
-        }
-      }
-
-      if (pulling) {
-        if (dy <= 0) {
-          pullDistanceRef.current = 0;
-          setPullDistance(0);
-          return;
-        }
-        if (e.cancelable) {
-          e.preventDefault();
-        }
-        const damped = Math.min(MAX_PULL, Math.round((dy - 10) * 0.48));
-        pullDistanceRef.current = damped;
-        setPullDistance(damped);
-      }
-    };
-
-    const finishPull = () => {
-      if (!tracking) return;
-      const shouldRefresh = pulling && pullDistanceRef.current >= PULL_THRESHOLD;
-      tracking = false;
-      pulling = false;
-
-      if (!shouldRefresh) {
-        if (pullDistanceRef.current !== 0) {
-          pullDistanceRef.current = 0;
-          setPullDistance(0);
-        }
+      // Ignore horizontal swipes (e.g. Sliding Banner) and upward scrolling
+      if (dy < -6 || (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy))) {
+        tracking = false;
         return;
       }
 
-      // Play refresh sound synchronously inside touchend user gesture — works every single time
-      playRefreshSound();
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        try {
-          navigator.vibrate(12);
-        } catch {
-          // Ignore unsupported vibration
-        }
+      if (dy > maxDownwardDy) {
+        maxDownwardDy = dy;
       }
 
-      isRefreshingRef.current = true;
-      setIsRefreshing(true);
-      pullDistanceRef.current = 54;
-      setPullDistance(54);
+      if (dy >= MOVE_TRIGGER_DY && dy > Math.abs(dx) * 1.35) {
+        triggerSoundOnce();
+      }
+    };
 
-      const {
-        refreshSettings: refSettings,
-        refreshPublishedAnimation: refAnim,
-        refreshCategories: refCats,
-        refreshProducts: refProds,
-      } = refreshCallbacksRef.current;
+    const handlePtrTouchEnd = () => {
+      if (tracking && maxDownwardDy >= END_TRIGGER_DY) {
+        triggerSoundOnce();
+      }
+      tracking = false;
+      maxDownwardDy = 0;
+    };
 
-      const minVisualDelay = new Promise<void>((resolve) => {
-        window.setTimeout(resolve, 650);
-      });
-
-      void Promise.allSettled([
-        refSettings(),
-        refAnim(),
-        refCats(),
-        refProds(),
-        minVisualDelay,
-      ]).finally(() => {
-        isRefreshingRef.current = false;
-        setIsRefreshing(false);
-        pullDistanceRef.current = 0;
-        setPullDistance(0);
-      });
+    // On Android Chrome, native pull-to-refresh claims the gesture via touchcancel
+    const handlePtrTouchCancel = () => {
+      if (tracking && maxDownwardDy >= CANCEL_TRIGGER_DY) {
+        triggerSoundOnce();
+      }
+      tracking = false;
+      maxDownwardDy = 0;
     };
 
     window.addEventListener('touchstart', handlePtrTouchStart, { passive: true });
-    window.addEventListener('touchmove', handlePtrTouchMove, { passive: false });
-    window.addEventListener('touchend', finishPull, { passive: true });
-    window.addEventListener('touchcancel', finishPull, { passive: true });
+    window.addEventListener('touchmove', handlePtrTouchMove, { passive: true });
+    window.addEventListener('touchend', handlePtrTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handlePtrTouchCancel, { passive: true });
 
     return () => {
       window.removeEventListener('touchstart', handlePtrTouchStart);
       window.removeEventListener('touchmove', handlePtrTouchMove);
-      window.removeEventListener('touchend', finishPull);
-      window.removeEventListener('touchcancel', finishPull);
-      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
-      document.body.style.overscrollBehaviorY = prevBodyOverscroll;
+      window.removeEventListener('touchend', handlePtrTouchEnd);
+      window.removeEventListener('touchcancel', handlePtrTouchCancel);
     };
   }, []);
 
@@ -524,40 +446,8 @@ export function MobileHomePage() {
     toggleWishlist(productId);
   }
 
-  const pullProgress = Math.min(1, pullDistance / 58);
-
   return (
     <div className="w-full overflow-x-clip bg-white">
-      {/* Mobile Homescreen Pull-to-Refresh Floating Indicator (Zero Layout Shift) */}
-      {(pullDistance > 0 || isRefreshing) && (
-        <div
-          aria-live="polite"
-          aria-label={isRefreshing ? 'Refreshing GiftKart' : 'Pull down to refresh'}
-          className="pointer-events-none fixed left-1/2 top-0 z-50 lg:hidden"
-          style={{
-            transform: `translate3d(-50%, ${Math.max(12, pullDistance + 10)}px, 0)`,
-            opacity: isRefreshing ? 1 : Math.min(1, pullProgress * 1.15),
-            transition: isRefreshing ? 'transform 180ms ease-out, opacity 150ms ease' : 'none',
-          }}
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-[0_8px_22px_-6px_rgba(106,17,203,0.38)] ring-1 ring-[#EBD8FF] backdrop-blur-md">
-            <RefreshCw
-              className={`h-[19px] w-[19px] stroke-[2.3] ${
-                isRefreshing
-                  ? 'animate-spin text-[#FF4D8D]'
-                  : pullProgress >= 1
-                    ? 'text-[#FF4D8D]'
-                    : 'text-[#6A11CB]'
-              }`}
-              style={
-                isRefreshing
-                  ? undefined
-                  : { transform: `rotate(${Math.round(pullProgress * 220)}deg)` }
-              }
-            />
-          </div>
-        </div>
-      )}
       {isAnimatedHero ? (
         /* =====================================================================
            MODE 2: UNIFIED FULL-BLEED ANIMATION HERO SECTION
