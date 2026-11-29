@@ -770,7 +770,7 @@ export function AdminAnimationBannerManager({
               </div>
               <div className="mt-3 w-full max-w-[300px] rounded-xl border border-[#EAE0FA] bg-[#FAF6FF] px-3 py-2 text-left text-[10.5px] text-[#4A3860]">
                 <p className="font-extrabold text-[#1E1035]">
-                  Recommended Canvas: 1080 × 1350 px (4:5 Portrait)
+                  Recommended Canvas: 1080 × 1080 px (1:1 Square)
                 </p>
                 <p className="mt-0.5 leading-snug text-[#685782]">
                   GIF or Alpha-transparent WebM recommended. Header, Location &amp; Search float as

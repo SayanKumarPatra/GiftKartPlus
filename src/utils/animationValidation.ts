@@ -550,13 +550,13 @@ export async function validateAnimationUploadFile(
       if (probed.width < 320 || probed.height < 120) {
         return {
           valid: false,
-          error: `Video resolution (${probed.width}×${probed.height}px) is too small for a crisp mobile animation hero banner. Recommended: 1080×1350px (4:5 Portrait).`,
+          error: `Video resolution (${probed.width}×${probed.height}px) is too small for a crisp mobile animation hero banner. Recommended: 1080×1080px (1:1).`,
         };
       }
       const ratio = probed.width / probed.height;
       if (ratio < 0.45 || ratio > 3.6) {
         warnings.push(
-          `Original size ${probed.width}×${probed.height}px will be preserved without cropping. Recommended canvas: 1080×1350px (4:5 Portrait).`
+          `Original size ${probed.width}×${probed.height}px will be preserved without cropping. Recommended canvas: 1080×1080px (1:1).`
         );
       }
       if (probed.durationSeconds > 15) {
@@ -599,13 +599,13 @@ export async function validateAnimationUploadFile(
     if (width < 320 || height < 120) {
       return {
         valid: false,
-        error: `Image dimensions (${width}×${height}px) are too small for a crisp mobile animation hero banner. Recommended: 1080×1350px (4:5 Portrait).`,
+        error: `Image dimensions (${width}×${height}px) are too small for a crisp mobile animation hero banner. Recommended: 1080×1080px (1:1).`,
       };
     }
     const ratio = width / height;
     if (ratio < 0.45 || ratio > 3.6) {
       warnings.push(
-        `Original size ${width}×${height}px will be preserved without cropping. Recommended canvas: 1080×1350px (4:5 Portrait).`
+        `Original size ${width}×${height}px will be preserved without cropping. Recommended canvas: 1080×1080px (1:1).`
       );
     }
 

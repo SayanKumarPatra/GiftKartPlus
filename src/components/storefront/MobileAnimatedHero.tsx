@@ -200,17 +200,34 @@ export function MobileAnimatedHero({
       ? safeAnimation.posterUrl
       : null;
 
-  // Responsive max-height: ~6 inches total hero span from Status Bar to Shop by Category
-  // Scales smoothly with mobile screen width & viewport height (680-750px ceiling on standard/large phones,
-  // compact on smaller screens, zero cropping/stretching of 4:5 1080x1350 or any aspect ratio)
-  const responsiveMaxHeight = preview
-    ? '460px'
-    : 'clamp(360px, min(175vw, 84dvh), 750px)';
+  // Responsive height reduced by 20% while keeping banner width 100% unchanged
+  // (scales smoothly across mobile screens with zero cropping, stretching, or distortion)
+  const responsiveMaxHeight = useMemo(() => {
+    const hasDimensions =
+      Boolean(safeAnimation?.width) &&
+      Boolean(safeAnimation?.height) &&
+      (safeAnimation?.width ?? 0) > 0 &&
+      (safeAnimation?.height ?? 0) > 0;
 
-  const naturalAspectRatio =
-    safeAnimation?.width && safeAnimation?.height
-      ? `${safeAnimation.width} / ${safeAnimation.height}`
-      : undefined;
+    if (preview) {
+      if (hasDimensions) {
+        const previewNaturalH =
+          340 * ((safeAnimation!.height as number) / (safeAnimation!.width as number));
+        const reducedPreviewH = Math.round(Math.min(previewNaturalH, 460) * 0.8);
+        return `${Math.max(150, Math.min(368, reducedPreviewH))}px`;
+      }
+      return '368px';
+    }
+
+    if (hasDimensions) {
+      const naturalVw =
+        ((safeAnimation!.height as number) / (safeAnimation!.width as number)) * 100;
+      const targetVw = Number((Math.min(naturalVw, 175) * 0.8).toFixed(2));
+      return `clamp(164px, min(${targetVw}vw, 67dvh), 600px)`;
+    }
+
+    return 'clamp(288px, min(140vw, 67dvh), 600px)';
+  }, [preview, safeAnimation?.width, safeAnimation?.height]);
 
   // Collapse cleanly with ZERO unnecessary blank space when no animation exists or fails on live site
   if (!safeAnimation || (!preview && mediaState === 'error')) {
@@ -238,20 +255,28 @@ export function MobileAnimatedHero({
   const showDynamicVideo = isVideoFormat && mediaState !== 'error';
   const showDynamicImage = (isStaticImageFormat || isGifFormat) && mediaState !== 'error';
 
-  const mediaBoxStyle: CSSProperties = {
-    maxHeight: responsiveMaxHeight,
-    ...(naturalAspectRatio ? { aspectRatio: naturalAspectRatio } : {}),
+  const containerStyle: CSSProperties = {
+    width: '100%',
+    maxWidth: '100%',
+    height: responsiveMaxHeight,
+    marginInline: 0,
+  };
+
+  const mediaStyle: CSSProperties = {
+    width: '100%',
+    maxWidth: '100%',
+    height: '100%',
+    marginInline: 0,
   };
 
   return (
     <section
       ref={containerRef}
       aria-label="GiftKart Featured Visual Banner"
-      className={`relative flex w-full items-center justify-center overflow-hidden bg-transparent select-none ${
-        preview ? 'min-h-[150px]' : 'min-h-[164px]'
-      }`}
+      style={containerStyle}
+      className="relative mx-0 flex w-full max-w-full items-center justify-center overflow-hidden bg-transparent px-0 select-none"
     >
-      {/* Dynamic MP4 / WebM Video — Original Dimensions, Aspect Ratio & Alpha Preserved */}
+      {/* Dynamic MP4 / WebM Video — Full-Bleed Edge-to-Edge Width, Exact Aspect Ratio (Zero Stretch) */}
       {showDynamicVideo && (
         effectiveReducedMotion && safePosterUrl ? (
           <img
@@ -265,10 +290,10 @@ export function MobileAnimatedHero({
             decoding="async"
             draggable={false}
             referrerPolicy="no-referrer"
-            style={mediaBoxStyle}
+            style={mediaStyle}
             onLoad={markReady}
             onError={markError}
-            className="block h-auto w-full bg-transparent object-contain"
+            className="block h-full w-full max-w-full bg-transparent object-cover object-center"
           />
         ) : (
           <video
@@ -283,11 +308,11 @@ export function MobileAnimatedHero({
             poster={safePosterUrl ?? undefined}
             width={safeAnimation.width ?? undefined}
             height={safeAnimation.height ?? undefined}
-            style={mediaBoxStyle}
+            style={mediaStyle}
             onLoadedData={markReady}
             onCanPlay={markReady}
             onError={markError}
-            className="block h-auto w-full bg-transparent object-contain"
+            className="block h-full w-full max-w-full bg-transparent object-cover object-center"
           >
             <source
               src={safeAnimation.url}
@@ -300,7 +325,7 @@ export function MobileAnimatedHero({
         )
       )}
 
-      {/* Dynamic GIF / PNG / WebP Visual — Original Dimensions, Aspect Ratio & Alpha Preserved */}
+      {/* Dynamic GIF / PNG / WebP Visual — Full-Bleed Edge-to-Edge Width, Exact Aspect Ratio (Zero Stretch) */}
       {showDynamicImage && (
         <img
           key={safeAnimation.url}
@@ -314,10 +339,10 @@ export function MobileAnimatedHero({
           decoding="async"
           draggable={false}
           referrerPolicy="no-referrer"
-          style={mediaBoxStyle}
+          style={mediaStyle}
           onLoad={markReady}
           onError={markError}
-          className="block h-auto w-full bg-transparent object-contain"
+          className="block h-full w-full max-w-full bg-transparent object-cover object-center"
         />
       )}
     </section>

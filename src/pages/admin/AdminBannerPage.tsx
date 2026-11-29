@@ -465,7 +465,7 @@ export function AdminBannerPage() {
                   Premium 3D Animated Hero
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-[#5D4C75]">
-                  Full-bleed 4:5 (1080×1350) Transparent Hero · Overlaid Header &amp; Search
+                  Full-bleed 1:1 (1080×1080) Transparent Hero · Overlaid Header &amp; Search
                 </p>
               </div>
             </div>
