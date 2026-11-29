@@ -17,7 +17,6 @@ import type { LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 import { NotificationBell } from './NotificationBell';
 import { useLanguage } from '../../context/LanguageContext';
-import { useStoreSettings } from '../../hooks/useStoreData';
 import type { TranslationKey } from '../../i18n/translations';
 
 interface MobileHeaderProps {
@@ -51,7 +50,6 @@ const MOBILE_DRAWER_POLICY_LINKS: { labelKey: TranslationKey; to: string }[] = [
 export function MobileHeader(_props: MobileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { t } = useLanguage();
-  const { data: settings } = useStoreSettings();
   const location = useLocation();
 
   useEffect(() => {
@@ -59,31 +57,23 @@ export function MobileHeader(_props: MobileHeaderProps) {
   }, [location.pathname, location.search]);
 
   const isHome = location.pathname === '/';
-  const isPurpleHeroMode =
-    isHome && settings?.banner?.mobileBannerMode === 'ANIMATED_HERO';
 
   return (
     <>
       <header
         className={`sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
-          isPurpleHeroMode
-            ? 'border-b border-transparent bg-[#3B0778]'
-            : isHome
-              ? 'border-b border-transparent bg-white'
-              : 'border-b border-[#EFE3FF]/90 bg-white'
+          isHome
+            ? 'border-b border-transparent bg-white'
+            : 'border-b border-[#EFE3FF]/90 bg-white'
         }`}
       >
-        {/* Left: Hamburger Menu + GiftKart Brand Logo */}
+        {/* Left: Hamburger Menu + GiftKart Brand Logo (Transparent Background, Zero White Box) */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t('menu')}
-            className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-colors ${
-              isPurpleHeroMode
-                ? 'text-white active:bg-white/15'
-                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
-            }`}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50"
           >
             <Menu className="h-[22px] w-[22px] stroke-[2.1]" />
           </button>
@@ -93,22 +83,18 @@ export function MobileHeader(_props: MobileHeaderProps) {
             aria-label="GiftKart Home"
             className="inline-flex min-w-0 items-center"
           >
-            <BrandLogo size="sm" inverted={isPurpleHeroMode} />
+            <BrandLogo size="sm" />
           </Link>
         </div>
 
         {/* Right: Notification Bell + Help Icon Only */}
         <div className="flex shrink-0 items-center gap-0.5">
-          <NotificationBell variant="mobile" inverted={isPurpleHeroMode} />
+          <NotificationBell variant="mobile" />
 
           <Link
             to="/contact"
             aria-label="Help and Support"
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-              isPurpleHeroMode
-                ? 'text-white active:bg-white/15'
-                : 'text-[#1E1B3A] active:bg-[#EBD8FF]/50'
-            }`}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1E1B3A] transition-colors active:bg-[#EBD8FF]/50"
           >
             <HelpCircle className="h-[19px] w-[19px] stroke-[1.9]" />
           </Link>

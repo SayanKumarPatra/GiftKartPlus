@@ -137,8 +137,8 @@ export function AdminBannerPage() {
       );
       showNotice(
         selectedMode === 'ANIMATED_HERO'
-          ? 'Saved! Mobile Homepage now displays Premium 3D Animated Hero (Purple Theme).'
-          : 'Saved! Mobile Homepage now displays Traditional Sliding Banner (Light Theme).'
+          ? 'Saved! Mobile Homepage now displays Animation Banner Mode.'
+          : 'Saved! Mobile Homepage now displays Traditional Sliding Banner Mode.'
       );
     } catch (err) {
       showNotice(
@@ -347,7 +347,7 @@ export function AdminBannerPage() {
               Active live mode:{' '}
               <span className="font-extrabold text-[#6A11CB]">
                 {savedBannerMode === 'ANIMATED_HERO'
-                  ? 'Premium 3D Animated Hero (Purple Theme)'
+                  ? 'Animation Banner (Responsive Transparent Container)'
                   : 'Traditional Sliding Banner (Light Theme)'}
               </span>
             </p>
@@ -460,7 +460,7 @@ export function AdminBannerPage() {
                   Premium 3D Animated Hero
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-[#5D4C75]">
-                  Deep Purple Theme · Full-width 3D animated hero
+                  Transparent Container · Responsive compact mobile animation
                 </p>
               </div>
             </div>
@@ -486,8 +486,8 @@ export function AdminBannerPage() {
                 <span>
                   Mobile Live Preview:{' '}
                   {selectedMode === 'ANIMATED_HERO'
-                    ? 'Mode 2 · Purple 3D Animated Hero'
-                    : 'Mode 1 · Light Traditional Sliding Banner'}
+                    ? 'Mode 2 · Responsive Animation Banner'
+                    : 'Mode 1 · Traditional Sliding Banner'}
                 </span>
               </span>
               {hasUnsavedModeChange && (
@@ -500,18 +500,13 @@ export function AdminBannerPage() {
             <div className="p-3">
               <div className="mx-auto max-w-[360px] overflow-hidden rounded-2xl border border-[#DFCEF7] bg-white shadow-sm">
                 {selectedMode === 'ANIMATED_HERO' ? (
-                  <div
-                    style={{
-                      background:
-                        'linear-gradient(180deg, #3B0778 0%, #580FB8 42%, #3D087D 82%, #2B0464 100%)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between px-3 pt-2 pb-1.5 text-[10px] font-bold text-white">
-                      <BrandLogo size="xs" inverted />
-                      <span className="text-[#EBD8FF]">Deliver to Your Area</span>
+                  <div className="bg-transparent text-[#1E1B3A]">
+                    <div className="flex items-center justify-between px-3 pt-2 pb-1 text-[10px] font-bold">
+                      <BrandLogo size="xs" />
+                      <span className="text-[#685782]">Deliver to Your Area</span>
                     </div>
                     <div className="px-3 pb-1.5">
-                      <div className="flex h-7 items-center rounded-full bg-white px-2.5 text-[10px] text-[#7D708E]">
+                      <div className="flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
                         Search for gifts, mugs, t-shirts, keychains...
                       </div>
                     </div>

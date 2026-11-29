@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { MobileAnimationBanner, MobileAnimationFormat, StoreBanner } from '../../types';
 import { isSafeMediaUrl } from '../../utils/animationValidation';
-import heroTeddyGiftImg from '../../assets/images/mobile_hero_teddy_gift_1795934759620.jpg';
-import heroCoffeeMugImg from '../../assets/images/mobile_hero_coffee_mug_1795934760691.jpg';
-import heroMiniGiftImg from '../../assets/images/mobile_hero_mini_gift_1795934761603.jpg';
 
 export interface ActiveMobileAnimationMedia {
   url: string;
@@ -68,264 +65,14 @@ export function resolveActiveMobileAnimation(
   return null;
 }
 
-function SparkleStar({
-  className,
-  delay = '0s',
-}: {
-  className: string;
-  delay?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      style={{ animationDelay: delay }}
-      className={`gk-hero-sparkle pointer-events-none absolute ${className}`}
-    >
-      <path
-        d="M12 1.5L14.2 9.8L22.5 12L14.2 14.2L12 22.5L9.8 14.2L1.5 12L9.8 9.8L12 1.5Z"
-        fill="url(#gkHeroSparkleGrad)"
-      />
-      <defs>
-        <radialGradient id="gkHeroSparkleGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="55%" stopColor="#F5D0FE" />
-          <stop offset="100%" stopColor="#FF4D8D" stopOpacity="0.4" />
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-}
-
-function NeonHeartOutline({
-  className,
-  delay = '0s',
-}: {
-  className: string;
-  delay?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 36 34"
-      fill="none"
-      aria-hidden="true"
-      style={{ animationDelay: delay }}
-      className={`gk-hero-heart pointer-events-none absolute drop-shadow-[0_0_12px_rgba(255,77,141,0.95)] ${className}`}
-    >
-      <path
-        d="M18 30.2C18 30.2 5 22.2 4.2 13C3.6 7.5 8 4 12.6 4.4C15.5 4.7 17.3 6.6 18 8.3C18.7 6.6 20.5 4.7 23.4 4.4C28 4 32.4 7.5 31.8 13C31 22.2 18 30.2 18 30.2Z"
-        stroke="#FF70B0"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M18 30.2C18 30.2 5 22.2 4.2 13C3.6 7.5 8 4 12.6 4.4C15.5 4.7 17.3 6.6 18 8.3C18.7 6.6 20.5 4.7 23.4 4.4C28 4 32.4 7.5 31.8 13C31 22.2 18 30.2 18 30.2Z"
-        stroke="#FFE4F2"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 /**
- * Pure visual full-width built-in 3D GiftKart stage (zero text, zero buttons, zero dots).
- * Used both as the default Mobile Animation Banner AND as the instant static fallback
- * while dynamic video/media loads, on network error, or when prefers-reduced-motion is enabled.
- */
-function BuiltInVisualStage({
-  preview,
-  staticOnly,
-}: {
-  preview: boolean;
-  staticOnly: boolean;
-}) {
-  return (
-    <div className="relative h-full w-full overflow-hidden">
-      {/* Deep Purple + Magenta Pink Atmospheric Radial Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(72% 76% at 54% 58%, rgba(255, 77, 141, 0.34) 0%, rgba(168, 85, 247, 0.24) 46%, rgba(43, 4, 100, 0) 78%), radial-gradient(60% 56% at 18% 36%, rgba(236, 72, 153, 0.22) 0%, rgba(59, 7, 120, 0) 72%)',
-        }}
-      />
-
-      {/* Soft Radial Light Rays (disabled for staticOnly / reduced motion) */}
-      {!staticOnly && (
-        <div
-          aria-hidden="true"
-          className="gk-hero-rays pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45"
-          style={{
-            background:
-              'conic-gradient(from 10deg at 50% 50%, rgba(235,216,255,0) 0deg, rgba(235,216,255,0.16) 18deg, rgba(235,216,255,0) 38deg, rgba(255,77,141,0.18) 68deg, rgba(235,216,255,0) 96deg, rgba(255,214,138,0.14) 136deg, rgba(235,216,255,0) 170deg, rgba(255,77,141,0.17) 216deg, rgba(235,216,255,0) 254deg, rgba(235,216,255,0.14) 304deg, rgba(235,216,255,0) 360deg)',
-            maskImage: 'radial-gradient(closest-side, black 24%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(closest-side, black 24%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* Sweeping Golden & Pink Glowing Light Trails wrapping around Teddy & Gift Box */}
-      <svg
-        viewBox="0 0 390 250"
-        fill="none"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        preserveAspectRatio="none"
-      >
-        <path
-          d="M90 218 C145 246, 304 246, 368 206 C388 192, 370 164, 324 156"
-          stroke="url(#gkBuiltTrailGold)"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          className={staticOnly ? 'opacity-75' : 'gk-hero-trail'}
-        />
-        <path
-          d="M132 138 C108 118, 128 96, 198 86 C272 76, 342 74, 368 58"
-          stroke="url(#gkBuiltTrailPink)"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          className={staticOnly ? 'opacity-70' : 'gk-hero-trail'}
-          style={staticOnly ? undefined : { animationDelay: '1.3s' }}
-        />
-        <defs>
-          <linearGradient id="gkBuiltTrailGold" x1="90" y1="218" x2="368" y2="156" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF7BB0" stopOpacity="0.2" />
-            <stop offset="48%" stopColor="#FFE19C" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.85" />
-          </linearGradient>
-          <linearGradient id="gkBuiltTrailPink" x1="132" y1="138" x2="368" y2="58" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFE19C" stopOpacity="0.85" />
-            <stop offset="55%" stopColor="#FF4D8D" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#EBD8FF" stopOpacity="0.2" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      {/* Glowing Neon Heart Outline (Left, matching Reference Image) */}
-      <NeonHeartOutline
-        className={`${preview ? 'left-[10%] top-[24%] h-7 w-7' : 'left-[9%] top-[23%] h-9 w-9 min-[390px]:h-10 min-[390px]:w-10'} ${
-          staticOnly ? '!animate-none' : ''
-        }`}
-        delay="0.2s"
-      />
-
-      {/* Twinkling Sparkles & Soft Bokeh Orbs */}
-      <SparkleStar
-        className={`left-[23%] top-[26%] h-3.5 w-3.5 ${staticOnly ? '!animate-none' : ''}`}
-        delay="0s"
-      />
-      <SparkleStar
-        className={`left-[36%] top-[10%] h-3 w-3 ${staticOnly ? '!animate-none' : ''}`}
-        delay="0.8s"
-      />
-      <SparkleStar
-        className={`right-[26%] top-[12%] h-3.5 w-3.5 ${staticOnly ? '!animate-none' : ''}`}
-        delay="1.4s"
-      />
-      <SparkleStar
-        className={`right-[8%] top-[44%] h-4 w-4 ${staticOnly ? '!animate-none' : ''}`}
-        delay="0.5s"
-      />
-      <SparkleStar
-        className={`left-[14%] bottom-[22%] h-3 w-3 ${staticOnly ? '!animate-none' : ''}`}
-        delay="1.7s"
-      />
-
-      {/* Floating Mini Pink/Purple Gift Box (Top-Left of Teddy) */}
-      <div
-        className={`${staticOnly ? '' : 'gk-hero-float-mini'} pointer-events-none absolute z-20 ${
-          preview
-            ? 'left-[22%] top-[2%] h-12 w-12'
-            : 'left-[23%] top-[2%] h-14 w-14 min-[390px]:h-16 min-[390px]:w-16'
-        }`}
-      >
-        <img
-          src={heroMiniGiftImg}
-          alt=""
-          aria-hidden="true"
-          loading="eager"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="h-full w-full rounded-full object-cover mix-blend-lighten"
-          style={{
-            maskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(closest-side, black 64%, transparent 100%)',
-          }}
-        />
-      </div>
-
-      {/* Floating Premium Coffee Mug with Red Heart (Top-Right) */}
-      <div
-        className={`${staticOnly ? '' : 'gk-hero-float-mug'} pointer-events-none absolute z-20 ${
-          preview
-            ? 'right-[6%] top-[5%] h-14 w-14'
-            : 'right-[6%] top-[5%] h-[68px] w-[68px] min-[390px]:h-[78px] min-[390px]:w-[78px]'
-        }`}
-      >
-        <img
-          src={heroCoffeeMugImg}
-          alt=""
-          aria-hidden="true"
-          loading="eager"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="h-full w-full rounded-full object-cover mix-blend-lighten"
-          style={{
-            maskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(closest-side, black 66%, transparent 100%)',
-          }}
-        />
-      </div>
-
-      {/* Soft Glowing Neon Platform Aura */}
-      <div
-        aria-hidden="true"
-        className={`${staticOnly ? '' : 'gk-hero-platform'} pointer-events-none absolute bottom-1.5 left-1/2 h-9 w-[80%] -translate-x-1/2 rounded-full blur-md`}
-        style={{
-          background:
-            'radial-gradient(50% 50% at 50% 50%, rgba(255, 77, 141, 0.78) 0%, rgba(168, 85, 247, 0.48) 56%, rgba(59, 7, 120, 0) 100%)',
-        }}
-      />
-
-      {/* Full-Width Centered 3D Teddy Bear, Gift Box & Red Roses Stage */}
-      <div
-        className={`${staticOnly ? '' : 'gk-hero-float-main'} relative z-10 flex h-full w-full items-end justify-center px-2 pt-2`}
-      >
-        <img
-          src={heroTeddyGiftImg}
-          alt="GiftKart 3D Teddy Bear, Gift Boxes, Coffee Mug and Red Roses"
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="h-full w-auto max-w-full object-contain object-bottom mix-blend-lighten"
-          style={{
-            maskImage:
-              'radial-gradient(ellipse 88% 92% at 50% 56%, black 68%, transparent 100%)',
-            WebkitMaskImage:
-              'radial-gradient(ellipse 88% 92% at 50% 56%, black 68%, transparent 100%)',
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Mode 2: Dynamic Mobile Animation Banner (Mobile Customer Website ONLY)
- * - Strictly pure visual full-width animation area:
- *   • ZERO headline / promotional text
- *   • ZERO buttons / CTAs
- *   • ZERO pagination dots / sliders / carousels
- *   • Strictly straight flat bottom edge seamlessly joining Shop by Category (zero extra gap)
- * - Supports dynamic uploaded MP4, WebM, GIF, PNG, WebP animations from Supabase Storage
- * - Instant static poster/artwork fallback while loading, on error, or for prefers-reduced-motion
- * - Viewport IntersectionObserver pauses offscreen video for battery & 60fps scroll hygiene
+ * Mobile Animation Section (Mobile Customer Website ONLY)
+ * - Strictly transparent container (`bg-transparent`): zero fixed blue, purple, or white background
+ * - Compact responsive height (`clamp(130px, min(43vw, 24dvh), 210px)`) adapting to both
+ *   Portrait & Landscape viewports (~155–185px on standard phones, smaller on compact phones)
+ * - Preserves original uploaded animation width/height, aspect ratio, colors & alpha transparency
+ *   without cropping, stretching, or altering the uploaded animation's own background
+ * - Collapses cleanly with zero blank space when no animation is uploaded or on load error
  */
 export function MobileAnimatedHero({
   preview = false,
@@ -335,6 +82,7 @@ export function MobileAnimatedHero({
 }: MobileAnimatedHeroProps) {
   const containerRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -374,7 +122,6 @@ export function MobileAnimatedHero({
       onMediaStatusChange?.('ready');
       return;
     }
-    // If reduced motion suppresses moving video/gif, fallback static image is immediately ready
     if (effectiveReducedMotion && (isVideoFormat || isGifFormat)) {
       setMediaState('ready');
       onMediaStatusChange?.('ready');
@@ -390,7 +137,16 @@ export function MobileAnimatedHero({
     isGifFormat,
   ]);
 
-  // Pause video when scrolled completely out of viewport (memory + scroll performance)
+  // Handle cached images that finish decoding synchronously before React attaches onLoad
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setMediaState('ready');
+      onMediaStatusChange?.('ready');
+    }
+  }, [safeAnimation?.url]);
+
+  // Pause video when scrolled completely out of viewport (battery & 60fps scroll hygiene)
   useEffect(() => {
     if (preview || !isVideoFormat || effectiveReducedMotion) return;
     const el = containerRef.current;
@@ -403,7 +159,7 @@ export function MobileAnimatedHero({
         if (!entry) return;
         if (entry.isIntersecting) {
           void video.play().catch(() => {
-            // Autoplay fallback handled smoothly by poster/static layer
+            // Autoplay fallback handled cleanly by poster/first frame
           });
         } else {
           video.pause();
@@ -444,117 +200,121 @@ export function MobileAnimatedHero({
       ? safeAnimation.posterUrl
       : null;
 
-  // Responsive container ratio matching uploaded asset safely (clamped so it never stretches too tall or crops key visuals)
-  const containerAspectStyle = useMemo(() => {
-    if (safeAnimation?.width && safeAnimation?.height) {
-      const rawRatio = safeAnimation.width / safeAnimation.height;
-      const clampedRatio = Math.max(1.25, Math.min(2.1, rawRatio));
-      return { aspectRatio: String(clampedRatio) };
+  // Responsive max-height: adapts to screen width, viewport height, and orientation
+  // (~136px on 320px SE, ~155px on 360px, ~168px on 390px, ~177px on 412px, ~130px in landscape)
+  const responsiveMaxHeight = preview
+    ? '155px'
+    : 'clamp(130px, min(43vw, 24dvh), 210px)';
+
+  const naturalAspectRatio =
+    safeAnimation?.width && safeAnimation?.height
+      ? `${safeAnimation.width} / ${safeAnimation.height}`
+      : undefined;
+
+  // Collapse cleanly with ZERO unnecessary blank space when no animation exists or fails on live site
+  if (!safeAnimation || (!preview && mediaState === 'error')) {
+    if (!preview) {
+      return null;
     }
-    return undefined;
-  }, [safeAnimation?.width, safeAnimation?.height]);
+    return (
+      <section
+        ref={containerRef}
+        aria-label="GiftKart Featured Visual Banner"
+        className="flex min-h-[112px] w-full items-center justify-center bg-transparent px-3 py-3 text-center select-none"
+      >
+        <div className="w-full rounded-xl border border-dashed border-[#DFCEF7] bg-transparent px-3 py-4">
+          <p className="text-[11px] font-bold text-[#4A3860]">
+            No custom animation uploaded yet
+          </p>
+          <p className="mt-0.5 text-[10px] text-[#7D6C94]">
+            Upload MP4, WebM, GIF, PNG, or WebP below to display here.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
-  const showDynamicVideo =
-    Boolean(safeAnimation) &&
-    isVideoFormat &&
-    !effectiveReducedMotion &&
-    mediaState !== 'error';
+  const showDynamicVideo = isVideoFormat && mediaState !== 'error';
+  const showDynamicImage = (isStaticImageFormat || isGifFormat) && mediaState !== 'error';
 
-  const showDynamicImage =
-    Boolean(safeAnimation) &&
-    (isStaticImageFormat || (isGifFormat && !effectiveReducedMotion)) &&
-    mediaState !== 'error';
-
-  const showReducedMotionPoster =
-    Boolean(safeAnimation) &&
-    effectiveReducedMotion &&
-    (isVideoFormat || isGifFormat) &&
-    Boolean(safePosterUrl);
+  const mediaBoxStyle: CSSProperties = {
+    maxHeight: responsiveMaxHeight,
+    ...(naturalAspectRatio ? { aspectRatio: naturalAspectRatio } : {}),
+  };
 
   return (
     <section
       ref={containerRef}
       aria-label="GiftKart Featured Visual Banner"
-      style={containerAspectStyle}
-      className={`relative w-full overflow-hidden select-none ${
-        containerAspectStyle
-          ? preview
-            ? 'max-h-[250px] min-h-[168px]'
-            : 'max-h-[320px] min-h-[210px]'
-          : preview
-            ? 'aspect-[16/10] min-h-[186px]'
-            : 'aspect-[16/10.4] min-h-[224px] min-[390px]:min-h-[248px] max-h-[310px]'
-      }`}
+      className="relative flex w-full items-center justify-center overflow-hidden bg-transparent px-0 py-0.5 select-none"
     >
-      {/* Layer 1: Always-ready Static/Built-in Fallback underneath so loading or network errors never flash empty */}
-      <div
-        className={`absolute inset-0 transition-opacity duration-300 ${
-          (showDynamicVideo || showDynamicImage) && mediaState === 'ready'
-            ? 'pointer-events-none opacity-0'
-            : 'opacity-100'
-        }`}
-      >
-        {showReducedMotionPoster && safePosterUrl ? (
+      {/* Dynamic MP4 / WebM Video — Original Dimensions, Aspect Ratio & Alpha Preserved */}
+      {showDynamicVideo && (
+        effectiveReducedMotion && safePosterUrl ? (
           <img
+            key={`${safeAnimation.url}-poster`}
+            ref={imgRef}
             src={safePosterUrl}
-            alt="GiftKart featured animation static preview"
+            alt="GiftKart animated banner preview"
+            width={safeAnimation.width ?? undefined}
+            height={safeAnimation.height ?? undefined}
             loading="eager"
             decoding="async"
+            draggable={false}
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center"
+            style={mediaBoxStyle}
+            onLoad={markReady}
+            onError={markError}
+            className="block h-auto w-auto max-w-full bg-transparent object-contain"
           />
         ) : (
-          <BuiltInVisualStage
-            preview={preview}
-            staticOnly={effectiveReducedMotion || Boolean(safeAnimation)}
-          />
-        )}
-      </div>
-
-      {/* Layer 2A: Dynamic MP4 / WebM Looping Video (Muted, Inline, Lazy-aware, Poster-backed) */}
-      {showDynamicVideo && safeAnimation && (
-        <video
-          key={safeAnimation.url}
-          ref={videoRef}
-          autoPlay
-          loop
-          muted
-          playsInline
-          disablePictureInPicture
-          preload={preview ? 'auto' : 'metadata'}
-          poster={safePosterUrl ?? undefined}
-          onLoadedData={markReady}
-          onCanPlay={markReady}
-          onError={markError}
-          className={`relative z-10 block h-full w-full object-cover object-center transition-opacity duration-300 ${
-            mediaState === 'ready' ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <source
-            src={safeAnimation.url}
-            type={
-              safeAnimation.mimeType ||
-              (safeAnimation.format === 'webm' ? 'video/webm' : 'video/mp4')
-            }
-          />
-        </video>
+          <video
+            key={safeAnimation.url}
+            ref={videoRef}
+            autoPlay={!effectiveReducedMotion}
+            loop={!effectiveReducedMotion}
+            muted
+            playsInline
+            disablePictureInPicture
+            preload={preview ? 'auto' : 'metadata'}
+            poster={safePosterUrl ?? undefined}
+            width={safeAnimation.width ?? undefined}
+            height={safeAnimation.height ?? undefined}
+            style={mediaBoxStyle}
+            onLoadedData={markReady}
+            onCanPlay={markReady}
+            onError={markError}
+            className="block h-auto w-auto max-w-full bg-transparent object-contain"
+          >
+            <source
+              src={safeAnimation.url}
+              type={
+                safeAnimation.mimeType ||
+                (safeAnimation.format === 'webm' ? 'video/webm' : 'video/mp4')
+              }
+            />
+          </video>
+        )
       )}
 
-      {/* Layer 2B: Dynamic GIF / PNG / WebP Full-Width Visual */}
-      {showDynamicImage && safeAnimation && (
+      {/* Dynamic GIF / PNG / WebP Visual — Original Dimensions, Aspect Ratio & Alpha Preserved */}
+      {showDynamicImage && (
         <img
           key={safeAnimation.url}
+          ref={imgRef}
           src={safeAnimation.url}
           alt="GiftKart animated banner"
+          width={safeAnimation.width ?? undefined}
+          height={safeAnimation.height ?? undefined}
           loading="eager"
           fetchPriority="high"
           decoding="async"
+          draggable={false}
           referrerPolicy="no-referrer"
+          style={mediaBoxStyle}
           onLoad={markReady}
           onError={markError}
-          className={`relative z-10 block h-full w-full object-cover object-center transition-opacity duration-300 ${
-            mediaState === 'ready' ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="block h-auto w-auto max-w-full bg-transparent object-contain"
         />
       )}
     </section>

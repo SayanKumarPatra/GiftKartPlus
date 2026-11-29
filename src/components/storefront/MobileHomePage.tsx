@@ -333,53 +333,29 @@ export function MobileHomePage() {
   return (
     <div className="w-full overflow-x-clip bg-white">
       {/* =====================================================================
-          TOP ZONE: AUTOMATICALLY SWITCHES BETWEEN MODE 1 (LIGHT) & MODE 2 (PURPLE)
-          - Mode 1 (SLIDING_BANNER): Clean White Background + Traditional Slider
-          - Mode 2 (ANIMATED_HERO): Continuous Deep Purple Gradient + 3D Hero
-            with STRICTLY FLAT STRAIGHT BOTTOM EDGE transitioning to White
+          TOP ZONE: CLEAN TRANSPARENT WRAPPER FOR BOTH BANNER MODES
+          - Mode 1 (SLIDING_BANNER): Traditional Slider
+          - Mode 2 (ANIMATED_HERO): Completely Transparent Responsive Animation Container
+            (Zero fixed blue, purple, or white background behind uploaded animations)
          ===================================================================== */}
-      <div
-        className={isAnimatedHero ? 'w-full text-white' : 'w-full bg-white text-[#1E1B3A]'}
-        style={
-          isAnimatedHero
-            ? {
-                background:
-                  'linear-gradient(180deg, #3B0778 0%, #580FB8 42%, #3D087D 82%, #2B0464 100%)',
-              }
-            : undefined
-        }
-      >
+      <div className="w-full bg-transparent text-[#1E1B3A]">
         {/* A. Delivery Location Row (Triggers Professional Native-Style Permission Popup) */}
         <div className="px-3 pt-0.5 pb-1">
           <button
             type="button"
             onClick={() => setLocationPopupOpen(true)}
             aria-label="Select delivery location"
-            className={`inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] transition-opacity active:opacity-80 ${
-              isAnimatedHero ? 'text-white' : 'text-[#1E1B3A]'
-            }`}
+            className="inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] text-[#1E1B3A] transition-opacity active:opacity-80"
           >
-            <MapPin
-              className={`h-3.5 w-3.5 shrink-0 ${
-                isAnimatedHero ? 'text-[#FF6DA3]' : 'text-[#FF4D8D]'
-              }`}
-            />
-            <span className={isAnimatedHero ? 'shrink-0 text-[#EBD8FF]' : 'shrink-0 text-[#594A6B]'}>
-              Deliver to
-            </span>
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
+            <span className="shrink-0 text-[#594A6B]">Deliver to</span>
             <span className="truncate font-bold">
               {locationStatus === 'detecting' && !locationLabel
                 ? 'Detecting location...'
                 : locationLabel || 'Select Location'}
             </span>
             {matchedZone && (
-              <span
-                className={`shrink-0 rounded-full px-1.5 py-[1px] text-[9.5px] font-bold ${
-                  isAnimatedHero
-                    ? 'bg-emerald-400/20 text-emerald-200'
-                    : 'bg-emerald-50 text-emerald-700'
-                }`}
-              >
+              <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
                 Available
               </span>
             )}
@@ -394,11 +370,7 @@ export function MobileHomePage() {
           <form
             onSubmit={handleSearchSubmit}
             role="search"
-            className={`flex h-[40px] w-full items-center gap-2 rounded-full bg-white px-3 transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50 ${
-              isAnimatedHero
-                ? 'shadow-[0_8px_22px_-8px_rgba(18,3,42,0.55)] ring-1 ring-white/40'
-                : 'border border-[#E5D8F6] shadow-[0_4px_14px_-8px_rgba(106,17,203,0.16)]'
-            }`}
+            className="flex h-[40px] w-full items-center gap-2 rounded-full border border-[#E5D8F6] bg-white px-3 shadow-[0_4px_14px_-8px_rgba(106,17,203,0.16)] transition-shadow focus-within:ring-2 focus-within:ring-[#6A11CB]/50"
           >
             <button
               type="submit"
@@ -433,20 +405,12 @@ export function MobileHomePage() {
           </form>
 
           {voiceListening && (
-            <p
-              className={`mt-1.5 px-2 text-[11px] font-semibold ${
-                isAnimatedHero ? 'text-[#FFD6E7]' : 'text-[#6A11CB]'
-              }`}
-            >
+            <p className="mt-1.5 px-2 text-[11px] font-semibold text-[#6A11CB]">
               Listening... speak a gift name (e.g. Coffee Mug, Photo Frame)
             </p>
           )}
           {voiceFeedback && (
-            <p
-              className={`mt-1.5 px-2 text-[11px] font-medium ${
-                isAnimatedHero ? 'text-[#EBD8FF]' : 'text-[#685782]'
-              }`}
-            >
+            <p className="mt-1.5 px-2 text-[11px] font-medium text-[#685782]">
               {voiceFeedback}
             </p>
           )}

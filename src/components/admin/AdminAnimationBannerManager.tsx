@@ -97,18 +97,13 @@ function MobileFramePreview({
 }) {
   return (
     <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#DFCEF7] bg-white shadow-sm">
-      <div
-        style={{
-          background:
-            'linear-gradient(180deg, #3B0778 0%, #580FB8 42%, #3D087D 82%, #2B0464 100%)',
-        }}
-      >
-        <div className="flex items-center justify-between px-3 pt-2 pb-1.5 text-[10px] font-bold text-white">
-          <BrandLogo size="xs" inverted />
-          <span className="text-[#EBD8FF]">Deliver to Durgapur, WB</span>
+      <div className="bg-transparent text-[#1E1B3A]">
+        <div className="flex items-center justify-between px-3 pt-2 pb-1 text-[10px] font-bold">
+          <BrandLogo size="xs" />
+          <span className="text-[#685782]">Deliver to Your Area</span>
         </div>
         <div className="px-3 pb-1.5">
-          <div className="flex h-7 items-center rounded-full bg-white px-2.5 text-[10px] text-[#7D708E]">
+          <div className="flex h-7 items-center rounded-full border border-[#E5D8F6] bg-white px-2.5 text-[10px] text-[#7D708E]">
             Search for gifts, mugs, t-shirts, keychains...
           </div>
         </div>
@@ -119,7 +114,7 @@ function MobileFramePreview({
           ignoreReducedMotion
         />
       </div>
-      <div className="flex items-center justify-between bg-white px-3 py-2">
+      <div className="flex items-center justify-between border-t border-[#F4ECFF] bg-white px-3 py-2">
         <span className="text-[10px] font-extrabold text-[#1E1035]">
           Shop by Category
         </span>
@@ -356,7 +351,7 @@ export function AdminAnimationBannerManager({
       );
       await refreshAnimations();
       onNotice(
-        'Custom animation disabled. Mobile Homepage now displays the built-in 3D fallback visual.'
+        'Custom animation disabled. Animation section now collapses cleanly with zero blank space.'
       );
     } catch (err) {
       onNotice(
@@ -532,7 +527,7 @@ export function AdminAnimationBannerManager({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#E2D1FA] bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
-                Built-in 3D Fallback
+                No Upload Yet
               </span>
             )}
           </div>
@@ -542,7 +537,7 @@ export function AdminAnimationBannerManager({
             caption={
               currentPublished
                 ? `${currentPublished.fileFormat.toUpperCase()} Live`
-                : 'Built-in Visual'
+                : 'Empty (Collapses)'
             }
           />
 
@@ -630,8 +625,8 @@ export function AdminAnimationBannerManager({
                 No custom animation uploaded yet
               </p>
               <p className="mt-0.5 text-[11px] text-[#685782]">
-                GiftKart Mobile shows the clean built-in 3D purple gift scene until you upload
-                and publish an MP4, WebM, GIF, PNG, or WebP banner.
+                Upload an MP4, WebM, GIF, PNG, or WebP animation. The container stays completely
+                transparent and collapses with zero blank space when empty.
               </p>
               {latestBackup && (
                 <button
@@ -743,7 +738,8 @@ export function AdminAnimationBannerManager({
                 <span className="rounded-md bg-[#F8F5FC] px-2 py-0.5">WebP</span>
               </div>
               <p className="mt-2 text-[10px] text-[#8B7AA0]">
-                Recommended Canva export: 1080×680px MP4 (4–10 sec smooth loop, no text/CTA).
+                Recommended: 1080×480px (9:4 landscape, 4–10s loop). Original aspect ratio, colors
+                &amp; alpha transparency (WebM/GIF/PNG) are preserved without cropping.
               </p>
             </div>
           ) : (
@@ -1006,7 +1002,7 @@ export function AdminAnimationBannerManager({
       <AdminConfirmDialog
         open={Boolean(disableTarget)}
         title="Disable Custom Animation?"
-        message="The uploaded file will be kept safely in your history so you can re-publish anytime. Until then, the Mobile Homepage will show the built-in 3D fallback visual."
+        message="The uploaded file will be kept safely in your history so you can re-publish anytime. Until then, the animation section collapses cleanly with no blank space."
         confirmLabel="Disable Animation"
         danger={false}
         onConfirm={() => void executeDisableAnimation()}

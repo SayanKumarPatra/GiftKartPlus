@@ -547,16 +547,16 @@ export async function validateAnimationUploadFile(
 
     try {
       const probed = await probeVideoFile(file, detectedFormat);
-      if (probed.width < 320 || probed.height < 160) {
+      if (probed.width < 320 || probed.height < 120) {
         return {
           valid: false,
-          error: `Video resolution (${probed.width}×${probed.height}px) is too small for a full-width mobile hero banner. Recommended minimum: 720×420px.`,
+          error: `Video resolution (${probed.width}×${probed.height}px) is too small for a crisp mobile animation banner. Recommended: 1080×480px (9:4 landscape).`,
         };
       }
       const ratio = probed.width / probed.height;
-      if (ratio < 0.85 || ratio > 3.2) {
+      if (ratio < 0.75 || ratio > 3.6) {
         warnings.push(
-          `Aspect ratio is ${probed.width}×${probed.height}px. Landscape mobile ratio (~16:10 or 1080×680px) frames best without cropping.`
+          `Original size ${probed.width}×${probed.height}px will be preserved without cropping. For full-width compact fit on mobile, 1080×480px (9:4 landscape) is optimal.`
         );
       }
       if (probed.durationSeconds > 15) {
@@ -596,16 +596,16 @@ export async function validateAnimationUploadFile(
   // GIF / PNG / WebP image decode probe
   try {
     const { width, height } = await probeImageFile(file);
-    if (width < 320 || height < 160) {
+    if (width < 320 || height < 120) {
       return {
         valid: false,
-        error: `Image dimensions (${width}×${height}px) are too small for a crisp mobile hero banner. Recommended minimum: 720×420px.`,
+        error: `Image dimensions (${width}×${height}px) are too small for a crisp mobile animation banner. Recommended: 1080×480px (9:4 landscape).`,
       };
     }
     const ratio = width / height;
-    if (ratio < 0.85 || ratio > 3.2) {
+    if (ratio < 0.75 || ratio > 3.6) {
       warnings.push(
-        `Aspect ratio is ${width}×${height}px. A horizontal 16:10 canvas (e.g. 1080×680px) fits the mobile hero banner best.`
+        `Original size ${width}×${height}px will be preserved without cropping. For full-width compact fit on mobile, 1080×480px (9:4 landscape) is optimal.`
       );
     }
 
