@@ -732,9 +732,9 @@ export function MobileHomePage() {
           2. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
          ===================================================================== */}
       <div className="bg-white">
-        {/* D. SHOP BY CATEGORY (Single Horizontal Swipeable Row — Reference Card Design) */}
-        <section aria-labelledby="mobile-categories-heading" className="pt-2.5 pb-2">
-          <div className="mb-2.5 flex items-center justify-between gap-2 px-3">
+        {/* D. SHOP BY CATEGORY (Compact Single Horizontal Swipeable Row — Layered Pop-Out Card Design) */}
+        <section aria-labelledby="mobile-categories-heading" className="pt-2 pb-1.5">
+          <div className="mb-2 flex items-center justify-between gap-2 px-3">
             <h2
               id="mobile-categories-heading"
               className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
@@ -744,7 +744,7 @@ export function MobileHomePage() {
 
             <Link
               to="/categories"
-              className="inline-flex min-h-[32px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+              className="inline-flex min-h-[28px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
             >
               <span>{t('viewAll')}</span>
               <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
@@ -754,7 +754,7 @@ export function MobileHomePage() {
           <div
             role="list"
             aria-label="Shop by Category"
-            className="no-scrollbar flex flex-nowrap items-stretch gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1 scroll-smooth"
+            className="no-scrollbar flex flex-nowrap items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1.5 scroll-smooth"
           >
             {allMobileCategories.map((cat, idx) => {
               const isSelected = cat.id === activeCategoryId;
@@ -768,25 +768,33 @@ export function MobileHomePage() {
                   to={cat.to}
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => handleCategorySelect(cat.id)}
-                  className={`flex h-[112px] w-[96px] shrink-0 flex-col overflow-hidden rounded-2xl border transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/50 ${
-                    isSelected
-                      ? 'border-[#FFB8D2] bg-[#FFF0F6]'
-                      : 'border-[#E5E7EB] bg-white active:border-[#FFB8D2] active:bg-[#FFF0F6]'
-                  }`}
+                  className="group relative flex h-[90px] w-[80px] shrink-0 flex-col items-center transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/50 focus-visible:rounded-2xl"
                 >
-                  <div className="flex min-h-[28px] w-full shrink-0 items-center justify-center px-1.5 pt-2 text-center">
+                  {/* Upper-Only Light Pink Rounded Backdrop (stops at 68px so product pops out onto white below) */}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-x-0 top-0 h-[68px] rounded-t-[16px] rounded-b-[14px] transition-colors duration-150 ${
+                      isSelected
+                        ? 'bg-gradient-to-b from-[#FFD4E7] to-[#FFE7F2] ring-[1.5px] ring-[#FF4D8D]'
+                        : 'bg-gradient-to-b from-[#FFEAF3] to-[#FFF4F8] ring-1 ring-[#FFE0EC] group-active:from-[#FFD8E9] group-active:to-[#FFEAF3] group-active:ring-[#FF4D8D]/70'
+                    }`}
+                  />
+
+                  {/* Top-Centered Compact Category Name */}
+                  <div className="relative z-10 flex h-[24px] w-full shrink-0 items-center justify-center px-1 pt-1.5 text-center">
                     <span
-                      className={`line-clamp-2 w-full text-center font-bold leading-[1.18] tracking-[-0.01em] ${
-                        isLongLabel ? 'text-[10px]' : 'text-[11px]'
-                      } ${isSelected ? 'text-[#B81D5E]' : 'text-[#1E1035]'}`}
+                      className={`line-clamp-2 w-full text-center font-bold leading-[1.12] tracking-[-0.01em] ${
+                        isLongLabel ? 'text-[9px]' : 'text-[10px]'
+                      } ${isSelected ? 'text-[#B81D5E]' : 'text-[#2B0B4E]'}`}
                     >
                       {cat.label}
                     </span>
                   </div>
 
-                  <div className="mt-1 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-2 pb-2">
+                  {/* Foreground Product Image Layer Extending 22px Below Pink Backdrop Onto White Surface */}
+                  <div className="relative z-20 mt-0.5 flex h-[64px] w-[70px] shrink-0 items-end justify-center">
                     {failedCategoryIds[cat.id] ? (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F8F2FF] text-[#6A11CB]">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#6A11CB] shadow-[0_6px_12px_-4px_rgba(43,11,78,0.18)] ring-1 ring-[#FFE0EC]">
                         <CategoryIcon className="h-6 w-6 stroke-[1.9]" />
                       </div>
                     ) : (
@@ -802,10 +810,10 @@ export function MobileHomePage() {
                             prev[cat.id] ? prev : { ...prev, [cat.id]: true }
                           )
                         }
-                        className={`h-full w-full select-none object-contain object-center ${
+                        className={`h-full w-full select-none object-contain object-bottom ${
                           cat.isPng
-                            ? 'drop-shadow-[0_3px_6px_rgba(30,16,53,0.10)]'
-                            : 'rounded-lg'
+                            ? 'drop-shadow-[0_6px_7px_rgba(43,11,78,0.18)]'
+                            : 'rounded-xl shadow-[0_6px_12px_-4px_rgba(43,11,78,0.22)] ring-[1.5px] ring-white'
                         }`}
                       />
                     )}
