@@ -1,8 +1,8 @@
-// GiftKart PWA Service Worker v9 — fast Cache-First static bundles/icons,
-// Stale-While-Revalidate for public Supabase product media, Network-Only for live APIs & HTML,
+// GiftKart PWA Service Worker v10 — safe Cache-First static bundles/icons (MIME-verified),
+// Stale-While-Revalidate for public Supabase product media, Network-First for HTML,
 // plus background Web Push notifications.
-const STATIC_CACHE = 'giftkart-static-v9';
-const MEDIA_CACHE = 'giftkart-media-v9';
+const STATIC_CACHE = 'giftkart-static-v10';
+const MEDIA_CACHE = 'giftkart-media-v10';
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 120;
 
@@ -39,6 +39,20 @@ async function trimCache(cacheName, maxEntries) {
   }
 }
 
+function isValidStaticAssetResponse(pathname, response) {
+  if (!response || !response.ok) return false;
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  // Never cache an HTML fallback page under a JS/CSS/image/audio asset URL
+  if (contentType.includes('text/html')) return false;
+  if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) {
+    return contentType.includes('javascript') || contentType.includes('ecmascript');
+  }
+  if (pathname.endsWith('.css')) {
+    return contentType.includes('text/css');
+  }
+  return true;
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -72,19 +86,17 @@ self.addEventListener('fetch', (event) => {
 
   // Never intercept cross-origin APIs (Supabase REST/Auth/Realtime, Google Fonts, etc.)
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
 
-  // 2. HTML navigations -> Always Network-First (no-store) so new Vercel deploys load fresh
+  // 2. HTML navigations -> Always let network serve fresh HTML (no-store) so new Vercel deploys load immediately
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(new Request(event.request.url, { cache: 'no-store' })).catch(() =>
-        fetch(event.request)
-      )
+      fetch(event.request, { cache: 'no-store' }).catch(() => fetch(event.request))
     );
     return;
   }
 
-  // 3. Immutable static bundles & local assets (/assets/*, /icons/*) -> Cache-First
+  // 3. Immutable static bundles & local assets (/assets/*, /icons/*) -> MIME-verified Cache-First
   const isStaticAsset =
     url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/');
 
@@ -93,10 +105,15 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(STATIC_CACHE);
         const cached = await cache.match(event.request);
-        if (cached) return cached;
+        if (cached && isValidStaticAssetResponse(url.pathname, cached)) {
+          return cached;
+        }
+        if (cached) {
+          await cache.delete(event.request);
+        }
 
         const response = await fetch(event.request);
-        if (response && response.ok) {
+        if (isValidStaticAssetResponse(url.pathname, response)) {
           cache.put(event.request, response.clone());
         }
         return response;
@@ -104,9 +121,6 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
-  // 4. Everything else -> pass through to network
-  event.respondWith(fetch(event.request));
 });
 
 // Background & Lock-Screen Web Push Handler

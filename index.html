@@ -61,36 +61,132 @@
   <body>
     <div id="root">
       <div
-        style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#FDE4EC 0%,#F9ECFF 55%,#F5ECFF 100%);font-family:Inter,system-ui,-apple-system,sans-serif;color:#2B0B4E;padding:24px;text-align:center;"
+        id="gk-boot-splash"
+        style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(180deg,#FDE4EC 0%,#F9ECFF 55%,#F5ECFF 100%);font-family:Inter,system-ui,-apple-system,sans-serif;color:#2B0B4E;padding:24px;text-align:center;"
       >
         <img
           src="/assets/aistudio/GiftKart_Gift_Cart_Logo_604a8052.png"
           alt="GiftKart — Har Gift Mein Ek Kahani."
           style="height:56px;width:auto;max-width:240px;object-fit:contain;"
         />
+        <div id="gk-boot-fallback" style="display:none;flex-direction:column;align-items:center;gap:10px;max-width:280px;">
+          <p style="margin:0;font-size:13px;font-weight:600;color:#594A6B;">
+            Taking longer than expected to load.
+          </p>
+          <button
+            id="gk-boot-retry"
+            type="button"
+            style="border:none;border-radius:9999px;background:#6A11CB;color:#FFFFFF;font-size:13px;font-weight:700;padding:10px 22px;cursor:pointer;"
+          >
+            Reload GiftKart
+          </button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      if ('serviceWorker' in navigator) {
-        var hadController = Boolean(navigator.serviceWorker.controller);
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (!hadController) return;
+      (function () {
+        function clearCachesAndReload() {
+          var tasks = [];
           try {
-            if (sessionStorage.getItem('gk_sw_reloaded_v9') === '1') return;
-            sessionStorage.setItem('gk_sw_reloaded_v9', '1');
+            if ('caches' in window) {
+              tasks.push(
+                caches.keys().then(function (keys) {
+                  return Promise.all(
+                    keys.map(function (k) {
+                      return caches.delete(k);
+                    })
+                  );
+                })
+              );
+            }
+            if ('serviceWorker' in navigator) {
+              tasks.push(
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(
+                    regs.map(function (r) {
+                      return r.unregister();
+                    })
+                  );
+                })
+              );
+            }
           } catch (e) {}
-          window.location.reload();
-        });
-        window.addEventListener('load', function () {
-          navigator.serviceWorker
-            .register('/sw.js?v=9', { updateViaCache: 'none' })
-            .then(function (reg) {
-              reg.update().catch(function () {});
-            })
-            .catch(function () {});
-        });
-      }
+          Promise.all(tasks)
+            .catch(function () {})
+            .finally(function () {
+              var nextUrl = window.location.pathname + window.location.search + window.location.hash;
+              window.location.replace(nextUrl);
+            });
+        }
+
+        function triggerBootRecovery() {
+          if (window.__GIFTKART_BOOTED__) return;
+          var alreadyRecovered = false;
+          try {
+            alreadyRecovered = sessionStorage.getItem('gk_boot_recovered_v10') === '1';
+          } catch (e) {}
+          if (!alreadyRecovered) {
+            try {
+              sessionStorage.setItem('gk_boot_recovered_v10', '1');
+            } catch (e) {}
+            clearCachesAndReload();
+            return;
+          }
+          var fallback = document.getElementById('gk-boot-fallback');
+          var retryBtn = document.getElementById('gk-boot-retry');
+          if (fallback) fallback.style.display = 'flex';
+          if (retryBtn && !retryBtn.dataset.bound) {
+            retryBtn.dataset.bound = '1';
+            retryBtn.addEventListener('click', function () {
+              try {
+                sessionStorage.removeItem('gk_boot_recovered_v10');
+              } catch (e) {}
+              clearCachesAndReload();
+            });
+          }
+        }
+
+        // Catch broken module loads (e.g. stale SW cache serving HTML for a JS chunk)
+        window.addEventListener(
+          'error',
+          function (evt) {
+            if (window.__GIFTKART_BOOTED__) return;
+            var target = evt && evt.target;
+            if (target && target.tagName === 'SCRIPT') {
+              triggerBootRecovery();
+            }
+          },
+          true
+        );
+
+        // Watchdog: if React fails to mount within 5.5s, auto-clear stale caches or show Retry
+        window.setTimeout(function () {
+          if (!window.__GIFTKART_BOOTED__) {
+            triggerBootRecovery();
+          }
+        }, 5500);
+
+        if ('serviceWorker' in navigator) {
+          var hadController = Boolean(navigator.serviceWorker.controller);
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadController) return;
+            try {
+              if (sessionStorage.getItem('gk_sw_reloaded_v10') === '1') return;
+              sessionStorage.setItem('gk_sw_reloaded_v10', '1');
+            } catch (e) {}
+            window.location.reload();
+          });
+          window.addEventListener('load', function () {
+            navigator.serviceWorker
+              .register('/sw.js?v=10', { updateViaCache: 'none' })
+              .then(function (reg) {
+                reg.update().catch(function () {});
+              })
+              .catch(function () {});
+          });
+        }
+      })();
     </script>
   </body>
 </html>

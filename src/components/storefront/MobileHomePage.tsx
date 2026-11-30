@@ -158,14 +158,15 @@ export function MobileHomePage() {
   useEffect(() => {
     preloadRefreshSound();
 
-    const MOVE_TRIGGER_DY = 72;
-    const END_TRIGGER_DY = 58;
-    const CANCEL_TRIGGER_DY = 24;
-    const PLAY_COOLDOWN_MS = 400;
+    const MOVE_TRIGGER_DY = 46;
+    const END_TRIGGER_DY = 44;
+    const CANCEL_TRIGGER_DY = 6;
+    const PLAY_COOLDOWN_MS = 450;
 
     let startX = 0;
     let startY = 0;
     let maxDownwardDy = 0;
+    let maxHorizontalDx = 0;
     let tracking = false;
     let soundPlayedForGesture = false;
     let lastPlayedAt = 0;
@@ -180,6 +181,10 @@ export function MobileHomePage() {
       soundPlayedForGesture = true;
       lastPlayedAt = now;
       playRefreshSound();
+    };
+
+    const handleUnlockGesture = () => {
+      unlockRefreshSound();
     };
 
     const handlePtrTouchStart = (e: TouchEvent) => {
@@ -200,6 +205,7 @@ export function MobileHomePage() {
       startX = touch.clientX;
       startY = touch.clientY;
       maxDownwardDy = 0;
+      maxHorizontalDx = 0;
       soundPlayedForGesture = false;
       tracking = true;
     };
@@ -214,11 +220,15 @@ export function MobileHomePage() {
 
       const touch = e.touches[0];
       if (!touch) return;
-      const dx = touch.clientX - startX;
+      const dx = Math.abs(touch.clientX - startX);
       const dy = touch.clientY - startY;
 
-      // Ignore horizontal swipes (e.g. Sliding Banner) and upward scrolling
-      if (dy < -6 || (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy))) {
+      if (dx > maxHorizontalDx) {
+        maxHorizontalDx = dx;
+      }
+
+      // Ignore horizontal swipes (e.g. Sliding Banner / Category Row) and upward scrolling
+      if (dy < -6 || (dx > 12 && dx > Math.abs(dy))) {
         tracking = false;
         return;
       }
@@ -227,34 +237,43 @@ export function MobileHomePage() {
         maxDownwardDy = dy;
       }
 
-      if (dy >= MOVE_TRIGGER_DY && dy > Math.abs(dx) * 1.35) {
+      if (dy >= MOVE_TRIGGER_DY && dy > dx * 1.3) {
         triggerSoundOnce();
       }
     };
 
     const handlePtrTouchEnd = () => {
-      if (tracking && maxDownwardDy >= END_TRIGGER_DY) {
+      if (tracking && maxDownwardDy >= END_TRIGGER_DY && maxDownwardDy > maxHorizontalDx * 1.2) {
         triggerSoundOnce();
       }
       tracking = false;
       maxDownwardDy = 0;
+      maxHorizontalDx = 0;
     };
 
-    // On Android Chrome, native pull-to-refresh claims the gesture via touchcancel
+    // On Android Chrome, native pull-to-refresh claims the downward pull early via touchcancel (~8-18px)
     const handlePtrTouchCancel = () => {
-      if (tracking && maxDownwardDy >= CANCEL_TRIGGER_DY) {
+      if (
+        tracking &&
+        getScrollTop() <= 2 &&
+        maxDownwardDy >= CANCEL_TRIGGER_DY &&
+        maxDownwardDy >= maxHorizontalDx
+      ) {
         triggerSoundOnce();
       }
       tracking = false;
       maxDownwardDy = 0;
+      maxHorizontalDx = 0;
     };
 
+    window.addEventListener('pointerdown', handleUnlockGesture, { passive: true });
     window.addEventListener('touchstart', handlePtrTouchStart, { passive: true });
     window.addEventListener('touchmove', handlePtrTouchMove, { passive: true });
     window.addEventListener('touchend', handlePtrTouchEnd, { passive: true });
     window.addEventListener('touchcancel', handlePtrTouchCancel, { passive: true });
 
     return () => {
+      window.removeEventListener('pointerdown', handleUnlockGesture);
       window.removeEventListener('touchstart', handlePtrTouchStart);
       window.removeEventListener('touchmove', handlePtrTouchMove);
       window.removeEventListener('touchend', handlePtrTouchEnd);
@@ -317,7 +336,7 @@ export function MobileHomePage() {
     ) {
       return selectedCategoryId;
     }
-    return allMobileCategories[0]?.id ?? '';
+    return '';
   }, [selectedCategoryId, allMobileCategories]);
 
   function handleCategorySelect(categoryId: string) {
@@ -732,9 +751,9 @@ export function MobileHomePage() {
           2. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
          ===================================================================== */}
       <div className="bg-white">
-        {/* D. SHOP BY CATEGORY (Compact Single Horizontal Swipeable Row — Layered Pop-Out Card Design) */}
-        <section aria-labelledby="mobile-categories-heading" className="pt-2 pb-1.5">
-          <div className="mb-2 flex items-center justify-between gap-2 px-3">
+        {/* D. SHOP BY CATEGORY (Compact Borderless Single Horizontal Swipeable Row — Floating Product Layer) */}
+        <section aria-labelledby="mobile-categories-heading" className="pt-1.5 pb-1.5">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-3">
             <h2
               id="mobile-categories-heading"
               className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
@@ -744,7 +763,7 @@ export function MobileHomePage() {
 
             <Link
               to="/categories"
-              className="inline-flex min-h-[28px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+              className="inline-flex min-h-[26px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
             >
               <span>{t('viewAll')}</span>
               <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
@@ -759,7 +778,7 @@ export function MobileHomePage() {
             {allMobileCategories.map((cat, idx) => {
               const isSelected = cat.id === activeCategoryId;
               const CategoryIcon = cat.Icon;
-              const isLongLabel = cat.label.length > 13;
+              const isLongLabel = cat.label.length > 12;
 
               return (
                 <Link
@@ -768,34 +787,32 @@ export function MobileHomePage() {
                   to={cat.to}
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => handleCategorySelect(cat.id)}
-                  className="group relative flex h-[90px] w-[80px] shrink-0 flex-col items-center transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/50 focus-visible:rounded-2xl"
+                  className="group relative flex h-[76px] w-[68px] shrink-0 flex-col items-center transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none"
                 >
-                  {/* Upper-Only Light Pink Rounded Backdrop (stops at 68px so product pops out onto white below) */}
+                  {/* Upper-Only Borderless Rounded Backdrop (56px tall so product image floats 20px onto white below) */}
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-x-0 top-0 h-[68px] rounded-t-[16px] rounded-b-[14px] transition-colors duration-150 ${
-                      isSelected
-                        ? 'bg-gradient-to-b from-[#FFD4E7] to-[#FFE7F2] ring-[1.5px] ring-[#FF4D8D]'
-                        : 'bg-gradient-to-b from-[#FFEAF3] to-[#FFF4F8] ring-1 ring-[#FFE0EC] group-active:from-[#FFD8E9] group-active:to-[#FFEAF3] group-active:ring-[#FF4D8D]/70'
+                    className={`pointer-events-none absolute inset-x-0 top-0 h-[56px] rounded-t-[14px] rounded-b-[12px] transition-colors duration-150 ${
+                      isSelected ? 'bg-[#FCE0F2]' : 'bg-[#F1F1F3]'
                     }`}
                   />
 
                   {/* Top-Centered Compact Category Name */}
-                  <div className="relative z-10 flex h-[24px] w-full shrink-0 items-center justify-center px-1 pt-1.5 text-center">
+                  <div className="relative z-10 flex h-[24px] w-full shrink-0 items-center justify-center px-1 pt-1 text-center">
                     <span
-                      className={`line-clamp-2 w-full text-center font-bold leading-[1.12] tracking-[-0.01em] ${
-                        isLongLabel ? 'text-[9px]' : 'text-[10px]'
-                      } ${isSelected ? 'text-[#B81D5E]' : 'text-[#2B0B4E]'}`}
+                      className={`w-full break-words text-center font-bold leading-[1.08] tracking-[-0.01em] ${
+                        isLongLabel ? 'text-[8.5px]' : 'text-[9.5px]'
+                      } ${isSelected ? 'text-[#D81B60]' : 'text-[#1E1035]'}`}
                     >
                       {cat.label}
                     </span>
                   </div>
 
-                  {/* Foreground Product Image Layer Extending 22px Below Pink Backdrop Onto White Surface */}
-                  <div className="relative z-20 mt-0.5 flex h-[64px] w-[70px] shrink-0 items-end justify-center">
+                  {/* Foreground Product Image Layer (6px below label, extending 20px below backdrop onto pure white) */}
+                  <div className="relative z-20 mt-1.5 flex h-[46px] w-[58px] shrink-0 items-end justify-center">
                     {failedCategoryIds[cat.id] ? (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#6A11CB] shadow-[0_6px_12px_-4px_rgba(43,11,78,0.18)] ring-1 ring-[#FFE0EC]">
-                        <CategoryIcon className="h-6 w-6 stroke-[1.9]" />
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#6A11CB] shadow-[0_4px_8px_-3px_rgba(30,16,53,0.14)]">
+                        <CategoryIcon className="h-5 w-5 stroke-[1.9]" />
                       </div>
                     ) : (
                       <img
@@ -812,8 +829,8 @@ export function MobileHomePage() {
                         }
                         className={`h-full w-full select-none object-contain object-bottom ${
                           cat.isPng
-                            ? 'drop-shadow-[0_6px_7px_rgba(43,11,78,0.18)]'
-                            : 'rounded-xl shadow-[0_6px_12px_-4px_rgba(43,11,78,0.22)] ring-[1.5px] ring-white'
+                            ? 'drop-shadow-[0_4px_6px_rgba(30,16,53,0.14)]'
+                            : 'rounded-lg shadow-[0_4px_8px_-3px_rgba(30,16,53,0.16)]'
                         }`}
                       />
                     )}

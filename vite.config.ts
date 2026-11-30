@@ -29,25 +29,19 @@ export default defineConfig(() => {
       ],
     },
     build: {
-      target: 'es2020',
+      target: ['es2020', 'chrome87', 'safari14'],
       rollupOptions: {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('canvg')) {
-              return 'pdf-vendor';
-            }
             if (id.includes('@supabase/')) {
               return 'supabase-vendor';
             }
-            if (id.includes('lucide-react')) {
-              return 'icons-vendor';
-            }
             if (
-              id.includes('/react/') ||
-              id.includes('/react-dom/') ||
-              id.includes('react-router') ||
-              id.includes('scheduler')
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/react-router') ||
+              id.includes('node_modules/scheduler/')
             ) {
               return 'react-vendor';
             }

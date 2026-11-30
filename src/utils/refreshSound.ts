@@ -1,8 +1,8 @@
 /**
  * GiftKart Mobile Homescreen Pull-to-Refresh Sound Engine
  * Uses the user's official MP3 asset (/assets/aistudio/Refresh_Sound_a6f53ce9.mp3)
- * with low-latency Web Audio API playback + HTMLAudioElement fallback so it plays
- * reliably on every single pull-to-refresh across Android Chrome and iOS Safari.
+ * with eager AudioBuffer pre-decoding + silent-buffer mobile audio unlock + HTMLAudioElement
+ * fallback so it plays reliably on every native pull-to-refresh across Android Chrome & iOS Safari.
  */
 
 export const REFRESH_SOUND_URL = '/assets/aistudio/Refresh_Sound_a6f53ce9.mp3';
@@ -13,6 +13,7 @@ let decodedBuffer: AudioBuffer | null = null;
 let fetchInFlight: Promise<ArrayBuffer | null> | null = null;
 let decodeInFlight: Promise<AudioBuffer | null> | null = null;
 let fallbackAudio: HTMLAudioElement | null = null;
+let isAudioUnlocked = false;
 
 function getAudioContextConstructor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -21,6 +22,19 @@ function getAudioContextConstructor(): typeof AudioContext | null {
     webkitAudioContext?: typeof AudioContext;
   };
   return win.AudioContext || win.webkitAudioContext || null;
+}
+
+function getOrCreateAudioContext(): AudioContext | null {
+  const AudioCtxCtor = getAudioContextConstructor();
+  if (!AudioCtxCtor) return null;
+  if (!audioCtx || audioCtx.state === 'closed') {
+    try {
+      audioCtx = new AudioCtxCtor();
+    } catch {
+      return null;
+    }
+  }
+  return audioCtx;
 }
 
 function ensureFallbackAudio(): HTMLAudioElement | null {
@@ -61,9 +75,10 @@ function fetchRawAudio(): Promise<ArrayBuffer | null> {
 function ensureDecodedBuffer(): Promise<AudioBuffer | null> {
   if (decodedBuffer) return Promise.resolve(decodedBuffer);
   if (decodeInFlight) return decodeInFlight;
-  if (!audioCtx) return Promise.resolve(null);
 
-  const ctx = audioCtx;
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) return Promise.resolve(null);
+
   decodeInFlight = fetchRawAudio()
     .then((raw) => {
       if (!raw) return null;
@@ -84,25 +99,34 @@ function ensureDecodedBuffer(): Promise<AudioBuffer | null> {
   return decodeInFlight;
 }
 
-/** Preloads the refresh MP3 in memory for zero-lag playback on mobile home */
+/**
+ * Preloads AND eagerly decodes the refresh MP3 into RAM on Mobile Home mount
+ * so even the very first pull-to-refresh plays with zero decode delay.
+ */
 export function preloadRefreshSound(): void {
   ensureFallbackAudio();
-  void fetchRawAudio();
+  void ensureDecodedBuffer();
 }
 
 /**
- * Unlocks Web Audio on the first touchstart gesture (required by iOS Safari & Android Chrome)
- * and decodes the MP3 buffer in the background so pull release plays instantaneously.
+ * Unlocks Web Audio on the first touchstart/pointerdown gesture (required by Android Chrome & iOS Safari)
+ * using a silent 1-sample buffer so subsequent touchmove/touchcancel/touchend playback is never blocked.
  */
 export function unlockRefreshSound(): void {
-  const AudioCtxCtor = getAudioContextConstructor();
-  if (AudioCtxCtor) {
+  const ctx = getOrCreateAudioContext();
+  if (ctx) {
     try {
-      if (!audioCtx) {
-        audioCtx = new AudioCtxCtor();
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
       }
-      if (audioCtx.state === 'suspended') {
-        void audioCtx.resume().catch(() => {});
+      if (!isAudioUnlocked) {
+        // Silent 1-sample warm-up reliably unlocks mobile Web Audio inside touchstart
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+        isAudioUnlocked = true;
       }
       if (!decodedBuffer) {
         void ensureDecodedBuffer();
@@ -114,27 +138,39 @@ export function unlockRefreshSound(): void {
   ensureFallbackAudio();
 }
 
+function playDecodedBuffer(ctx: AudioContext, buffer: AudioBuffer): void {
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(0);
+}
+
 /**
  * Plays the refresh sound immediately from the beginning.
  * Safe to call repeatedly — every pull-to-refresh triggers a crisp playback.
  */
 export function playRefreshSound(): void {
-  // Primary path: Web Audio API (zero latency, unlimited consecutive replays)
-  const AudioCtxCtor = getAudioContextConstructor();
-  if (AudioCtxCtor) {
+  const ctx = getOrCreateAudioContext();
+  if (ctx) {
     try {
-      if (!audioCtx) {
-        audioCtx = new AudioCtxCtor();
-      }
-      if (audioCtx.state === 'suspended') {
-        void audioCtx.resume().catch(() => {});
-      }
       if (decodedBuffer) {
-        const source = audioCtx.createBufferSource();
-        source.buffer = decodedBuffer;
-        source.connect(audioCtx.destination);
-        source.start(0);
+        if (ctx.state === 'suspended') {
+          void ctx
+            .resume()
+            .then(() => {
+              if (decodedBuffer) {
+                playDecodedBuffer(ctx, decodedBuffer);
+              }
+            })
+            .catch(() => {});
+        } else {
+          playDecodedBuffer(ctx, decodedBuffer);
+        }
         return;
+      }
+
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
       }
       void ensureDecodedBuffer();
     } catch {
@@ -142,7 +178,7 @@ export function playRefreshSound(): void {
     }
   }
 
-  // Fallback path: HTMLAudioElement (ensures first-pull playback even before Web Audio decodes)
+  // Fallback path: HTMLAudioElement (ensures playback if Web Audio is unavailable)
   const audio = ensureFallbackAudio();
   if (audio) {
     try {
