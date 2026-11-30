@@ -751,19 +751,19 @@ export function MobileHomePage() {
           2. Today's Deals (Live Countdown + Real DB Products + Add to Cart)
          ===================================================================== */}
       <div className="bg-white">
-        {/* D. SHOP BY CATEGORY (Compact Borderless Single Horizontal Swipeable Row — Floating Product Layer) */}
-        <section aria-labelledby="mobile-categories-heading" className="pt-1.5 pb-1.5">
+        {/* D. SHOP BY CATEGORY (Compact Single-Shape Borderless Horizontal Swipe Row) */}
+        <section aria-labelledby="mobile-categories-heading" className="pt-1 pb-1">
           <div className="mb-1.5 flex items-center justify-between gap-2 px-3">
             <h2
               id="mobile-categories-heading"
-              className="text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
+              className="text-[15px] font-extrabold tracking-tight text-[#1E1035]"
             >
               Shop by Category
             </h2>
 
             <Link
               to="/categories"
-              className="inline-flex min-h-[26px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+              className="inline-flex min-h-[24px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
             >
               <span>{t('viewAll')}</span>
               <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
@@ -773,12 +773,12 @@ export function MobileHomePage() {
           <div
             role="list"
             aria-label="Shop by Category"
-            className="no-scrollbar flex flex-nowrap items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-1.5 scroll-smooth"
+            className="no-scrollbar flex flex-nowrap items-start gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 scroll-smooth"
           >
             {allMobileCategories.map((cat, idx) => {
               const isSelected = cat.id === activeCategoryId;
               const CategoryIcon = cat.Icon;
-              const isLongLabel = cat.label.length > 12;
+              const isLongLabel = cat.label.length > 11;
 
               return (
                 <Link
@@ -787,54 +787,51 @@ export function MobileHomePage() {
                   to={cat.to}
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => handleCategorySelect(cat.id)}
-                  className="group relative flex h-[76px] w-[68px] shrink-0 flex-col items-center transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none"
+                  className="relative flex h-[70px] w-[62px] shrink-0 flex-col items-center pt-[4px] transition-transform duration-150 active:scale-[0.96] focus-visible:outline-none"
                 >
-                  {/* Upper-Only Borderless Rounded Backdrop (56px tall so product image floats 20px onto white below) */}
+                  {/* Single Upper Background Shape Only (50px tall so product floats 20px below onto white) */}
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-x-0 top-0 h-[56px] rounded-t-[14px] rounded-b-[12px] transition-colors duration-150 ${
+                    className={`pointer-events-none absolute inset-x-0 top-0 h-[50px] rounded-[12px] transition-colors duration-150 ${
                       isSelected ? 'bg-[#FCE0F2]' : 'bg-[#F1F1F3]'
                     }`}
                   />
 
                   {/* Top-Centered Compact Category Name */}
-                  <div className="relative z-10 flex h-[24px] w-full shrink-0 items-center justify-center px-1 pt-1 text-center">
-                    <span
-                      className={`w-full break-words text-center font-bold leading-[1.08] tracking-[-0.01em] ${
-                        isLongLabel ? 'text-[8.5px]' : 'text-[9.5px]'
-                      } ${isSelected ? 'text-[#D81B60]' : 'text-[#1E1035]'}`}
-                    >
-                      {cat.label}
-                    </span>
-                  </div>
+                  <span
+                    className={`relative z-10 flex h-[18px] w-full shrink-0 items-center justify-center px-0.5 text-center font-bold leading-[1.03] tracking-[-0.015em] break-words ${
+                      isLongLabel ? 'text-[8px]' : 'text-[9px]'
+                    } ${isSelected ? 'text-[#D81B60]' : 'text-[#1E1035]'}`}
+                  >
+                    {cat.label}
+                  </span>
 
-                  {/* Foreground Product Image Layer (6px below label, extending 20px below backdrop onto pure white) */}
-                  <div className="relative z-20 mt-1.5 flex h-[46px] w-[58px] shrink-0 items-end justify-center">
-                    {failedCategoryIds[cat.id] ? (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#6A11CB] shadow-[0_4px_8px_-3px_rgba(30,16,53,0.14)]">
-                        <CategoryIcon className="h-5 w-5 stroke-[1.9]" />
-                      </div>
-                    ) : (
-                      <img
-                        src={cat.imageUrl}
-                        alt={cat.label}
-                        loading={idx < 5 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        draggable={false}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedCategoryIds((prev) =>
-                            prev[cat.id] ? prev : { ...prev, [cat.id]: true }
-                          )
-                        }
-                        className={`h-full w-full select-none object-contain object-bottom ${
-                          cat.isPng
-                            ? 'drop-shadow-[0_4px_6px_rgba(30,16,53,0.14)]'
-                            : 'rounded-lg shadow-[0_4px_8px_-3px_rgba(30,16,53,0.16)]'
-                        }`}
-                      />
-                    )}
-                  </div>
+                  {/* Direct Floating Product Image Layer (closer to label, moderately larger, pops 20px below backdrop) */}
+                  {failedCategoryIds[cat.id] ? (
+                    <CategoryIcon
+                      aria-hidden="true"
+                      className="relative z-20 mt-1 h-8 w-8 shrink-0 text-[#6A11CB] stroke-[1.8]"
+                    />
+                  ) : (
+                    <img
+                      src={cat.imageUrl}
+                      alt={cat.label}
+                      loading={idx < 5 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedCategoryIds((prev) =>
+                          prev[cat.id] ? prev : { ...prev, [cat.id]: true }
+                        )
+                      }
+                      className={`relative z-20 mt-[1px] h-[47px] w-[58px] shrink-0 select-none bg-transparent object-contain object-bottom ${
+                        cat.isPng
+                          ? 'drop-shadow-[0_2px_3px_rgba(30,16,53,0.10)]'
+                          : 'rounded-md'
+                      }`}
+                    />
+                  )}
                 </Link>
               );
             })}
