@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowRight,
   Box,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -17,25 +16,22 @@ import {
   Share2,
   ShoppingCart,
   Star,
-  TicketPercent,
   Truck,
   X,
   Zap,
 } from 'lucide-react';
-import type { Category, Coupon, Product, ProductReview } from '../../types';
+import type { Category, Product, ProductReview } from '../../types';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
-  useCoupons,
   useCustomerOrders,
   useProductReviews,
   useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { formatZoneLabel, useDeliveryLocation } from '../../hooks/useDeliveryLocation';
-import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
 import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
@@ -115,14 +111,6 @@ function buildExpectedDeliveryDate(
   return raw;
 }
 
-function isCouponCurrentlyActive(coupon: Coupon): boolean {
-  if (!coupon.isActive) return false;
-  const todayIso = new Date().toISOString().slice(0, 10);
-  if (coupon.validFrom && todayIso < coupon.validFrom.slice(0, 10)) return false;
-  if (coupon.validUntil && todayIso > coupon.validUntil.slice(0, 10)) return false;
-  return true;
-}
-
 function WhatsAppIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -161,7 +149,6 @@ export function MobileProductDetailPage({
 
   // Existing real store data hooks (zero DB/schema changes)
   const { data: settings } = useStoreSettings();
-  const { data: coupons } = useCoupons();
   const { data: allReviews, refresh: refreshReviews } = useProductReviews();
   const { data: customerOrders } = useCustomerOrders(
     customerAccount?.id,
@@ -200,14 +187,6 @@ export function MobileProductDetailPage({
   const [productDetailsOpen, setProductDetailsOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
 
-  // Coupon modal state (wired to existing services.promotions.validateCoupon)
-  const [couponModalOpen, setCouponModalOpen] = useState(false);
-  const [couponInput, setCouponInput] = useState('');
-  const [appliedCouponCode, setAppliedCouponCode] = useState('');
-  const [couponDiscount, setCouponDiscount] = useState(0);
-  const [couponError, setCouponError] = useState('');
-  const [couponValidating, setCouponValidating] = useState(false);
-
   // Delivery location edit modal state
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [manualLocationInput, setManualLocationInput] = useState('');
@@ -221,10 +200,6 @@ export function MobileProductDetailPage({
   useEffect(() => {
     setActiveImageIdx(0);
     setSelectedVariants(buildDefaultVariants(product));
-    setAppliedCouponCode('');
-    setCouponDiscount(0);
-    setCouponInput('');
-    setCouponError('');
     setProductDetailsOpen(false);
     setReviewsOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -327,12 +302,6 @@ export function MobileProductDetailPage({
       (r) => r.orderId === eligibleDeliveredOrder.id && r.productId === product.id
     );
   }, [eligibleDeliveredOrder, liveReviews, product.id]);
-
-  // Active coupons from existing DB (strictly genuine, non-expired)
-  const activeCoupons = useMemo(
-    () => coupons.filter((c) => isCouponCurrentlyActive(c)),
-    [coupons]
-  );
 
   // Price & genuine discount calculation
   const originalPriceInr =
@@ -516,43 +485,6 @@ export function MobileProductDetailPage({
     }
   }
 
-  async function applyCouponCode(rawCode: string) {
-    const code = rawCode.trim().toUpperCase();
-    if (!code) {
-      setCouponError(t('enterValidCoupon'));
-      return;
-    }
-    setCouponValidating(true);
-    setCouponError('');
-    try {
-      const res = await services.promotions.validateCoupon(code, product.priceInr);
-      if (!res.valid || res.discountInr <= 0) {
-        setCouponError(res.message || t('enterValidCoupon'));
-        return;
-      }
-      setAppliedCouponCode(code);
-      setCouponDiscount(res.discountInr);
-      setCouponInput(code);
-      setCouponModalOpen(false);
-      pushToast({
-        title: `${code} ${t('couponAppliedToast')}`,
-        variant: 'success',
-        compact: true,
-      });
-    } catch (err) {
-      setCouponError(err instanceof Error ? err.message : t('enterValidCoupon'));
-    } finally {
-      setCouponValidating(false);
-    }
-  }
-
-  function handleClearCoupon() {
-    setAppliedCouponCode('');
-    setCouponDiscount(0);
-    setCouponInput('');
-    setCouponError('');
-  }
-
   function openDeliveryEditor() {
     setManualLocationInput(locationLabel || defaultSavedAddress?.pincode || '');
     setManualLocationError('');
@@ -622,15 +554,7 @@ export function MobileProductDetailPage({
       quantity: 1,
       selectedVariants,
     });
-    navigate('/checkout', {
-      state:
-        appliedCouponCode && couponDiscount > 0
-          ? {
-              couponCode: appliedCouponCode,
-              couponDiscount,
-            }
-          : undefined,
-    });
+    navigate('/checkout');
   }
 
   function handleWishlistAction(targetProductId: string) {
@@ -783,81 +707,33 @@ export function MobileProductDetailPage({
           </button>
         )}
 
-        {/* Price Strip: [ ↓ XX% OFF ]  ₹MRP  ₹Price  |  [ 🎟 Apply Coupon > ] */}
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {discountPct > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E5F7E8] px-2.5 py-1 text-[#008C1E]">
-                <ArrowDown
-                  className="h-3.5 w-3.5 shrink-0 stroke-[2.8]"
-                  aria-hidden="true"
-                />
-                <span className="text-[15px] font-black leading-none tabular-nums">
-                  {discountPct}%
-                </span>
-                <span className="ml-0.5 text-[10px] font-extrabold uppercase leading-none">
-                  OFF
-                </span>
+        {/* Price Strip: [ ↓ XX% OFF ]  ₹MRP  ₹Price */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {discountPct > 0 && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E5F7E8] px-2.5 py-1 text-[#008C1E]">
+              <ArrowDown
+                className="h-3.5 w-3.5 shrink-0 stroke-[2.8]"
+                aria-hidden="true"
+              />
+              <span className="text-[15px] font-black leading-none tabular-nums">
+                {discountPct}%
               </span>
-            )}
-
-            {originalPriceInr && (
-              <span className="text-[15px] font-bold leading-none text-[#8E8899] line-through tabular-nums">
-                {formatInr(originalPriceInr)}
+              <span className="ml-0.5 text-[10px] font-extrabold uppercase leading-none">
+                OFF
               </span>
-            )}
-
-            <span className="text-[22px] font-black leading-none tracking-[-0.02em] text-[#FF0F7B] tabular-nums">
-              {formatInr(product.priceInr)}
             </span>
-          </div>
+          )}
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-4 w-[1.5px] shrink-0 bg-[#2A2036]/75"
-            />
+          {originalPriceInr && (
+            <span className="text-[15px] font-bold leading-none text-[#8E8899] line-through tabular-nums">
+              {formatInr(originalPriceInr)}
+            </span>
+          )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setCouponError('');
-                setCouponModalOpen(true);
-              }}
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full bg-[#FFE3F2] px-2.5 py-1.5 text-[12px] font-extrabold text-[#6A11CB] whitespace-nowrap transition-transform active:scale-95 min-[375px]:px-3"
-            >
-              <TicketPercent
-                className="h-4 w-4 shrink-0 text-[#FF0F7B] stroke-[2.2]"
-                aria-hidden="true"
-              />
-              <span>
-                {appliedCouponCode && couponDiscount > 0
-                  ? appliedCouponCode
-                  : t('applyCoupon')}
-              </span>
-              <ChevronRight
-                className="h-3.5 w-3.5 shrink-0 text-[#6A11CB] stroke-[2.6]"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
+          <span className="text-[22px] font-black leading-none tracking-[-0.02em] text-[#FF0F7B] tabular-nums">
+            {formatInr(product.priceInr)}
+          </span>
         </div>
-
-        {/* Applied Eligible Coupon Confirmation */}
-        {appliedCouponCode && couponDiscount > 0 && (
-          <div className="mt-1.5 flex items-center gap-2 text-[11.5px]">
-            <span className="font-bold text-[#15803D] tabular-nums">
-              {appliedCouponCode} applied — save {formatInr(couponDiscount)}
-            </span>
-            <button
-              type="button"
-              onClick={handleClearCoupon}
-              className="font-bold text-[#FF0F7B] underline-offset-2 active:underline"
-            >
-              {t('remove')}
-            </button>
-          </div>
-        )}
 
         {/* Product-Specific Variants (Conditional — Only when genuine variants exist) */}
         {visibleVariantGroups.length > 0 && (
@@ -1464,150 +1340,6 @@ export function MobileProductDetailPage({
           </button>
         </div>
       </div>
-
-      {/* =====================================================================
-          EXISTING COUPON SYSTEM BOTTOM SHEET (Verified Eligible Coupons Only)
-         ===================================================================== */}
-      {couponModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pdp-coupon-sheet-title"
-          className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
-        >
-          <div
-            className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
-            onClick={() => setCouponModalOpen(false)}
-          />
-          <div className="relative z-10 max-h-[82dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DFCEF5]" />
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <TicketPercent className="h-5 w-5 text-[#FF0F7B]" aria-hidden="true" />
-                <h3
-                  id="pdp-coupon-sheet-title"
-                  className="text-[16px] font-extrabold text-[#111111]"
-                >
-                  {t('applyCoupon')}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCouponModalOpen(false)}
-                aria-label="Close coupon sheet"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
-              >
-                <X className="h-4 w-4 stroke-[2.3]" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void applyCouponCode(couponInput);
-              }}
-              className="mt-3 flex gap-2"
-            >
-              <input
-                type="text"
-                value={couponInput}
-                onChange={(e) => {
-                  setCouponInput(e.target.value.toUpperCase());
-                  if (couponError) setCouponError('');
-                }}
-                placeholder={t('enterPromoCode')}
-                aria-label="Coupon code"
-                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[13px] font-bold uppercase text-[#111111] placeholder:font-sans placeholder:font-medium placeholder:normal-case placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={couponValidating}
-                className="h-[42px] shrink-0 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] px-4 text-[13px] font-extrabold text-white active:scale-95 disabled:opacity-50"
-              >
-                {couponValidating ? '...' : t('apply')}
-              </button>
-            </form>
-
-            {couponError && (
-              <p className="mt-2 text-[12px] font-semibold text-[#C81E68]">
-                {couponError}
-              </p>
-            )}
-
-            {appliedCouponCode && couponDiscount > 0 && (
-              <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#ECFDF5] px-3 py-2 text-[12px]">
-                <span className="inline-flex items-center gap-1 font-bold text-[#15803D]">
-                  <Check className="h-3.5 w-3.5" />
-                  <span>
-                    {appliedCouponCode} (-{formatInr(couponDiscount)})
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearCoupon}
-                  className="font-extrabold text-[#C81E68]"
-                >
-                  {t('remove')}
-                </button>
-              </div>
-            )}
-
-            <div className="mt-4 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
-                {t('availableCoupons')}
-              </p>
-
-              {activeCoupons.length === 0 ? (
-                <div className="rounded-xl border border-[#F2E6FF] bg-[#FAF6FF] px-3.5 py-4 text-center text-[12px] text-[#6E5B85]">
-                  No active coupons available right now.
-                </div>
-              ) : (
-                activeCoupons.map((coupon) => {
-                  const isApplied = appliedCouponCode === coupon.code;
-                  const isEligibleForItem = product.priceInr >= coupon.minOrderInr;
-
-                  return (
-                    <div
-                      key={coupon.id}
-                      className="flex items-center justify-between gap-2.5 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-mono text-[12.5px] font-extrabold text-[#6A11CB]">
-                          {coupon.code}
-                        </p>
-                        {coupon.description && (
-                          <p className="mt-0.5 text-[11.5px] leading-snug text-[#4B3568]">
-                            {coupon.description}
-                          </p>
-                        )}
-                        {!isEligibleForItem && coupon.minOrderInr > 0 && (
-                          <p className="mt-0.5 text-[10.5px] font-semibold text-[#C81E68]">
-                            Min order {formatInr(coupon.minOrderInr)} required
-                          </p>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => void applyCouponCode(coupon.code)}
-                        disabled={isApplied || couponValidating || !isEligibleForItem}
-                        className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11.5px] font-extrabold transition-transform active:scale-95 disabled:opacity-45 ${
-                          isApplied
-                            ? 'bg-[#DCFCE7] text-[#15803D]'
-                            : 'border border-[#DEC7FF] bg-white text-[#6A11CB]'
-                        }`}
-                      >
-                        {isApplied ? t('applied') : t('apply')}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* =====================================================================
           DELIVERY LOCATION EDIT BOTTOM SHEET (Wired to Existing useDeliveryLocation)

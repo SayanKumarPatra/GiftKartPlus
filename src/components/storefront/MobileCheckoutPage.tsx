@@ -19,9 +19,11 @@ import {
   Lock,
   Mail,
   MapPin,
+  Minus,
   Package,
   PackageCheck,
   Phone,
+  Plus,
   ReceiptText,
   ShieldCheck,
   Shirt,
@@ -29,6 +31,7 @@ import {
   Tag,
   Ticket,
   User,
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
@@ -106,8 +109,16 @@ function UpiWordmarkIcon() {
 }
 
 export function MobileCheckoutPage() {
-  const { items, itemCount, subtotalInr, giftWrap, giftWrapChargeInr, clearCart } =
-    useCart();
+  const {
+    items,
+    itemCount,
+    subtotalInr,
+    giftWrap,
+    giftWrapChargeInr,
+    updateQuantity,
+    removeItem,
+    clearCart,
+  } = useCart();
   const { customerAccount } = useAuth();
   const { pushToast } = useToast();
   const { t, translateCategory, localizeEntity, translatePlace } = useLanguage();
@@ -1077,15 +1088,50 @@ export function MobileCheckoutPage() {
                       {displayProductName}
                     </p>
 
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
                       <p className="text-[15px] font-extrabold leading-tight tabular-nums text-[#FF1F7A]">
                         {formatInr(item.unitPriceInr * item.quantity)}
                       </p>
-                      <span className="inline-block rounded-md bg-[#F4ECFF] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#3B0764]">
-                        {t('qtyShort')}: {item.quantity}
-                      </span>
+                      <div
+                        className="inline-flex h-[28px] shrink-0 items-center rounded-full border border-[#E5D3FF] bg-[#F6EEFF] px-0.5"
+                        aria-label={`${t('qtyShort')} ${displayProductName}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.cartItemId, Math.max(1, item.quantity - 1))
+                          }
+                          disabled={item.quantity <= 1}
+                          aria-label={`Decrease quantity of ${displayProductName}`}
+                          className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF] disabled:opacity-35"
+                        >
+                          <Minus className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                        </button>
+                        <span className="min-w-[22px] text-center text-[12.5px] font-extrabold tabular-nums text-[#2B0B4E]">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.cartItemId, item.quantity + 1)
+                          }
+                          aria-label={`Increase quantity of ${displayProductName}`}
+                          className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF]"
+                        >
+                          <Plus className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.cartItemId)}
+                    aria-label={`${t('remove')} ${displayProductName}`}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full bg-[#F6EEFF] text-[#6A11CB] transition-colors active:scale-90 active:bg-[#FFE3F2] active:text-[#FF0F7B]"
+                  >
+                    <X className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />
+                  </button>
                 </div>
               );
             })}
