@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowDown,
   ArrowRight,
-  CalendarDays,
+  Box,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   FileText,
-  Gift,
   Heart,
   LocateFixed,
   MapPin,
@@ -37,10 +38,7 @@ import { formatZoneLabel, useDeliveryLocation } from '../../hooks/useDeliveryLoc
 import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
-import {
-  cleanWhatsAppDigits,
-  getCategoryPresentation,
-} from '../../utils/storefrontHelpers';
+import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode } from '../../i18n/translations';
 import { openProductShare } from './ProductShareModal';
@@ -73,17 +71,16 @@ function formatReviewDate(iso: string, language: LanguageCode): string {
 }
 
 /**
- * Computes a realistic expected delivery date label from an existing DeliveryZone.estimatedDays string
- * (e.g. "2-4 days", "Same day", "1-2 days").
+ * Formats an expected delivery date string (e.g. "Monday, 7 Dec") from existing DeliveryZone.estimatedDays.
  */
-function buildExpectedDeliveryText(
+function buildExpectedDeliveryDate(
   estimatedDaysRaw: string | undefined,
   language: LanguageCode
 ): string {
   const raw = (estimatedDaysRaw || '').trim();
   const locale = getDateLocale(language);
   const fmt = new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
+    weekday: 'long',
     day: 'numeric',
     month: 'short',
   });
@@ -91,32 +88,31 @@ function buildExpectedDeliveryText(
   if (!raw) {
     const target = new Date();
     target.setDate(target.getDate() + 3);
-    return `Delivery by ${fmt.format(target)}`;
+    return fmt.format(target);
   }
 
   const lower = raw.toLowerCase();
   if (lower.includes('same day') || lower.includes('today')) {
-    return `Same-day delivery (${fmt.format(new Date())})`;
+    return `Today, ${new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date())}`;
   }
 
-  const numbers = raw.match(/\d+/g)?.map((n) => parseInt(n, 10)).filter((n) => n >= 0 && n <= 30) ?? [];
-  if (numbers.length >= 2) {
-    const minDay = Math.min(numbers[0], numbers[1]);
-    const maxDay = Math.max(numbers[0], numbers[1]);
-    const d1 = new Date();
-    d1.setDate(d1.getDate() + minDay);
-    const d2 = new Date();
-    d2.setDate(d2.getDate() + maxDay);
-    return `Expected by ${fmt.format(d1)} – ${fmt.format(d2)}`;
+  const numbers =
+    raw
+      .match(/\d+/g)
+      ?.map((n) => parseInt(n, 10))
+      .filter((n) => n >= 0 && n <= 30) ?? [];
+
+  if (numbers.length > 0) {
+    const maxDay = Math.max(...numbers);
+    const target = new Date();
+    target.setDate(target.getDate() + maxDay);
+    return fmt.format(target);
   }
 
-  if (numbers.length === 1) {
-    const d = new Date();
-    d.setDate(d.getDate() + numbers[0]);
-    return `Expected by ${fmt.format(d)}`;
-  }
-
-  return `Expected in ${raw}`;
+  return raw;
 }
 
 function isCouponCurrentlyActive(coupon: Coupon): boolean {
@@ -138,20 +134,6 @@ function WhatsAppIcon({ className }: { className?: string }) {
       <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.32-1.66a11.84 11.84 0 0 0 5.74 1.46h.01c6.55 0 11.89-5.34 11.89-11.9 0-3.18-1.24-6.17-3.44-8.42ZM12.07 21.8h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.84 9.84 0 0 1-1.52-5.27c0-5.45 4.44-9.89 9.91-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.46-4.44 9.89-9.89 9.89Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z" />
     </svg>
   );
-}
-
-function getCategoryMeta(category?: Category) {
-  if (!category) {
-    return {
-      Icon: Gift,
-      sidebarParam: 'all-gifts',
-    };
-  }
-  const presentation = getCategoryPresentation(category);
-  return {
-    Icon: presentation.Icon,
-    sidebarParam: category.slug || 'all-gifts',
-  };
 }
 
 function buildDefaultVariants(targetProduct: Product): Record<string, string> {
@@ -205,6 +187,7 @@ export function MobileProductDetailPage({
   const displayCategoryName = category
     ? translateCategory(category.name, category.translations)
     : undefined;
+  const sidebarParam = category?.slug || 'all-gifts';
 
   // Image gallery & variant selection state
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -213,8 +196,8 @@ export function MobileProductDetailPage({
   );
   const touchStartX = useRef<number | null>(null);
 
-  // Accordion states: Product Details open by default, Ratings & Reviews closed by default (arrow down)
-  const [productDetailsOpen, setProductDetailsOpen] = useState(true);
+  // Accordion states: both start cleanly collapsed (arrow pointing down) matching reference design
+  const [productDetailsOpen, setProductDetailsOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
 
   // Coupon modal state (wired to existing services.promotions.validateCoupon)
@@ -242,7 +225,7 @@ export function MobileProductDetailPage({
     setCouponDiscount(0);
     setCouponInput('');
     setCouponError('');
-    setProductDetailsOpen(true);
+    setProductDetailsOpen(false);
     setReviewsOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [product.id]);
@@ -367,21 +350,14 @@ export function MobileProductDetailPage({
     [savedAddresses]
   );
 
-  const resolvedDeliveryLocation = useMemo(() => {
+  const resolvedLocationPrimary = useMemo(() => {
     if (locationLabel) return locationLabel;
+    if (defaultSavedAddress?.pincode) return defaultSavedAddress.pincode;
     if (defaultSavedAddress) {
-      const cityPart = [defaultSavedAddress.city, defaultSavedAddress.state]
-        .filter(Boolean)
-        .join(', ');
-      return defaultSavedAddress.pincode
-        ? `${cityPart} - ${defaultSavedAddress.pincode}`
-        : cityPart;
+      return [defaultSavedAddress.city, defaultSavedAddress.state].filter(Boolean).join(', ');
     }
-    if (settings?.serviceCitiesSummary?.trim()) {
-      return settings.serviceCitiesSummary.trim();
-    }
-    return 'Select delivery location or PIN';
-  }, [locationLabel, defaultSavedAddress, settings?.serviceCitiesSummary]);
+    return '';
+  }, [locationLabel, defaultSavedAddress]);
 
   const activeDeliveryZones = useMemo(
     () => (settings?.deliveryZones ?? []).filter((z) => z.isActive),
@@ -390,24 +366,10 @@ export function MobileProductDetailPage({
 
   const effectiveDeliveryZone = matchedZone ?? activeDeliveryZones[0] ?? null;
 
-  const expectedDeliveryText = useMemo(
-    () => buildExpectedDeliveryText(effectiveDeliveryZone?.estimatedDays, language),
+  const expectedDeliveryDate = useMemo(
+    () => buildExpectedDeliveryDate(effectiveDeliveryZone?.estimatedDays, language),
     [effectiveDeliveryZone?.estimatedDays, language]
   );
-
-  const deliveryFeeNote = useMemo(() => {
-    if (!effectiveDeliveryZone) return null;
-    if (
-      effectiveDeliveryZone.chargeInr <= 0 ||
-      (effectiveDeliveryZone.freeDeliveryAboveInr > 0 &&
-        product.priceInr >= effectiveDeliveryZone.freeDeliveryAboveInr)
-    ) {
-      return 'Free Delivery';
-    }
-    return `Delivery ${formatInr(effectiveDeliveryZone.chargeInr)} · Free above ${formatInr(
-      effectiveDeliveryZone.freeDeliveryAboveInr
-    )}`;
-  }, [effectiveDeliveryZone, product.priceInr]);
 
   const isInCart = useMemo(() => {
     const selectedSig = JSON.stringify(selectedVariants);
@@ -425,11 +387,6 @@ export function MobileProductDetailPage({
 
   const safeImageIdx =
     activeImageIdx >= 0 && activeImageIdx < galleryImages.length ? activeImageIdx : 0;
-
-  const { Icon: CategoryIcon, sidebarParam } = useMemo(
-    () => getCategoryMeta(category),
-    [category]
-  );
 
   // Genuine product-specific options only
   const visibleVariantGroups = useMemo(() => {
@@ -502,7 +459,7 @@ export function MobileProductDetailPage({
     translateVariant,
   ]);
 
-  // Existing recommendation logic reused for Similar Products horizontal swipe strip (up to 8 real products)
+  // Existing recommendation logic reused for Similar Products horizontal swipe strip
   const similarProducts = useMemo(() => {
     const productOccasions = new Set(product.occasionTags);
     return products
@@ -596,6 +553,12 @@ export function MobileProductDetailPage({
     setCouponError('');
   }
 
+  function openDeliveryEditor() {
+    setManualLocationInput(locationLabel || defaultSavedAddress?.pincode || '');
+    setManualLocationError('');
+    setDeliveryModalOpen(true);
+  }
+
   function handleSaveManualLocation(e: React.FormEvent) {
     e.preventDefault();
     const cleaned = manualLocationInput.trim();
@@ -686,7 +649,7 @@ export function MobileProductDetailPage({
   const productWishlisted = isWishlisted(product.id);
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[154px] text-[#2B0B4E]">
+    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[154px] text-[#111111]">
       {/* =====================================================================
           1. PRODUCT IMAGE GALLERY (Preserved Exactly As Before)
          ===================================================================== */}
@@ -782,103 +745,123 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          2. PRODUCT INFORMATION + 3. APPLY COUPON (Right of Price)
+          2. PRODUCT INFORMATION + 3. APPLY COUPON (Exact Reference Layout)
          ===================================================================== */}
-      <section aria-label="Product information" className="px-3.5 pt-3">
-        {/* Category Name / Badge */}
+      <section aria-label="Product information" className="px-3.5 pt-2.5">
+        {/* Compact Lavender Category Badge */}
         {category && displayCategoryName && (
           <Link
             to={`/categories?cat=${sidebarParam}`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#F5ECFF] px-2.5 py-1 text-[11.5px] font-bold leading-none text-[#6A11CB] transition-colors active:bg-[#EBD8FF]"
+            className="inline-block rounded-[7px] bg-[#EFE2FF] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.03em] text-[#6A11CB] transition-colors active:bg-[#E5CEFF]"
           >
-            <CategoryIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
-            <span>{displayCategoryName}</span>
+            {displayCategoryName}
           </Link>
         )}
 
         {/* Product Name */}
-        <h1 className="mt-1.5 text-[19px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[#1E1035]">
+        <h1 className="mt-1.5 text-[17.5px] font-extrabold leading-[1.28] tracking-[-0.015em] text-[#111111]">
           {displayName}
         </h1>
 
-        {/* Live Verified Rating & Review Count (Only when real reviews exist) */}
+        {/* Clean Green Inline Rating & Count (Only when real reviews exist) */}
         {reviewStats.count > 0 && (
           <button
             type="button"
             onClick={handleOpenReviewsFromSummary}
-            className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5E4A75] transition-opacity active:opacity-75"
+            className="mt-1.5 inline-flex items-center gap-1 text-[13px] transition-opacity active:opacity-75"
           >
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-[#16A34A] px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-white tabular-nums">
-              <span>{reviewStats.avgText}</span>
-              <Star className="h-2.5 w-2.5 fill-white text-white" />
+            <span className="font-extrabold text-[#15803D] tabular-nums">
+              {reviewStats.avgText}
             </span>
-            <span className="tabular-nums text-[#5E4A75]">
-              {reviewStats.count} {reviewStats.count === 1 ? 'review' : 'reviews'}
+            <Star
+              className="h-3.5 w-3.5 fill-[#16A34A] text-[#16A34A]"
+              aria-hidden="true"
+            />
+            <span className="ml-0.5 font-semibold text-[#8A7F99] tabular-nums">
+              ({reviewStats.count} {reviewStats.count === 1 ? 'Rating' : 'Ratings'})
             </span>
           </button>
         )}
 
-        {/* Price Row + Apply Coupon Option on Right */}
+        {/* Price Strip: [ ↓ XX% OFF ]  ₹MRP  ₹Price  |  [ 🎟 Apply Coupon > ] */}
         <div className="mt-2.5 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-[23px] font-extrabold leading-none tracking-[-0.02em] text-[#1E1035] tabular-nums">
-                {formatInr(product.priceInr)}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {discountPct > 0 && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E5F7E8] px-2.5 py-1 text-[#008C1E]">
+                <ArrowDown
+                  className="h-3.5 w-3.5 shrink-0 stroke-[2.8]"
+                  aria-hidden="true"
+                />
+                <span className="text-[15px] font-black leading-none tabular-nums">
+                  {discountPct}%
+                </span>
+                <span className="ml-0.5 text-[10px] font-extrabold uppercase leading-none">
+                  OFF
+                </span>
               </span>
-
-              {originalPriceInr && (
-                <span className="text-[13px] font-semibold leading-none text-[#8B7AA0] line-through tabular-nums">
-                  {formatInr(originalPriceInr)}
-                </span>
-              )}
-
-              {discountPct > 0 && (
-                <span className="text-[13px] font-extrabold leading-none text-[#16A34A] tabular-nums">
-                  {discountPct}% off
-                </span>
-              )}
-            </div>
-
-            {appliedCouponCode && couponDiscount > 0 && (
-              <div className="mt-1.5 flex items-center gap-2 text-[11.5px]">
-                <span className="font-bold text-[#15803D] tabular-nums">
-                  {appliedCouponCode} applied: save {formatInr(couponDiscount)}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearCoupon}
-                  className="font-bold text-[#FF4D8D] underline-offset-2 active:underline"
-                >
-                  {t('remove')}
-                </button>
-              </div>
             )}
+
+            {originalPriceInr && (
+              <span className="text-[15px] font-bold leading-none text-[#8E8899] line-through tabular-nums">
+                {formatInr(originalPriceInr)}
+              </span>
+            )}
+
+            <span className="text-[22px] font-black leading-none tracking-[-0.02em] text-[#FF0F7B] tabular-nums">
+              {formatInr(product.priceInr)}
+            </span>
           </div>
 
-          {/* Apply Coupon Button (Pink Background + Purple Text + Coupon Icon) */}
-          <button
-            type="button"
-            onClick={() => {
-              setCouponError('');
-              setCouponModalOpen(true);
-            }}
-            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl bg-[#FFD9EA] px-3 py-1.5 text-[12px] font-extrabold text-[#6A11CB] whitespace-nowrap transition-transform active:scale-95"
-          >
-            <TicketPercent
-              className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+          <div className="flex shrink-0 items-center gap-2">
+            <span
               aria-hidden="true"
+              className="h-4 w-[1.5px] shrink-0 bg-[#2A2036]/75"
             />
-            <span>
-              {appliedCouponCode && couponDiscount > 0
-                ? appliedCouponCode
-                : t('applyCoupon')}
-            </span>
-          </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCouponError('');
+                setCouponModalOpen(true);
+              }}
+              className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full bg-[#FFE3F2] px-2.5 py-1.5 text-[12px] font-extrabold text-[#6A11CB] whitespace-nowrap transition-transform active:scale-95 min-[375px]:px-3"
+            >
+              <TicketPercent
+                className="h-4 w-4 shrink-0 text-[#FF0F7B] stroke-[2.2]"
+                aria-hidden="true"
+              />
+              <span>
+                {appliedCouponCode && couponDiscount > 0
+                  ? appliedCouponCode
+                  : t('applyCoupon')}
+              </span>
+              <ChevronRight
+                className="h-3.5 w-3.5 shrink-0 text-[#6A11CB] stroke-[2.6]"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
+
+        {/* Applied Eligible Coupon Confirmation */}
+        {appliedCouponCode && couponDiscount > 0 && (
+          <div className="mt-1.5 flex items-center gap-2 text-[11.5px]">
+            <span className="font-bold text-[#15803D] tabular-nums">
+              {appliedCouponCode} applied — save {formatInr(couponDiscount)}
+            </span>
+            <button
+              type="button"
+              onClick={handleClearCoupon}
+              className="font-bold text-[#FF0F7B] underline-offset-2 active:underline"
+            >
+              {t('remove')}
+            </button>
+          </div>
+        )}
 
         {/* Product-Specific Variants (Conditional — Only when genuine variants exist) */}
         {visibleVariantGroups.length > 0 && (
-          <div className="mt-3 space-y-2.5 border-t border-[#F3EAFF] pt-3">
+          <div className="mt-3 space-y-2.5 border-t border-[#F3EAFF] pt-2.5">
             {visibleVariantGroups.map((group) => (
               <div key={group.name}>
                 <p className="text-[12px] font-bold text-[#3B0764]">
@@ -915,99 +898,126 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          4. DELIVERY DETAILS CARD (Location / PIN + Expected Date + Edit)
+          4. DELIVERY DETAILS CARD (Exact White Bordered Card with Edit + Rows)
          ===================================================================== */}
       <section aria-label="Delivery details" className="mt-3 px-3.5">
-        <div className="rounded-2xl border border-[#EFE3FF] bg-[#FAF6FF] px-3.5 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+        <div className="overflow-hidden rounded-[14px] border border-[#E8DCF4] bg-white px-3.5 py-2.5">
+          {/* Card Header */}
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <div className="flex items-center gap-2">
               <Truck
-                className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+                className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <h2 className="text-[13.5px] font-extrabold text-[#1E1035]">
-                Delivery Details
+              <h2 className="text-[14px] font-extrabold text-[#111111]">
+                Delivery details
               </h2>
             </div>
 
             <button
               type="button"
-              onClick={() => {
-                setManualLocationInput(locationLabel || '');
-                setManualLocationError('');
-                setDeliveryModalOpen(true);
-              }}
-              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11.5px] font-extrabold text-[#6A11CB] ring-1 ring-[#EBD8FF] transition-transform active:scale-95"
+              onClick={openDeliveryEditor}
+              className="inline-flex min-h-[28px] items-center gap-1 px-1 text-[12.5px] font-extrabold text-[#6A11CB] transition-opacity active:opacity-70"
             >
-              <Pencil className="h-3 w-3 shrink-0 stroke-[2.3]" aria-hidden="true" />
+              <Pencil className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
               <span>Edit</span>
             </button>
           </div>
 
-          <div className="mt-2.5 space-y-1.5 border-t border-[#EFE3FF] pt-2.5 text-[12.5px]">
-            <div className="flex items-start gap-2">
+          {/* Row 1: Location / PIN Code */}
+          <button
+            type="button"
+            onClick={openDeliveryEditor}
+            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] py-2 text-left transition-colors active:bg-[#FAF7FE]"
+          >
+            <span className="flex min-w-0 items-center gap-2.5 text-[13px]">
               <MapPin
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF4D8D] stroke-[2.2]"
+                className="h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <p className="min-w-0 flex-1 leading-snug text-[#2B0B4E]">
-                <span className="font-semibold text-[#6E5B85]">Deliver to: </span>
-                <span className="font-bold text-[#1E1035]">
-                  {locationStatus === 'detecting'
-                    ? 'Detecting location...'
-                    : resolvedDeliveryLocation}
-                </span>
-              </p>
-            </div>
-
-            <div className="flex items-start gap-2">
-              <CalendarDays
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6A11CB] stroke-[2.1]"
-                aria-hidden="true"
-              />
-              <div className="min-w-0 flex-1 leading-snug">
-                <p className="font-bold text-[#16A34A]">{expectedDeliveryText}</p>
-                {deliveryFeeNote && (
-                  <p className="mt-0.5 text-[11px] font-medium text-[#6E5B85]">
-                    {deliveryFeeNote}
-                  </p>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                {locationStatus === 'detecting' ? (
+                  <span className="font-semibold text-[#6E5B85]">
+                    Detecting location...
+                  </span>
+                ) : resolvedLocationPrimary ? (
+                  <>
+                    <span className="font-extrabold text-[#111111]">
+                      {resolvedLocationPrimary}
+                    </span>
+                    <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
+                      Select delivery location
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
+                    Select delivery location
+                  </span>
                 )}
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[#7A6F89] stroke-[2.1]"
+              aria-hidden="true"
+            />
+          </button>
+
+          {/* Row 2: Expected Delivery Date */}
+          <button
+            type="button"
+            onClick={openDeliveryEditor}
+            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] pt-2 text-left transition-colors active:bg-[#FAF7FE]"
+          >
+            <span className="flex min-w-0 items-center gap-2.5 text-[13px]">
+              <Truck
+                className="h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2]"
+                aria-hidden="true"
+              />
+              <span className="truncate text-[#222222]">
+                Delivery by{' '}
+                <strong className="font-extrabold text-[#111111]">
+                  {expectedDeliveryDate}
+                </strong>
+              </span>
+            </span>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[#7A6F89] stroke-[2.1]"
+              aria-hidden="true"
+            />
+          </button>
         </div>
       </section>
 
       {/* =====================================================================
-          5. PRODUCT DETAILS (Expand/Collapse + Description + Specs + WhatsApp)
+          5. PRODUCT DETAILS ACCORDION (Clean Row — Description + Specs + WhatsApp)
          ===================================================================== */}
       <section aria-label="Product details" className="mt-2.5 px-3.5">
-        <div className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white">
+        <div className="overflow-hidden rounded-[12px] border border-[#E8DCF4] bg-white">
           <button
             type="button"
             onClick={() => setProductDetailsOpen((prev) => !prev)}
             aria-expanded={productDetailsOpen}
-            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF6FF]"
+            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF7FE]"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2.5">
               <FileText
-                className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+                className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <span className="text-[14px] font-extrabold text-[#1E1035]">
+              <span className="text-[14.5px] font-extrabold text-[#111111]">
                 Product Details
               </span>
             </span>
             <ChevronDown
               aria-hidden="true"
-              className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.4] transition-transform duration-200 ${
+              className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.5] transition-transform duration-200 ${
                 productDetailsOpen ? 'rotate-180' : ''
               }`}
             />
           </button>
 
           {productDetailsOpen && (
-            <div className="space-y-3 border-t border-[#F3EAFF] px-3.5 pb-3.5 pt-3">
+            <div className="space-y-3 border-t border-[#F2EBF8] px-3.5 pb-3.5 pt-3">
               {/* Verbatim Product Description from Database */}
               {displayDesc && (
                 <p className="whitespace-pre-line text-[13px] leading-[1.58] text-[#3B2654]">
@@ -1070,46 +1080,57 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          6. RATINGS AND REVIEWS (Expand/Collapse — Arrow Down When Closed, Up When Open)
+          6. RATINGS AND REVIEWS ACCORDION (Arrow Down Closed -> Arrow Up Open)
          ===================================================================== */}
       <section
         id="customer-reviews"
         ref={reviewsSectionRef}
-        aria-label="Ratings and Reviews"
-        className="mt-2.5 px-3.5"
+        aria-label="Ratings and reviews"
+        className="mt-2 px-3.5"
       >
-        <div className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white">
+        <div className="overflow-hidden rounded-[12px] border border-[#E8DCF4] bg-white">
           <button
             type="button"
             onClick={() => setReviewsOpen((prev) => !prev)}
             aria-expanded={reviewsOpen}
-            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF6FF]"
+            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF7FE]"
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2.5">
               <Star
-                className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
+                className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <span className="truncate text-[14px] font-extrabold text-[#1E1035]">
-                Ratings &amp; Reviews
+              <span className="truncate text-[14.5px] font-extrabold text-[#111111]">
+                Ratings and reviews
               </span>
-              {reviewStats.count > 0 && (
-                <span className="shrink-0 text-[12px] font-bold text-[#6A11CB] tabular-nums">
-                  {reviewStats.avgText} ★ ({reviewStats.count})
-                </span>
-              )}
             </span>
 
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.4] transition-transform duration-200 ${
-                reviewsOpen ? 'rotate-180' : ''
-              }`}
-            />
+            <span className="flex shrink-0 items-center gap-1.5">
+              {reviewStats.count > 0 && (
+                <span className="inline-flex items-center gap-1 text-[13px]">
+                  <span className="font-extrabold text-[#111111] tabular-nums">
+                    {reviewStats.avgText}
+                  </span>
+                  <Star
+                    className="h-3.5 w-3.5 fill-[#16A34A] text-[#16A34A]"
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold text-[#8A7F99] tabular-nums">
+                    ({reviewStats.count})
+                  </span>
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.5] transition-transform duration-200 ${
+                  reviewsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </span>
           </button>
 
           {reviewsOpen && (
-            <div className="border-t border-[#F3EAFF] px-3.5 pb-3.5 pt-3">
+            <div className="border-t border-[#F2EBF8] px-3.5 pb-3.5 pt-3">
               {/* Write / Edit Review Button (Verified Delivered Buyers Only) */}
               {eligibleDeliveredOrder && (
                 <div className="mb-3 flex justify-end">
@@ -1133,7 +1154,7 @@ export function MobileProductDetailPage({
                     <div className="flex items-center gap-3.5">
                       <div className="shrink-0 text-center">
                         <div className="flex items-baseline justify-center gap-0.5">
-                          <span className="text-[28px] font-extrabold leading-none tabular-nums text-[#1E1035]">
+                          <span className="text-[28px] font-extrabold leading-none tabular-nums text-[#111111]">
                             {reviewStats.avgText}
                           </span>
                           <span className="text-[11px] font-bold text-[#7A6894]">/5</span>
@@ -1144,7 +1165,7 @@ export function MobileProductDetailPage({
                               key={s}
                               className={`h-3 w-3 ${
                                 s <= Math.round(reviewStats.avg)
-                                  ? 'fill-amber-400 text-amber-400'
+                                  ? 'fill-[#16A34A] text-[#16A34A]'
                                   : 'text-[#DDD0EE]'
                               }`}
                             />
@@ -1200,12 +1221,12 @@ export function MobileProductDetailPage({
                                 {initial}
                               </span>
                               <div className="min-w-0">
-                                <p className="truncate text-[12.5px] font-bold text-[#1E1035]">
+                                <p className="truncate text-[12.5px] font-bold text-[#111111]">
                                   {review.authorName}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-1 text-[10px]">
                                   {review.verifiedPurchase !== false && (
-                                    <span className="inline-flex items-center gap-0.5 font-bold text-emerald-700">
+                                    <span className="inline-flex items-center gap-0.5 font-bold text-[#15803D]">
                                       <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
                                       <span>{t('verifiedBuyer')}</span>
                                     </span>
@@ -1218,11 +1239,11 @@ export function MobileProductDetailPage({
                               </div>
                             </div>
 
-                            <div className="flex shrink-0 items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                              <span className="text-[11px] font-extrabold tabular-nums text-amber-700">
+                            <div className="flex shrink-0 items-center gap-0.5 rounded-md bg-[#E5F7E8] px-1.5 py-0.5">
+                              <span className="text-[11px] font-extrabold tabular-nums text-[#15803D]">
                                 {Number(review.rating).toFixed(1)}
                               </span>
+                              <Star className="h-2.5 w-2.5 fill-[#16A34A] text-[#16A34A]" />
                             </div>
                           </div>
 
@@ -1260,7 +1281,7 @@ export function MobileProductDetailPage({
                 </>
               ) : (
                 <div className="rounded-xl border border-[#F2E6FF] bg-[#FBF8FF] px-3.5 py-4 text-center">
-                  <p className="text-[12.5px] font-bold text-[#1E1035]">
+                  <p className="text-[12.5px] font-bold text-[#111111]">
                     {t('noReviewsYet')}
                   </p>
                   <p className="mt-1 text-[11px] text-[#6E5B85]">
@@ -1276,17 +1297,23 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          7. SIMILAR PRODUCTS (Horizontal Swipeable Row + View All)
+          7. SIMILAR PRODUCTS (Exact Reference Clean Cards + Horizontal Swipe)
          ===================================================================== */}
       {similarProducts.length > 0 && (
         <section aria-labelledby="similar-products-heading" className="mt-4">
-          <div className="mb-2 flex items-center justify-between gap-2 px-3.5">
-            <h2
-              id="similar-products-heading"
-              className="text-[15.5px] font-extrabold tracking-[-0.01em] text-[#1E1035]"
-            >
-              Similar Products
-            </h2>
+          <div className="mb-2.5 flex items-center justify-between gap-2 px-3.5">
+            <div className="flex items-center gap-2">
+              <Box
+                className="h-[19px] w-[19px] shrink-0 text-[#6A11CB] stroke-[2.1]"
+                aria-hidden="true"
+              />
+              <h2
+                id="similar-products-heading"
+                className="text-[15.5px] font-extrabold tracking-[-0.01em] text-[#111111]"
+              >
+                Similar Products
+              </h2>
+            </div>
 
             <Link
               to={similarViewAllHref}
@@ -1318,9 +1345,10 @@ export function MobileProductDetailPage({
                 <article
                   key={rel.id}
                   role="listitem"
-                  className="flex w-[140px] shrink-0 flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_3px_10px_rgba(106,17,203,0.05)]"
+                  className="flex w-[116px] shrink-0 flex-col min-[375px]:w-[122px]"
                 >
-                  <div className="relative overflow-hidden rounded-xl bg-[#FDF7FC]">
+                  {/* Clean Rounded Square Product Image with Overlay Heart & Bottom-Left Rating */}
+                  <div className="relative overflow-hidden rounded-[12px] bg-[#F7F3FB]">
                     <Link
                       to={`/product/${rel.slug}`}
                       aria-label={relDisplayName}
@@ -1329,7 +1357,7 @@ export function MobileProductDetailPage({
                       <ProductImage
                         src={rel.images[0]}
                         alt={relDisplayName}
-                        aspectClass="aspect-[4/3]"
+                        aspectClass="aspect-square"
                       />
                     </Link>
 
@@ -1339,53 +1367,51 @@ export function MobileProductDetailPage({
                       aria-label={
                         relWishlisted ? t('removeFromWishlist') : t('saveToWishlist')
                       }
-                      className={`absolute right-1.5 top-1.5 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-white/92 shadow-xs transition-transform active:scale-90 ${
-                        relWishlisted ? 'text-[#FF4D8D]' : 'text-[#4C1D95]'
+                      className={`absolute right-1.5 top-1.5 flex h-6.5 w-6.5 items-center justify-center rounded-full backdrop-blur-[2px] transition-transform active:scale-90 ${
+                        relWishlisted
+                          ? 'bg-white/95 text-[#FF0F7B]'
+                          : 'bg-black/35 text-white'
                       }`}
                     >
                       <Heart
-                        className={`h-3.5 w-3.5 stroke-[2.2] ${
-                          relWishlisted ? 'fill-[#FF4D8D]' : ''
+                        className={`h-3.5 w-3.5 stroke-[2.1] ${
+                          relWishlisted ? 'fill-[#FF0F7B]' : ''
                         }`}
                       />
                     </button>
+
+                    {relRating && (
+                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 rounded-[6px] bg-white/95 px-1.5 py-0.5 text-[10.5px] font-extrabold leading-none text-[#111111] shadow-xs tabular-nums">
+                        <span>{relRating.avg}</span>
+                        <Star className="h-2.5 w-2.5 fill-[#16A34A] text-[#16A34A]" />
+                      </span>
+                    )}
                   </div>
 
+                  {/* Clean Direct Text Info Below Image (Title -> Green % OFF -> MRP + Pink Price) */}
                   <Link
                     to={`/product/${rel.slug}`}
-                    className="mt-1.5 flex flex-1 flex-col px-0.5 pb-0.5"
+                    className="mt-1.5 flex flex-1 flex-col px-0.5"
                   >
-                    <h3 className="line-clamp-2 min-h-[30px] text-[11.5px] font-bold leading-[1.28] text-[#1E1035]">
+                    <h3 className="truncate text-[12px] font-extrabold leading-[1.3] text-[#111111]">
                       {relDisplayName}
                     </h3>
 
-                    {relRating && (
-                      <div className="mt-1 flex items-center gap-1 text-[10.5px]">
-                        <span className="inline-flex items-center gap-0.5 rounded bg-[#16A34A] px-1 py-0.5 text-[9.5px] font-extrabold leading-none text-white tabular-nums">
-                          {relRating.avg} ★
-                        </span>
-                        <span className="text-[#7A6894] tabular-nums">
-                          ({relRating.count})
-                        </span>
-                      </div>
+                    {relDiscountPct > 0 && (
+                      <p className="mt-0.5 text-[11.5px] font-extrabold leading-tight text-[#008C1E] tabular-nums">
+                        {relDiscountPct}% OFF
+                      </p>
                     )}
 
-                    <div className="mt-auto pt-1.5">
-                      <div className="flex flex-wrap items-baseline gap-1">
-                        <span className="text-[13px] font-extrabold leading-none text-[#1E1035] tabular-nums">
-                          {formatInr(rel.priceInr)}
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                      {relCompareAt && (
+                        <span className="text-[12px] font-semibold leading-none text-[#8E8899] line-through tabular-nums">
+                          {formatInr(relCompareAt)}
                         </span>
-                        {relCompareAt && (
-                          <span className="text-[10.5px] font-medium leading-none text-[#8B7AA0] line-through tabular-nums">
-                            {formatInr(relCompareAt)}
-                          </span>
-                        )}
-                      </div>
-                      {relDiscountPct > 0 && (
-                        <p className="mt-0.5 text-[10.5px] font-extrabold leading-none text-[#16A34A] tabular-nums">
-                          {relDiscountPct}% off
-                        </p>
                       )}
+                      <span className="text-[14.5px] font-black leading-none text-[#FF0F7B] tabular-nums">
+                        {formatInr(rel.priceInr)}
+                      </span>
                     </div>
                   </Link>
                 </article>
@@ -1458,10 +1484,10 @@ export function MobileProductDetailPage({
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <TicketPercent className="h-5 w-5 text-[#FF4D8D]" aria-hidden="true" />
+                <TicketPercent className="h-5 w-5 text-[#FF0F7B]" aria-hidden="true" />
                 <h3
                   id="pdp-coupon-sheet-title"
-                  className="text-[16px] font-extrabold text-[#1E1035]"
+                  className="text-[16px] font-extrabold text-[#111111]"
                 >
                   {t('applyCoupon')}
                 </h3>
@@ -1492,7 +1518,7 @@ export function MobileProductDetailPage({
                 }}
                 placeholder={t('enterPromoCode')}
                 aria-label="Coupon code"
-                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[13px] font-bold uppercase text-[#1E1035] placeholder:font-sans placeholder:font-medium placeholder:normal-case placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
+                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[13px] font-bold uppercase text-[#111111] placeholder:font-sans placeholder:font-medium placeholder:normal-case placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
               />
               <button
                 type="submit"
@@ -1605,7 +1631,7 @@ export function MobileProductDetailPage({
                 <MapPin className="h-5 w-5 text-[#6A11CB]" aria-hidden="true" />
                 <h3
                   id="pdp-delivery-sheet-title"
-                  className="text-[16px] font-extrabold text-[#1E1035]"
+                  className="text-[16px] font-extrabold text-[#111111]"
                 >
                   Edit Delivery Location
                 </h3>
@@ -1630,7 +1656,7 @@ export function MobileProductDetailPage({
                 }}
                 placeholder="Enter City, Area or 6-digit PIN"
                 aria-label="Delivery city or PIN code"
-                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 text-[13px] font-semibold text-[#1E1035] placeholder:font-medium placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
+                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 text-[13px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
               />
               <button
                 type="submit"
@@ -1682,7 +1708,7 @@ export function MobileProductDetailPage({
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2 text-left text-[12px] transition-colors active:bg-[#EFE3FF]"
                     >
-                      <span className="min-w-0 truncate font-bold text-[#1E1035]">
+                      <span className="min-w-0 truncate font-bold text-[#111111]">
                         {addr.label}: {fullLabel}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
