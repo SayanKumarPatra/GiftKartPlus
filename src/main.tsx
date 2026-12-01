@@ -25,6 +25,25 @@ class RootErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[GiftKart] Render error recovered by boundary:', error, info);
+    const msg = String(error?.message || '');
+    const isStaleBundleMismatch =
+      msg.includes("reading 'useContext'") ||
+      msg.includes('Invalid hook call') ||
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed');
+
+    if (isStaleBundleMismatch) {
+      try {
+        const key = 'gk_stale_chunk_reload_at';
+        const last = Number(window.sessionStorage.getItem(key) || '0');
+        if (Date.now() - last > 10_000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // Fall through to manual Reload GiftKart UI
+      }
+    }
   }
 
   handleRecover = () => {

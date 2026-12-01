@@ -1,20 +1,50 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Gift, Heart, Share2, ShoppingCart, Star, Zap } from 'lucide-react';
-import type { Category, Product } from '../../types';
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  FileText,
+  Gift,
+  Heart,
+  LocateFixed,
+  MapPin,
+  MessageSquarePlus,
+  Pencil,
+  Share2,
+  ShoppingCart,
+  Star,
+  TicketPercent,
+  Truck,
+  X,
+  Zap,
+} from 'lucide-react';
+import type { Category, Coupon, Product, ProductReview } from '../../types';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { useProductReviews } from '../../hooks/useStoreData';
+import {
+  useCoupons,
+  useCustomerOrders,
+  useProductReviews,
+  useSavedAddresses,
+  useStoreSettings,
+} from '../../hooks/useStoreData';
+import { formatZoneLabel, useDeliveryLocation } from '../../hooks/useDeliveryLocation';
+import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
 import {
   cleanWhatsAppDigits,
   getCategoryPresentation,
 } from '../../utils/storefrontHelpers';
+import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
+import type { LanguageCode } from '../../i18n/translations';
 import { openProductShare } from './ProductShareModal';
-import { ProductReviewsSection } from './ProductReviewsSection';
+import { ProductReviewModal, type ReviewModalTarget } from './ProductReviewModal';
 
 interface MobileProductDetailPageProps {
   product: Product;
@@ -22,6 +52,79 @@ interface MobileProductDetailPageProps {
   categories: Category[];
   products: Product[];
   supportPhone?: string;
+}
+
+const SAFE_PHOTO_SRC =
+  /^(https?:\/\/|\/|data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$)/i;
+
+function getSafeReviewPhotos(photos?: string[]): string[] {
+  if (!Array.isArray(photos)) return [];
+  return photos.filter((src) => typeof src === 'string' && SAFE_PHOTO_SRC.test(src));
+}
+
+function formatReviewDate(iso: string, language: LanguageCode): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(getDateLocale(language), {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+/**
+ * Computes a realistic expected delivery date label from an existing DeliveryZone.estimatedDays string
+ * (e.g. "2-4 days", "Same day", "1-2 days").
+ */
+function buildExpectedDeliveryText(
+  estimatedDaysRaw: string | undefined,
+  language: LanguageCode
+): string {
+  const raw = (estimatedDaysRaw || '').trim();
+  const locale = getDateLocale(language);
+  const fmt = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+
+  if (!raw) {
+    const target = new Date();
+    target.setDate(target.getDate() + 3);
+    return `Delivery by ${fmt.format(target)}`;
+  }
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('same day') || lower.includes('today')) {
+    return `Same-day delivery (${fmt.format(new Date())})`;
+  }
+
+  const numbers = raw.match(/\d+/g)?.map((n) => parseInt(n, 10)).filter((n) => n >= 0 && n <= 30) ?? [];
+  if (numbers.length >= 2) {
+    const minDay = Math.min(numbers[0], numbers[1]);
+    const maxDay = Math.max(numbers[0], numbers[1]);
+    const d1 = new Date();
+    d1.setDate(d1.getDate() + minDay);
+    const d2 = new Date();
+    d2.setDate(d2.getDate() + maxDay);
+    return `Expected by ${fmt.format(d1)} – ${fmt.format(d2)}`;
+  }
+
+  if (numbers.length === 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + numbers[0]);
+    return `Expected by ${fmt.format(d)}`;
+  }
+
+  return `Expected in ${raw}`;
+}
+
+function isCouponCurrentlyActive(coupon: Coupon): boolean {
+  if (!coupon.isActive) return false;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (coupon.validFrom && todayIso < coupon.validFrom.slice(0, 10)) return false;
+  if (coupon.validUntil && todayIso > coupon.validUntil.slice(0, 10)) return false;
+  return true;
 }
 
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -72,30 +175,26 @@ export function MobileProductDetailPage({
   const { customerAccount } = useAuth();
   const { items, addToCart, toggleWishlist, isWishlisted } = useCart();
   const { pushToast } = useToast();
-  const { t, translateCategory, localizeEntity, translateVariant } = useLanguage();
-  const { data: productReviews } = useProductReviews(product.id);
+  const { language, t, translateCategory, localizeEntity, translateVariant } = useLanguage();
 
-  const liveReviewSummary = useMemo(() => {
-    const approved = productReviews.filter(
-      (r) =>
-        r.productId === product.id &&
-        r.isApproved !== false &&
-        !r.isSampleData &&
-        Boolean(r.authorName?.trim()) &&
-        Boolean(
-          r.comment?.trim() || (Array.isArray(r.photos) && r.photos.length > 0)
-        )
-    );
-    if (approved.length === 0) return null;
-    const sum = approved.reduce(
-      (acc, r) => acc + Math.min(5, Math.max(1, Number(r.rating) || 5)),
-      0
-    );
-    return {
-      avg: (sum / approved.length).toFixed(1),
-      count: approved.length,
-    };
-  }, [productReviews, product.id]);
+  // Existing real store data hooks (zero DB/schema changes)
+  const { data: settings } = useStoreSettings();
+  const { data: coupons } = useCoupons();
+  const { data: allReviews, refresh: refreshReviews } = useProductReviews();
+  const { data: customerOrders } = useCustomerOrders(
+    customerAccount?.id,
+    customerAccount?.email
+  );
+  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
+
+  // Existing delivery location hook
+  const {
+    locationLabel,
+    status: locationStatus,
+    matchedZone,
+    requestCurrentLocation,
+    selectManualLocation,
+  } = useDeliveryLocation(settings?.deliveryZones);
 
   const displayName = localizeEntity(product.name, 'name', product.translations);
   const displayDesc = localizeEntity(
@@ -103,18 +202,212 @@ export function MobileProductDetailPage({
     'description',
     product.translations
   );
+  const displayCategoryName = category
+    ? translateCategory(category.name, category.translations)
+    : undefined;
 
+  // Image gallery & variant selection state
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(() =>
     buildDefaultVariants(product)
   );
   const touchStartX = useRef<number | null>(null);
 
+  // Accordion states: Product Details open by default, Ratings & Reviews closed by default (arrow down)
+  const [productDetailsOpen, setProductDetailsOpen] = useState(true);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+
+  // Coupon modal state (wired to existing services.promotions.validateCoupon)
+  const [couponModalOpen, setCouponModalOpen] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponError, setCouponError] = useState('');
+  const [couponValidating, setCouponValidating] = useState(false);
+
+  // Delivery location edit modal state
+  const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
+  const [manualLocationInput, setManualLocationInput] = useState('');
+  const [manualLocationError, setManualLocationError] = useState('');
+
+  // Review write modal & image lightbox state
+  const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const reviewsSectionRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     setActiveImageIdx(0);
     setSelectedVariants(buildDefaultVariants(product));
+    setAppliedCouponCode('');
+    setCouponDiscount(0);
+    setCouponInput('');
+    setCouponError('');
+    setProductDetailsOpen(true);
+    setReviewsOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [product.id]);
+
+  // Real approved reviews for THIS product
+  const liveReviews = useMemo(
+    () =>
+      allReviews
+        .filter(
+          (r) =>
+            r.productId === product.id &&
+            r.isApproved !== false &&
+            !r.isSampleData &&
+            Boolean(r.authorName?.trim()) &&
+            Boolean(
+              r.comment?.trim() || (Array.isArray(r.photos) && r.photos.length > 0)
+            )
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt).getTime() -
+            new Date(a.updatedAt || a.createdAt).getTime()
+        ),
+    [allReviews, product.id]
+  );
+
+  const reviewStats = useMemo(() => {
+    const count = liveReviews.length;
+    if (count === 0) {
+      return {
+        avg: 0,
+        avgText: '',
+        count: 0,
+        breakdown: [5, 4, 3, 2, 1].map((s) => ({ star: s, count: 0, pct: 0 })),
+      };
+    }
+    const sum = liveReviews.reduce(
+      (acc, r) => acc + Math.min(5, Math.max(1, Number(r.rating) || 5)),
+      0
+    );
+    const breakdown = [5, 4, 3, 2, 1].map((star) => {
+      const c = liveReviews.filter((r) => Math.round(r.rating) === star).length;
+      return { star, count: c, pct: Math.round((c / count) * 100) };
+    });
+    const avg = Number((sum / count).toFixed(1));
+    return {
+      avg,
+      avgText: avg.toFixed(1),
+      count,
+      breakdown,
+    };
+  }, [liveReviews]);
+
+  // Real rating lookup map for Similar Products (zero demo ratings)
+  const ratingMapByProductId = useMemo(() => {
+    const buckets: Record<string, { sum: number; count: number }> = {};
+    for (const r of allReviews) {
+      if (
+        r.isApproved === false ||
+        r.isSampleData ||
+        !r.authorName?.trim() ||
+        !(r.comment?.trim() || (Array.isArray(r.photos) && r.photos.length > 0))
+      ) {
+        continue;
+      }
+      if (!buckets[r.productId]) {
+        buckets[r.productId] = { sum: 0, count: 0 };
+      }
+      buckets[r.productId].sum += Math.min(5, Math.max(1, Number(r.rating) || 5));
+      buckets[r.productId].count += 1;
+    }
+    const result: Record<string, { avg: string; count: number }> = {};
+    for (const [pid, stat] of Object.entries(buckets)) {
+      if (stat.count > 0) {
+        result[pid] = {
+          avg: (stat.sum / stat.count).toFixed(1),
+          count: stat.count,
+        };
+      }
+    }
+    return result;
+  }, [allReviews]);
+
+  // Verified delivered order check for Write / Edit Review
+  const eligibleDeliveredOrder = useMemo(() => {
+    if (!customerAccount) return null;
+    return (
+      customerOrders.find((order) => {
+        const statusLower = String(order.fulfillmentStatus || '').trim().toLowerCase();
+        if (statusLower !== 'delivered' && statusLower !== 'completed') return false;
+        return order.items.some((item) => item.productId === product.id);
+      }) ?? null
+    );
+  }, [customerAccount, customerOrders, product.id]);
+
+  const myExistingReview = useMemo(() => {
+    if (!eligibleDeliveredOrder) return undefined;
+    return liveReviews.find(
+      (r) => r.orderId === eligibleDeliveredOrder.id && r.productId === product.id
+    );
+  }, [eligibleDeliveredOrder, liveReviews, product.id]);
+
+  // Active coupons from existing DB (strictly genuine, non-expired)
+  const activeCoupons = useMemo(
+    () => coupons.filter((c) => isCouponCurrentlyActive(c)),
+    [coupons]
+  );
+
+  // Price & genuine discount calculation
+  const originalPriceInr =
+    product.compareAtPriceInr && product.compareAtPriceInr > product.priceInr
+      ? product.compareAtPriceInr
+      : null;
+
+  const discountPct = originalPriceInr
+    ? Math.round(((originalPriceInr - product.priceInr) / originalPriceInr) * 100)
+    : 0;
+
+  // Delivery location & expected date derived from existing settings/zones/savedAddresses
+  const defaultSavedAddress = useMemo(
+    () => savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null,
+    [savedAddresses]
+  );
+
+  const resolvedDeliveryLocation = useMemo(() => {
+    if (locationLabel) return locationLabel;
+    if (defaultSavedAddress) {
+      const cityPart = [defaultSavedAddress.city, defaultSavedAddress.state]
+        .filter(Boolean)
+        .join(', ');
+      return defaultSavedAddress.pincode
+        ? `${cityPart} - ${defaultSavedAddress.pincode}`
+        : cityPart;
+    }
+    if (settings?.serviceCitiesSummary?.trim()) {
+      return settings.serviceCitiesSummary.trim();
+    }
+    return 'Select delivery location or PIN';
+  }, [locationLabel, defaultSavedAddress, settings?.serviceCitiesSummary]);
+
+  const activeDeliveryZones = useMemo(
+    () => (settings?.deliveryZones ?? []).filter((z) => z.isActive),
+    [settings?.deliveryZones]
+  );
+
+  const effectiveDeliveryZone = matchedZone ?? activeDeliveryZones[0] ?? null;
+
+  const expectedDeliveryText = useMemo(
+    () => buildExpectedDeliveryText(effectiveDeliveryZone?.estimatedDays, language),
+    [effectiveDeliveryZone?.estimatedDays, language]
+  );
+
+  const deliveryFeeNote = useMemo(() => {
+    if (!effectiveDeliveryZone) return null;
+    if (
+      effectiveDeliveryZone.chargeInr <= 0 ||
+      (effectiveDeliveryZone.freeDeliveryAboveInr > 0 &&
+        product.priceInr >= effectiveDeliveryZone.freeDeliveryAboveInr)
+    ) {
+      return 'Free Delivery';
+    }
+    return `Delivery ${formatInr(effectiveDeliveryZone.chargeInr)} · Free above ${formatInr(
+      effectiveDeliveryZone.freeDeliveryAboveInr
+    )}`;
+  }, [effectiveDeliveryZone, product.priceInr]);
 
   const isInCart = useMemo(() => {
     const selectedSig = JSON.stringify(selectedVariants);
@@ -138,11 +431,7 @@ export function MobileProductDetailPage({
     [category]
   );
 
-  /**
-   * Show ONLY genuine product-specific selection options (e.g., T-Shirt Size, Frame Size,
-   * Color, Shade, Light Mode). Never force unnecessary Capacity or Handle Style options
-   * onto standard mugs or products that don't require them.
-   */
+  // Genuine product-specific options only
   const visibleVariantGroups = useMemo(() => {
     return product.variants.filter((group) => {
       if (group.options.length <= 1) return false;
@@ -154,6 +443,7 @@ export function MobileProductDetailPage({
     });
   }, [product.variants]);
 
+  // Admin-controlled customization flag (strictly hidden when disabled for this product)
   const showPersonalizationCard = Boolean(
     product.supportsPersonalization || product.supportsPhotoUpload
   );
@@ -167,14 +457,62 @@ export function MobileProductDetailPage({
     return `https://wa.me/${digitsOnly}?text=${encoded}`;
   }, [product.name, product.supportsPhotoUpload, supportPhone]);
 
-  /**
-   * Up to 3 real related products in one single horizontal row.
-   * Never includes the current product itself, and never fabricates fake items.
-   */
-  const recommendedProducts = useMemo(() => {
+  // Real specifications built strictly from existing product DB fields
+  const productSpecs = useMemo(() => {
+    const rows: { label: string; value: string }[] = [];
+    if (displayCategoryName) {
+      rows.push({ label: 'Category', value: displayCategoryName });
+    }
+    if (product.sku?.trim()) {
+      rows.push({ label: 'Product Code', value: product.sku.trim() });
+    }
+    rows.push({
+      label: 'Availability',
+      value: product.stockCount > 0 ? 'In Stock' : 'Out of Stock',
+    });
+    if (product.occasionTags.length > 0) {
+      rows.push({
+        label: 'Best For',
+        value: product.occasionTags.slice(0, 4).join(', '),
+      });
+    }
+    for (const group of visibleVariantGroups) {
+      rows.push({
+        label: translateVariant(group.name),
+        value: group.options.map((opt) => translateVariant(opt)).join(', '),
+      });
+    }
+    if (showPersonalizationCard) {
+      rows.push({
+        label: 'Customization',
+        value: product.supportsPhotoUpload
+          ? 'Custom Photo & Message via WhatsApp'
+          : 'Custom Text via WhatsApp',
+      });
+    }
+    return rows;
+  }, [
+    displayCategoryName,
+    product.sku,
+    product.stockCount,
+    product.occasionTags,
+    product.supportsPhotoUpload,
+    visibleVariantGroups,
+    showPersonalizationCard,
+    translateVariant,
+  ]);
+
+  // Existing recommendation logic reused for Similar Products horizontal swipe strip (up to 8 real products)
+  const similarProducts = useMemo(() => {
     const productOccasions = new Set(product.occasionTags);
     return products
-      .filter((item) => item.isActive && item.id !== product.id)
+      .filter(
+        (item) =>
+          item.isActive &&
+          !item.isArchived &&
+          item.id !== product.id &&
+          item.stockCount > 0
+      )
       .sort((a, b) => {
         const sameCatDiff =
           Number(b.categoryId === product.categoryId) -
@@ -191,10 +529,16 @@ export function MobileProductDetailPage({
           return bSharedOccasions - aSharedOccasions;
         }
 
-        return Number(b.isBestSeller || b.isFeatured) - Number(a.isBestSeller || a.isFeatured);
+        return (
+          Number(b.isBestSeller || b.isFeatured) - Number(a.isBestSeller || a.isFeatured)
+        );
       })
-      .slice(0, 3);
+      .slice(0, 8);
   }, [products, product.id, product.categoryId, product.occasionTags]);
+
+  const similarViewAllHref = category?.slug
+    ? `/category/${encodeURIComponent(category.slug)}`
+    : '/shop';
 
   const isOutOfStock = product.stockCount <= 0;
 
@@ -213,6 +557,83 @@ export function MobileProductDetailPage({
     } else {
       setActiveImageIdx((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
     }
+  }
+
+  async function applyCouponCode(rawCode: string) {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      setCouponError(t('enterValidCoupon'));
+      return;
+    }
+    setCouponValidating(true);
+    setCouponError('');
+    try {
+      const res = await services.promotions.validateCoupon(code, product.priceInr);
+      if (!res.valid || res.discountInr <= 0) {
+        setCouponError(res.message || t('enterValidCoupon'));
+        return;
+      }
+      setAppliedCouponCode(code);
+      setCouponDiscount(res.discountInr);
+      setCouponInput(code);
+      setCouponModalOpen(false);
+      pushToast({
+        title: `${code} ${t('couponAppliedToast')}`,
+        variant: 'success',
+        compact: true,
+      });
+    } catch (err) {
+      setCouponError(err instanceof Error ? err.message : t('enterValidCoupon'));
+    } finally {
+      setCouponValidating(false);
+    }
+  }
+
+  function handleClearCoupon() {
+    setAppliedCouponCode('');
+    setCouponDiscount(0);
+    setCouponInput('');
+    setCouponError('');
+  }
+
+  function handleSaveManualLocation(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = manualLocationInput.trim();
+    if (!cleaned || cleaned.length < 3) {
+      setManualLocationError('Please enter a valid city, area, or 6-digit PIN code.');
+      return;
+    }
+    setManualLocationError('');
+    selectManualLocation(cleaned);
+    setDeliveryModalOpen(false);
+    pushToast({
+      title: `Delivery location updated to ${cleaned}`,
+      variant: 'success',
+      compact: true,
+    });
+  }
+
+  function handleOpenReviewsFromSummary() {
+    setReviewsOpen(true);
+    window.setTimeout(() => {
+      reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
+  function openWriteReview() {
+    if (!eligibleDeliveredOrder || !customerAccount) return;
+    setReviewTarget({
+      orderId: eligibleDeliveredOrder.id,
+      orderNumber: eligibleDeliveredOrder.orderNumber,
+      productId: product.id,
+      productName: product.name,
+      productImage: product.images[0],
+      customerId: customerAccount.id,
+      customerEmail: customerAccount.email,
+      customerPhone: customerAccount.phone || eligibleDeliveredOrder.customer.phone,
+      authorName: customerAccount.fullName || eligibleDeliveredOrder.customer.fullName,
+      existingReview: myExistingReview,
+    });
   }
 
   function handleAddToCart() {
@@ -238,19 +659,14 @@ export function MobileProductDetailPage({
       quantity: 1,
       selectedVariants,
     });
-    navigate('/checkout');
-  }
-
-  function handleQuickAddRecommended(relProduct: Product) {
-    if (relProduct.stockCount <= 0) return;
-    addToCart(relProduct, {
-      quantity: 1,
-      selectedVariants: buildDefaultVariants(relProduct),
-    });
-    pushToast({
-      title: t('addedToCart'),
-      variant: 'success',
-      compact: true,
+    navigate('/checkout', {
+      state:
+        appliedCouponCode && couponDiscount > 0
+          ? {
+              couponCode: appliedCouponCode,
+              couponDiscount,
+            }
+          : undefined,
     });
   }
 
@@ -271,7 +687,9 @@ export function MobileProductDetailPage({
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-white pb-[154px] text-[#2B0B4E]">
-      {/* 1. MAIN PRODUCT IMAGE GALLERY (Sharp Square-Corner Box + Floating Wishlist & Share) */}
+      {/* =====================================================================
+          1. PRODUCT IMAGE GALLERY (Preserved Exactly As Before)
+         ===================================================================== */}
       <section aria-label="Product photos">
         <div
           onTouchStart={handleGalleryTouchStart}
@@ -318,9 +736,7 @@ export function MobileProductDetailPage({
                   <span
                     key={idx}
                     className={`h-1.5 rounded-full transition-all ${
-                      idx === safeImageIdx
-                        ? 'w-4 bg-white'
-                        : 'w-1.5 bg-white/55'
+                      idx === safeImageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/55'
                     }`}
                   />
                 ))}
@@ -332,7 +748,7 @@ export function MobileProductDetailPage({
           )}
         </div>
 
-        {/* 2. PRODUCT THUMBNAIL GALLERY (Only when multiple real images exist) */}
+        {/* Product Thumbnail Strip (Only when multiple real images exist) */}
         {galleryImages.length > 1 && (
           <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto px-3.5 pb-0.5">
             {galleryImages.map((img, idx) => {
@@ -365,151 +781,546 @@ export function MobileProductDetailPage({
         )}
       </section>
 
-      {/* 3. CATEGORY TAG -> PRODUCT NAME -> NORMAL SELLING PRICE -> DESCRIPTION */}
-      <section aria-label="Product details" className="px-3.5 pt-3.5">
-        {/* Category Tag Directly Above Product Name (Zero Breadcrumbs) */}
-        {category && (
+      {/* =====================================================================
+          2. PRODUCT INFORMATION + 3. APPLY COUPON (Right of Price)
+         ===================================================================== */}
+      <section aria-label="Product information" className="px-3.5 pt-3">
+        {/* Category Name / Badge */}
+        {category && displayCategoryName && (
           <Link
             to={`/categories?cat=${sidebarParam}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EBD8FF] bg-[#F5ECFF] px-3 py-1 text-[12px] font-bold leading-none text-[#6A11CB] transition-colors active:bg-[#EBD8FF]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#F5ECFF] px-2.5 py-1 text-[11.5px] font-bold leading-none text-[#6A11CB] transition-colors active:bg-[#EBD8FF]"
           >
             <CategoryIcon className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
-            <span>{translateCategory(category.name, category.translations)}</span>
+            <span>{displayCategoryName}</span>
           </Link>
         )}
 
         {/* Product Name */}
-        <h1 className="mt-2 text-[22px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[#2B0B4E]">
+        <h1 className="mt-1.5 text-[19px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[#1E1035]">
           {displayName}
         </h1>
 
-        {/* Normal Selling Price + Live Verified Rating Summary */}
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[27px] font-extrabold leading-none tracking-[-0.02em] text-[#FF4D8D] tabular-nums">
-            {formatInr(product.priceInr)}
-          </p>
-          {liveReviewSummary && (
-            <a
-              href="#customer-reviews"
-              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-extrabold text-amber-800"
-            >
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              <span className="tabular-nums">{liveReviewSummary.avg}</span>
-              <span className="font-semibold text-amber-700">
-                ({liveReviewSummary.count})
+        {/* Live Verified Rating & Review Count (Only when real reviews exist) */}
+        {reviewStats.count > 0 && (
+          <button
+            type="button"
+            onClick={handleOpenReviewsFromSummary}
+            className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5E4A75] transition-opacity active:opacity-75"
+          >
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-[#16A34A] px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-white tabular-nums">
+              <span>{reviewStats.avgText}</span>
+              <Star className="h-2.5 w-2.5 fill-white text-white" />
+            </span>
+            <span className="tabular-nums text-[#5E4A75]">
+              {reviewStats.count} {reviewStats.count === 1 ? 'review' : 'reviews'}
+            </span>
+          </button>
+        )}
+
+        {/* Price Row + Apply Coupon Option on Right */}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-[23px] font-extrabold leading-none tracking-[-0.02em] text-[#1E1035] tabular-nums">
+                {formatInr(product.priceInr)}
               </span>
-            </a>
-          )}
+
+              {originalPriceInr && (
+                <span className="text-[13px] font-semibold leading-none text-[#8B7AA0] line-through tabular-nums">
+                  {formatInr(originalPriceInr)}
+                </span>
+              )}
+
+              {discountPct > 0 && (
+                <span className="text-[13px] font-extrabold leading-none text-[#16A34A] tabular-nums">
+                  {discountPct}% off
+                </span>
+              )}
+            </div>
+
+            {appliedCouponCode && couponDiscount > 0 && (
+              <div className="mt-1.5 flex items-center gap-2 text-[11.5px]">
+                <span className="font-bold text-[#15803D] tabular-nums">
+                  {appliedCouponCode} applied: save {formatInr(couponDiscount)}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearCoupon}
+                  className="font-bold text-[#FF4D8D] underline-offset-2 active:underline"
+                >
+                  {t('remove')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Apply Coupon Button (Pink Background + Purple Text + Coupon Icon) */}
+          <button
+            type="button"
+            onClick={() => {
+              setCouponError('');
+              setCouponModalOpen(true);
+            }}
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl bg-[#FFD9EA] px-3 py-1.5 text-[12px] font-extrabold text-[#6A11CB] whitespace-nowrap transition-transform active:scale-95"
+          >
+            <TicketPercent
+              className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+              aria-hidden="true"
+            />
+            <span>
+              {appliedCouponCode && couponDiscount > 0
+                ? appliedCouponCode
+                : t('applyCoupon')}
+            </span>
+          </button>
         </div>
 
-        {/* Product Description */}
-        {displayDesc && (
-          <p className="mt-2.5 text-[13.5px] leading-[1.55] text-[#3B2654]">
-            {displayDesc}
-          </p>
+        {/* Product-Specific Variants (Conditional — Only when genuine variants exist) */}
+        {visibleVariantGroups.length > 0 && (
+          <div className="mt-3 space-y-2.5 border-t border-[#F3EAFF] pt-3">
+            {visibleVariantGroups.map((group) => (
+              <div key={group.name}>
+                <p className="text-[12px] font-bold text-[#3B0764]">
+                  {translateVariant(group.name)}:{' '}
+                  <span className="font-extrabold text-[#6A11CB]">
+                    {translateVariant(selectedVariants[group.name] ?? group.options[0])}
+                  </span>
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {group.options.map((opt) => {
+                    const isActive = selectedVariants[group.name] === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() =>
+                          setSelectedVariants((prev) => ({ ...prev, [group.name]: opt }))
+                        }
+                        className={`min-h-[34px] rounded-full px-3 text-[12px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
+                          isActive
+                            ? 'bg-[#6A11CB] text-white shadow-[0_3px_10px_rgba(106,17,203,0.22)]'
+                            : 'border border-[#EBD8FF] bg-[#FAF6FF] text-[#3B0764]'
+                        }`}
+                      >
+                        {translateVariant(opt)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </section>
 
-      {/* 4. PRODUCT-SPECIFIC OPTIONS (Conditional — Only When Genuine Variants Exist) */}
-      {visibleVariantGroups.length > 0 && (
-        <section
-          aria-label={t('selectOption')}
-          className="mt-3.5 space-y-3 border-t border-[#F2E6FF] px-3.5 pt-3.5"
-        >
-          {visibleVariantGroups.map((group) => (
-            <div key={group.name}>
-              <p className="text-[12.5px] font-bold text-[#3B0764]">
-                {translateVariant(group.name)}:{' '}
-                <span className="font-extrabold text-[#6A11CB]">
-                  {translateVariant(selectedVariants[group.name] ?? group.options[0])}
+      {/* =====================================================================
+          4. DELIVERY DETAILS CARD (Location / PIN + Expected Date + Edit)
+         ===================================================================== */}
+      <section aria-label="Delivery details" className="mt-3 px-3.5">
+        <div className="rounded-2xl border border-[#EFE3FF] bg-[#FAF6FF] px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Truck
+                className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+                aria-hidden="true"
+              />
+              <h2 className="text-[13.5px] font-extrabold text-[#1E1035]">
+                Delivery Details
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setManualLocationInput(locationLabel || '');
+                setManualLocationError('');
+                setDeliveryModalOpen(true);
+              }}
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11.5px] font-extrabold text-[#6A11CB] ring-1 ring-[#EBD8FF] transition-transform active:scale-95"
+            >
+              <Pencil className="h-3 w-3 shrink-0 stroke-[2.3]" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          </div>
+
+          <div className="mt-2.5 space-y-1.5 border-t border-[#EFE3FF] pt-2.5 text-[12.5px]">
+            <div className="flex items-start gap-2">
+              <MapPin
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF4D8D] stroke-[2.2]"
+                aria-hidden="true"
+              />
+              <p className="min-w-0 flex-1 leading-snug text-[#2B0B4E]">
+                <span className="font-semibold text-[#6E5B85]">Deliver to: </span>
+                <span className="font-bold text-[#1E1035]">
+                  {locationStatus === 'detecting'
+                    ? 'Detecting location...'
+                    : resolvedDeliveryLocation}
                 </span>
               </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {group.options.map((opt) => {
-                  const isActive = selectedVariants[group.name] === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() =>
-                        setSelectedVariants((prev) => ({ ...prev, [group.name]: opt }))
-                      }
-                      className={`min-h-[38px] rounded-full px-3.5 text-[12.5px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
-                        isActive
-                          ? 'bg-[#6A11CB] text-white shadow-[0_4px_12px_rgba(106,17,203,0.25)]'
-                          : 'border border-[#EBD8FF] bg-[#FAF6FF] text-[#3B0764] hover:border-[#6A11CB]/50'
-                      }`}
-                    >
-                      {translateVariant(opt)}
-                    </button>
-                  );
-                })}
+            </div>
+
+            <div className="flex items-start gap-2">
+              <CalendarDays
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6A11CB] stroke-[2.1]"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 leading-snug">
+                <p className="font-bold text-[#16A34A]">{expectedDeliveryText}</p>
+                {deliveryFeeNote && (
+                  <p className="mt-0.5 text-[11px] font-medium text-[#6E5B85]">
+                    {deliveryFeeNote}
+                  </p>
+                )}
               </div>
             </div>
-          ))}
-        </section>
-      )}
+          </div>
+        </div>
+      </section>
 
-      {/* 5. COMPACT WHATSAPP PERSONALIZATION STRIP (Conditional — ONLY For Personalized Products) */}
-      {showPersonalizationCard && (
-        <section aria-label={t('photoAndCustomText')} className="mt-3 px-3.5">
-          <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#EBD8FF] bg-[#F8F3FF] px-3 py-2.5 min-[360px]:flex-nowrap">
-            {/* Compact WhatsApp Icon */}
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
-              <WhatsAppIcon className="h-4 w-4" />
+      {/* =====================================================================
+          5. PRODUCT DETAILS (Expand/Collapse + Description + Specs + WhatsApp)
+         ===================================================================== */}
+      <section aria-label="Product details" className="mt-2.5 px-3.5">
+        <div className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white">
+          <button
+            type="button"
+            onClick={() => setProductDetailsOpen((prev) => !prev)}
+            aria-expanded={productDetailsOpen}
+            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF6FF]"
+          >
+            <span className="flex items-center gap-2">
+              <FileText
+                className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.2]"
+                aria-hidden="true"
+              />
+              <span className="text-[14px] font-extrabold text-[#1E1035]">
+                Product Details
+              </span>
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.4] transition-transform duration-200 ${
+                productDetailsOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {productDetailsOpen && (
+            <div className="space-y-3 border-t border-[#F3EAFF] px-3.5 pb-3.5 pt-3">
+              {/* Verbatim Product Description from Database */}
+              {displayDesc && (
+                <p className="whitespace-pre-line text-[13px] leading-[1.58] text-[#3B2654]">
+                  {displayDesc}
+                </p>
+              )}
+
+              {/* Existing Product Specifications (Real DB Fields Only) */}
+              {productSpecs.length > 0 && (
+                <dl className="divide-y divide-[#F5EEFF] rounded-xl border border-[#F2E6FF] bg-[#FDFBFF] px-3 py-1">
+                  {productSpecs.map((spec) => (
+                    <div
+                      key={spec.label}
+                      className="flex items-start justify-between gap-3 py-2 text-[12px]"
+                    >
+                      <dt className="shrink-0 font-semibold text-[#6E5B85]">
+                        {spec.label}
+                      </dt>
+                      <dd className="text-right font-bold text-[#1E1035]">
+                        {spec.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {/* 8. WhatsApp Customization (Inside Product Details — Strictly Admin-Controlled Flag) */}
+              {showPersonalizationCard && (
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#EBD8FF] bg-[#F8F3FF] px-3 py-2.5 min-[360px]:flex-nowrap">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
+                    <WhatsAppIcon className="h-4 w-4" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] font-extrabold leading-[1.25] text-[#4C1D95]">
+                      {t('photoAndCustomText')}
+                    </p>
+                    <p className="mt-0.5 break-words text-[11px] leading-[1.35] text-[#4B3568]">
+                      {t('sendPhotoWhatsappNote').replace(
+                        '{phone}',
+                        supportPhone?.trim() || '+91 9239505791'
+                      )}
+                    </p>
+                  </div>
+
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border border-[#25D366] bg-white px-3 py-1 text-[11.5px] font-extrabold text-[#16A34A] whitespace-nowrap transition-colors active:scale-95"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />
+                    <span>{t('whatsappShort')}</span>
+                  </a>
+                </div>
+              )}
             </div>
+          )}
+        </div>
+      </section>
 
-            {/* Concise Compact Text */}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-extrabold leading-[1.25] text-[#4C1D95]">
-                {t('photoAndCustomText')}
-              </p>
-              <p className="mt-0.5 break-words text-[11px] leading-[1.35] text-[#4B3568]">
-                {t('sendPhotoWhatsappNote').replace(
-                  '{phone}',
-                  supportPhone?.trim() || '+91 9239505791'
-                )}
-              </p>
+      {/* =====================================================================
+          6. RATINGS AND REVIEWS (Expand/Collapse — Arrow Down When Closed, Up When Open)
+         ===================================================================== */}
+      <section
+        id="customer-reviews"
+        ref={reviewsSectionRef}
+        aria-label="Ratings and Reviews"
+        className="mt-2.5 px-3.5"
+      >
+        <div className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white">
+          <button
+            type="button"
+            onClick={() => setReviewsOpen((prev) => !prev)}
+            aria-expanded={reviewsOpen}
+            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF6FF]"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Star
+                className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
+                aria-hidden="true"
+              />
+              <span className="truncate text-[14px] font-extrabold text-[#1E1035]">
+                Ratings &amp; Reviews
+              </span>
+              {reviewStats.count > 0 && (
+                <span className="shrink-0 text-[12px] font-bold text-[#6A11CB] tabular-nums">
+                  {reviewStats.avgText} ★ ({reviewStats.count})
+                </span>
+              )}
+            </span>
+
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.4] transition-transform duration-200 ${
+                reviewsOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {reviewsOpen && (
+            <div className="border-t border-[#F3EAFF] px-3.5 pb-3.5 pt-3">
+              {/* Write / Edit Review Button (Verified Delivered Buyers Only) */}
+              {eligibleDeliveredOrder && (
+                <div className="mb-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={openWriteReview}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] px-3.5 py-1.5 text-[11.5px] font-bold text-white shadow-xs transition-transform active:scale-95"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                    <span>
+                      {myExistingReview ? t('editYourReview') : t('writeReview')}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {reviewStats.count > 0 ? (
+                <>
+                  {/* Rating Score + Breakdown Bars */}
+                  <div className="rounded-xl border border-[#EFE3FF] bg-[#FBF8FF] p-3">
+                    <div className="flex items-center gap-3.5">
+                      <div className="shrink-0 text-center">
+                        <div className="flex items-baseline justify-center gap-0.5">
+                          <span className="text-[28px] font-extrabold leading-none tabular-nums text-[#1E1035]">
+                            {reviewStats.avgText}
+                          </span>
+                          <span className="text-[11px] font-bold text-[#7A6894]">/5</span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`h-3 w-3 ${
+                                s <= Math.round(reviewStats.avg)
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-[#DDD0EE]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="mt-1 text-[10.5px] font-semibold text-[#6E5B85] tabular-nums">
+                          {reviewStats.count}{' '}
+                          {reviewStats.count === 1 ? 'review' : 'reviews'}
+                        </p>
+                      </div>
+
+                      <div className="flex-1 space-y-1">
+                        {reviewStats.breakdown.map((row) => (
+                          <div
+                            key={row.star}
+                            className="flex items-center gap-1.5 text-[10.5px]"
+                          >
+                            <span className="w-6 shrink-0 font-bold tabular-nums text-[#3B2654]">
+                              {row.star}★
+                            </span>
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#ECE0FA]">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D]"
+                                style={{ width: `${row.pct}%` }}
+                              />
+                            </div>
+                            <span className="w-5 shrink-0 text-right font-semibold tabular-nums text-[#7A6894]">
+                              {row.count}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Customer Review Items + Photos */}
+                  <div className="mt-2.5 space-y-2.5">
+                    {liveReviews.map((review: ProductReview) => {
+                      const safePhotos = getSafeReviewPhotos(review.photos);
+                      const initial = (review.authorName || 'V')
+                        .trim()
+                        .charAt(0)
+                        .toUpperCase();
+
+                      return (
+                        <article
+                          key={review.id}
+                          className="rounded-xl border border-[#F2E6FF] bg-white p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-[11px] font-extrabold text-white">
+                                {initial}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-[12.5px] font-bold text-[#1E1035]">
+                                  {review.authorName}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                                  {review.verifiedPurchase !== false && (
+                                    <span className="inline-flex items-center gap-0.5 font-bold text-emerald-700">
+                                      <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+                                      <span>{t('verifiedBuyer')}</span>
+                                    </span>
+                                  )}
+                                  <span className="text-[#9B8AB4]">·</span>
+                                  <span className="text-[#7A6894]">
+                                    {formatReviewDate(review.createdAt, language)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              <span className="text-[11px] font-extrabold tabular-nums text-amber-700">
+                                {Number(review.rating).toFixed(1)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {review.comment && (
+                            <p className="mt-2 text-[12.5px] leading-[1.5] text-[#3B2654]">
+                              {review.comment}
+                            </p>
+                          )}
+
+                          {safePhotos.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {safePhotos.map((photoSrc, idx) => (
+                                <button
+                                  key={`${review.id}-photo-${idx}`}
+                                  type="button"
+                                  onClick={() => setLightboxPhoto(photoSrc)}
+                                  aria-label={`View customer review photo ${idx + 1}`}
+                                  className="h-14 w-14 overflow-hidden rounded-lg border border-[#EBD8FF] bg-[#FAF6FF] transition-transform active:scale-95"
+                                >
+                                  <img
+                                    src={photoSrc}
+                                    alt={`Customer photo by ${review.authorName}`}
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl border border-[#F2E6FF] bg-[#FBF8FF] px-3.5 py-4 text-center">
+                  <p className="text-[12.5px] font-bold text-[#1E1035]">
+                    {t('noReviewsYet')}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#6E5B85]">
+                    {eligibleDeliveredOrder
+                      ? t('reviewDeliveredPrompt')
+                      : t('reviewVerifiedNote')}
+                  </p>
+                </div>
+              )}
             </div>
+          )}
+        </div>
+      </section>
 
-            {/* Slim Compact Button */}
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border border-[#25D366] bg-white px-3 py-1 text-[11.5px] font-extrabold text-[#16A34A] whitespace-nowrap transition-colors active:scale-95 hover:bg-[#F0FDF4]"
+      {/* =====================================================================
+          7. SIMILAR PRODUCTS (Horizontal Swipeable Row + View All)
+         ===================================================================== */}
+      {similarProducts.length > 0 && (
+        <section aria-labelledby="similar-products-heading" className="mt-4">
+          <div className="mb-2 flex items-center justify-between gap-2 px-3.5">
+            <h2
+              id="similar-products-heading"
+              className="text-[15.5px] font-extrabold tracking-[-0.01em] text-[#1E1035]"
             >
-              <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />
-              <span>{t('whatsappShort')}</span>
-            </a>
-          </div>
-        </section>
-      )}
-
-      {/* 5.5 LIVE VERIFIED CUSTOMER RATINGS & REVIEWS (Dynamic — Only shown when real reviews exist for this product) */}
-      <ProductReviewsSection key={product.id} product={product} compact hideWhenEmpty />
-
-      {/* 6. YOU MAY ALSO LIKE — 3 COMPACT CARDS IN ONE SINGLE ROW */}
-      {recommendedProducts.length > 0 && (
-        <section aria-label="You may also like" className="mt-5 px-3.5">
-          <div className="flex items-center gap-2">
-            <Gift className="h-[18px] w-[18px] shrink-0 text-[#FF2A7A] stroke-[2.2]" aria-hidden="true" />
-            <h2 className="min-w-0 truncate text-[16px] font-extrabold tracking-[-0.01em] text-[#2B0B4E]">
-              {t('relatedGifts')}
+              Similar Products
             </h2>
-            <div aria-hidden="true" className="h-px flex-1 bg-[#EBD8FF]" />
+
+            <Link
+              to={similarViewAllHref}
+              className="inline-flex min-h-[28px] items-center gap-0.5 text-[12px] font-bold text-[#6A11CB] transition-opacity active:opacity-75"
+            >
+              <span>{t('viewAll')}</span>
+              <ArrowRight className="h-3.5 w-3.5 stroke-[2.3]" />
+            </Link>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5 min-[375px]:gap-2">
-            {recommendedProducts.map((rel) => {
+          <div
+            role="list"
+            aria-label="Similar Products"
+            className="no-scrollbar flex flex-nowrap gap-2.5 overflow-x-auto overscroll-x-contain px-3.5 pb-1 scroll-smooth"
+          >
+            {similarProducts.map((rel) => {
               const relWishlisted = isWishlisted(rel.id);
               const relDisplayName = localizeEntity(rel.name, 'name', rel.translations);
+              const relCompareAt =
+                rel.compareAtPriceInr && rel.compareAtPriceInr > rel.priceInr
+                  ? rel.compareAtPriceInr
+                  : null;
+              const relDiscountPct = relCompareAt
+                ? Math.round(((relCompareAt - rel.priceInr) / relCompareAt) * 100)
+                : 0;
+              const relRating = ratingMapByProductId[rel.id];
+
               return (
                 <article
                   key={rel.id}
-                  className="flex min-w-0 flex-col overflow-hidden rounded-[14px] border border-[#EBD8FF] bg-white p-1.5 shadow-[0_3px_12px_rgba(106,17,203,0.06)]"
+                  role="listitem"
+                  className="flex w-[140px] shrink-0 flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_3px_10px_rgba(106,17,203,0.05)]"
                 >
-                  <div className="relative overflow-hidden rounded-[10px] bg-[#FDF7FC]">
+                  <div className="relative overflow-hidden rounded-xl bg-[#FDF7FC]">
                     <Link
                       to={`/product/${rel.slug}`}
                       aria-label={relDisplayName}
@@ -522,59 +1333,61 @@ export function MobileProductDetailPage({
                       />
                     </Link>
 
-                    <div className="absolute right-1 top-1 flex flex-col gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleWishlistAction(rel.id)}
-                        aria-label={
-                          relWishlisted ? t('removeFromWishlist') : t('saveToWishlist')
-                        }
-                        className={`flex h-6 w-6 items-center justify-center rounded-full bg-white/95 shadow-xs transition-transform active:scale-90 ${
-                          relWishlisted ? 'text-[#FF4D8D]' : 'text-[#4C1D95]'
+                    <button
+                      type="button"
+                      onClick={() => handleWishlistAction(rel.id)}
+                      aria-label={
+                        relWishlisted ? t('removeFromWishlist') : t('saveToWishlist')
+                      }
+                      className={`absolute right-1.5 top-1.5 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-white/92 shadow-xs transition-transform active:scale-90 ${
+                        relWishlisted ? 'text-[#FF4D8D]' : 'text-[#4C1D95]'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 stroke-[2.2] ${
+                          relWishlisted ? 'fill-[#FF4D8D]' : ''
                         }`}
-                      >
-                        <Heart
-                          className={`h-3 w-3 stroke-[2.2] ${
-                            relWishlisted ? 'fill-[#FF4D8D]' : ''
-                          }`}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          openProductShare(rel);
-                        }}
-                        aria-label={`${t('share')} ${relDisplayName}`}
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs transition-transform active:scale-90"
-                      >
-                        <Share2 className="h-3 w-3 stroke-[2.2]" />
-                      </button>
-                    </div>
+                      />
+                    </button>
                   </div>
 
                   <Link
                     to={`/product/${rel.slug}`}
-                    className="mt-1.5 line-clamp-2 min-h-[28px] text-[10.5px] font-extrabold leading-[1.28] text-[#2B0B4E] min-[390px]:text-[11px]"
+                    className="mt-1.5 flex flex-1 flex-col px-0.5 pb-0.5"
                   >
-                    {relDisplayName}
-                  </Link>
+                    <h3 className="line-clamp-2 min-h-[30px] text-[11.5px] font-bold leading-[1.28] text-[#1E1035]">
+                      {relDisplayName}
+                    </h3>
 
-                  <div className="mt-auto flex items-center justify-between gap-1 pt-1.5">
-                    <span className="min-w-0 truncate text-[11px] font-extrabold leading-none text-[#FF2A7A] tabular-nums min-[375px]:text-[12.5px]">
-                      {formatInr(rel.priceInr)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAddRecommended(rel)}
-                      disabled={rel.stockCount <= 0}
-                      aria-label={`${t('addToCart')} ${relDisplayName}`}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-gradient-to-br from-[#6A11CB] to-[#7E22CE] text-white shadow-[0_3px_8px_rgba(106,17,203,0.28)] transition-transform active:scale-90 disabled:opacity-45 min-[375px]:h-7 min-[375px]:w-7 min-[375px]:rounded-[8px]"
-                    >
-                      <ShoppingCart className="h-3 w-3 stroke-[2.2] min-[375px]:h-3.5 min-[375px]:w-3.5" />
-                    </button>
-                  </div>
+                    {relRating && (
+                      <div className="mt-1 flex items-center gap-1 text-[10.5px]">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-[#16A34A] px-1 py-0.5 text-[9.5px] font-extrabold leading-none text-white tabular-nums">
+                          {relRating.avg} ★
+                        </span>
+                        <span className="text-[#7A6894] tabular-nums">
+                          ({relRating.count})
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="mt-auto pt-1.5">
+                      <div className="flex flex-wrap items-baseline gap-1">
+                        <span className="text-[13px] font-extrabold leading-none text-[#1E1035] tabular-nums">
+                          {formatInr(rel.priceInr)}
+                        </span>
+                        {relCompareAt && (
+                          <span className="text-[10.5px] font-medium leading-none text-[#8B7AA0] line-through tabular-nums">
+                            {formatInr(relCompareAt)}
+                          </span>
+                        )}
+                      </div>
+                      {relDiscountPct > 0 && (
+                        <p className="mt-0.5 text-[10.5px] font-extrabold leading-none text-[#16A34A] tabular-nums">
+                          {relDiscountPct}% off
+                        </p>
+                      )}
+                    </div>
+                  </Link>
                 </article>
               );
             })}
@@ -582,14 +1395,15 @@ export function MobileProductDetailPage({
         </section>
       )}
 
-      {/* 7. COMPACT FLOATING BOTTOM PURCHASE BAR (Clear Gap Above MobileBottomNav + Sleek Buttons & Icons) */}
+      {/* =====================================================================
+          COMPACT FLOATING BOTTOM PURCHASE BAR (Unchanged Ergonomics + Coupon Pass-Through)
+         ===================================================================== */}
       <div
         role="region"
         aria-label={t('buyNow')}
         className="pointer-events-none fixed inset-x-3 bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-30 mx-auto max-w-[436px] lg:hidden"
       >
         <div className="pointer-events-auto grid grid-cols-2 gap-2 rounded-full border border-[#EBD8FF] bg-white/95 p-1.5 shadow-[0_8px_22px_-6px_rgba(106,17,203,0.22)] backdrop-blur-md">
-          {/* Compact Add to Cart / Go to Cart Button */}
           <button
             type="button"
             onClick={handleAddToCart}
@@ -613,7 +1427,6 @@ export function MobileProductDetailPage({
             )}
           </button>
 
-          {/* Compact Buy Now Gradient Button */}
           <button
             type="button"
             onClick={handleBuyNow}
@@ -625,6 +1438,324 @@ export function MobileProductDetailPage({
           </button>
         </div>
       </div>
+
+      {/* =====================================================================
+          EXISTING COUPON SYSTEM BOTTOM SHEET (Verified Eligible Coupons Only)
+         ===================================================================== */}
+      {couponModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pdp-coupon-sheet-title"
+          className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
+        >
+          <div
+            className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
+            onClick={() => setCouponModalOpen(false)}
+          />
+          <div className="relative z-10 max-h-[82dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DFCEF5]" />
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TicketPercent className="h-5 w-5 text-[#FF4D8D]" aria-hidden="true" />
+                <h3
+                  id="pdp-coupon-sheet-title"
+                  className="text-[16px] font-extrabold text-[#1E1035]"
+                >
+                  {t('applyCoupon')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCouponModalOpen(false)}
+                aria-label="Close coupon sheet"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
+              >
+                <X className="h-4 w-4 stroke-[2.3]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void applyCouponCode(couponInput);
+              }}
+              className="mt-3 flex gap-2"
+            >
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value.toUpperCase());
+                  if (couponError) setCouponError('');
+                }}
+                placeholder={t('enterPromoCode')}
+                aria-label="Coupon code"
+                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[13px] font-bold uppercase text-[#1E1035] placeholder:font-sans placeholder:font-medium placeholder:normal-case placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={couponValidating}
+                className="h-[42px] shrink-0 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] px-4 text-[13px] font-extrabold text-white active:scale-95 disabled:opacity-50"
+              >
+                {couponValidating ? '...' : t('apply')}
+              </button>
+            </form>
+
+            {couponError && (
+              <p className="mt-2 text-[12px] font-semibold text-[#C81E68]">
+                {couponError}
+              </p>
+            )}
+
+            {appliedCouponCode && couponDiscount > 0 && (
+              <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#ECFDF5] px-3 py-2 text-[12px]">
+                <span className="inline-flex items-center gap-1 font-bold text-[#15803D]">
+                  <Check className="h-3.5 w-3.5" />
+                  <span>
+                    {appliedCouponCode} (-{formatInr(couponDiscount)})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearCoupon}
+                  className="font-extrabold text-[#C81E68]"
+                >
+                  {t('remove')}
+                </button>
+              </div>
+            )}
+
+            <div className="mt-4 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
+                {t('availableCoupons')}
+              </p>
+
+              {activeCoupons.length === 0 ? (
+                <div className="rounded-xl border border-[#F2E6FF] bg-[#FAF6FF] px-3.5 py-4 text-center text-[12px] text-[#6E5B85]">
+                  No active coupons available right now.
+                </div>
+              ) : (
+                activeCoupons.map((coupon) => {
+                  const isApplied = appliedCouponCode === coupon.code;
+                  const isEligibleForItem = product.priceInr >= coupon.minOrderInr;
+
+                  return (
+                    <div
+                      key={coupon.id}
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-[12.5px] font-extrabold text-[#6A11CB]">
+                          {coupon.code}
+                        </p>
+                        {coupon.description && (
+                          <p className="mt-0.5 text-[11.5px] leading-snug text-[#4B3568]">
+                            {coupon.description}
+                          </p>
+                        )}
+                        {!isEligibleForItem && coupon.minOrderInr > 0 && (
+                          <p className="mt-0.5 text-[10.5px] font-semibold text-[#C81E68]">
+                            Min order {formatInr(coupon.minOrderInr)} required
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void applyCouponCode(coupon.code)}
+                        disabled={isApplied || couponValidating || !isEligibleForItem}
+                        className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11.5px] font-extrabold transition-transform active:scale-95 disabled:opacity-45 ${
+                          isApplied
+                            ? 'bg-[#DCFCE7] text-[#15803D]'
+                            : 'border border-[#DEC7FF] bg-white text-[#6A11CB]'
+                        }`}
+                      >
+                        {isApplied ? t('applied') : t('apply')}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          DELIVERY LOCATION EDIT BOTTOM SHEET (Wired to Existing useDeliveryLocation)
+         ===================================================================== */}
+      {deliveryModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pdp-delivery-sheet-title"
+          className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
+        >
+          <div
+            className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
+            onClick={() => setDeliveryModalOpen(false)}
+          />
+          <div className="relative z-10 max-h-[82dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DFCEF5]" />
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-[#6A11CB]" aria-hidden="true" />
+                <h3
+                  id="pdp-delivery-sheet-title"
+                  className="text-[16px] font-extrabold text-[#1E1035]"
+                >
+                  Edit Delivery Location
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeliveryModalOpen(false)}
+                aria-label="Close delivery editor"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
+              >
+                <X className="h-4 w-4 stroke-[2.3]" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveManualLocation} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={manualLocationInput}
+                onChange={(e) => {
+                  setManualLocationInput(e.target.value);
+                  if (manualLocationError) setManualLocationError('');
+                }}
+                placeholder="Enter City, Area or 6-digit PIN"
+                aria-label="Delivery city or PIN code"
+                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 text-[13px] font-semibold text-[#1E1035] placeholder:font-medium placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="h-[42px] shrink-0 whitespace-nowrap rounded-xl bg-[#6A11CB] px-4 text-[13px] font-extrabold text-white active:scale-95"
+              >
+                Save
+              </button>
+            </form>
+
+            {manualLocationError && (
+              <p className="mt-1.5 text-[11.5px] font-semibold text-[#C81E68]">
+                {manualLocationError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setDeliveryModalOpen(false);
+                requestCurrentLocation(true);
+              }}
+              className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#DFC4FF] bg-[#FAF5FF] px-4 text-[12.5px] font-extrabold text-[#6A11CB] transition-colors active:bg-[#EFE3FF]"
+            >
+              <LocateFixed className="h-4 w-4 shrink-0" />
+              <span>
+                {locationStatus === 'detecting'
+                  ? 'Detecting Current Location...'
+                  : 'Use Current GPS Location'}
+              </span>
+            </button>
+
+            {savedAddresses.length > 0 && (
+              <div className="mt-4 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
+                  Saved Addresses
+                </p>
+                {savedAddresses.map((addr) => {
+                  const formatted = [addr.city, addr.state].filter(Boolean).join(', ');
+                  const fullLabel = addr.pincode
+                    ? `${formatted} - ${addr.pincode}`
+                    : formatted;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => {
+                        selectManualLocation(fullLabel);
+                        setDeliveryModalOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2 text-left text-[12px] transition-colors active:bg-[#EFE3FF]"
+                    >
+                      <span className="min-w-0 truncate font-bold text-[#1E1035]">
+                        {addr.label}: {fullLabel}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeDeliveryZones.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
+                  Serviceable Areas
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeDeliveryZones.map((zone) => {
+                    const zoneLabel = formatZoneLabel(zone);
+                    return (
+                      <button
+                        key={zone.id}
+                        type="button"
+                        onClick={() => {
+                          selectManualLocation(zoneLabel);
+                          setDeliveryModalOpen(false);
+                        }}
+                        className="rounded-full border border-[#EBD8FF] bg-white px-3 py-1.5 text-[11.5px] font-bold text-[#3B0764] transition-colors active:border-[#6A11CB] active:bg-[#F5ECFF]"
+                      >
+                        {zoneLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Write / Edit Review Modal (Existing Component) */}
+      <ProductReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onSubmitted={() => {
+          void refreshReviews();
+        }}
+      />
+
+      {/* Full-Screen Review Photo Lightbox */}
+      {lightboxPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Customer review photo preview"
+          onClick={() => setLightboxPhoto(null)}
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            aria-label="Close photo preview"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxPhoto}
+            alt="Customer review photo full view"
+            referrerPolicy="no-referrer"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85dvh] max-w-full rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

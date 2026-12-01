@@ -16,6 +16,7 @@ export default defineConfig(() => {
       dedupe: ['react', 'react-dom', 'react-router-dom'],
     },
     optimizeDeps: {
+      noDiscovery: true,
       include: [
         'react',
         'react-dom',
