@@ -64,6 +64,16 @@ const DESKTOP_ORDERS_LOGGED_OUT_ILLUSTRATION =
   '/assets/aistudio/Vibrant_3D_Shopping_Essentials_49dd2758.webp';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const POST_AUTH_REDIRECT_KEY = 'giftkart:post_auth_redirect';
+
+function getSafeInternalRedirect(target?: string | null): string | null {
+  if (!target || typeof target !== 'string') return null;
+  const trimmed = target.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed === '/account') {
+    return null;
+  }
+  return trimmed;
+}
 
 type DesktopAuthMode = 'login' | 'signup' | 'forgot';
 type DesktopAccountTab = 'overview' | 'edit-profile' | 'preferences' | 'language';
@@ -203,8 +213,20 @@ export function CustomerAccountPage() {
       setEditName(customerAccount.fullName);
       setEditEmail(customerAccount.email);
       setEditPhone(customerAccount.phone);
+
+      try {
+        const pendingTarget = getSafeInternalRedirect(
+          window.sessionStorage.getItem(POST_AUTH_REDIRECT_KEY)
+        );
+        if (pendingTarget) {
+          window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+          navigate(pendingTarget, { replace: true });
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
     }
-  }, [customerAccount]);
+  }, [customerAccount, navigate]);
 
   const myOrdersCount = useMemo(() => {
     if (!customerAccount) return 0;
@@ -252,8 +274,14 @@ export function CustomerAccountPage() {
         description: isBn ? 'GiftKart-এ আবার স্বাগতম।' : 'Welcome back to GiftKart.',
         variant: 'success',
       });
-      if (navState?.from && navState.from !== '/account') {
-        navigate(navState.from, { replace: true });
+      const safeTarget = getSafeInternalRedirect(navState?.from);
+      if (safeTarget) {
+        try {
+          window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+        } catch {
+          // Ignore
+        }
+        navigate(safeTarget, { replace: true });
       }
     } catch (err) {
       const message =
@@ -332,8 +360,14 @@ export function CustomerAccountPage() {
             : 'Your account has been created successfully.',
           variant: 'success',
         });
-        if (navState?.from && navState.from !== '/account') {
-          navigate(navState.from, { replace: true });
+        const safeTarget = getSafeInternalRedirect(navState?.from);
+        if (safeTarget) {
+          try {
+            window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+          } catch {
+            // Ignore
+          }
+          navigate(safeTarget, { replace: true });
         }
       }
     } catch (err) {
@@ -359,6 +393,14 @@ export function CustomerAccountPage() {
     setAuthStatusNotice(null);
     setAuthSubmitting(true);
     try {
+      const safeTarget = getSafeInternalRedirect(navState?.from);
+      if (safeTarget) {
+        try {
+          window.sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, safeTarget);
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+      }
       await signInCustomerWithGoogle();
     } catch (err) {
       const message =
@@ -495,7 +537,12 @@ export function CustomerAccountPage() {
             <div className="col-span-7 p-8">
               {navState?.reason === 'wishlist' && (
                 <div className="mb-4 rounded-xl border border-[#EBD8FF] bg-[#FAF5FF] px-4 py-2.5 text-xs font-semibold text-[#6A11CB]">
-                  {t('signInPrompt')}
+                  {t('wishlistLoginNotice')}
+                </div>
+              )}
+              {navState?.reason === 'checkout' && (
+                <div className="mb-4 rounded-xl border border-[#FFD1E6] bg-[#FFF5FA] px-4 py-2.5 text-xs font-bold text-[#C81E68]">
+                  {t('checkoutLoginNotice')}
                 </div>
               )}
 

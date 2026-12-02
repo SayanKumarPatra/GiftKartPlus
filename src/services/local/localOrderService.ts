@@ -174,10 +174,27 @@ export class LocalOrderService implements IOrderService {
   }
 
   async createDemoOrder(input: CreateDemoOrderInput): Promise<DemoOrder> {
+    const signedInCustomer = readStorage<{ id?: string; email?: string; isDemoMode?: boolean } | null>(
+      STORAGE_KEYS.CUSTOMER_DEMO_ACCOUNT,
+      null
+    );
+    if (!signedInCustomer?.id || signedInCustomer.isDemoMode) {
+      throw new Error('Please log in to your GiftKart account to place an order.');
+    }
+
+    const verifiedInput: CreateDemoOrderInput = {
+      ...input,
+      customerAccountId: signedInCustomer.id,
+      customer: {
+        ...input.customer,
+        email: input.customer.email?.trim() || signedInCustomer.email || '',
+      },
+    };
+
     try {
       const res = await apiRequest<{ order: DemoOrder }>('/api/public/orders', {
         method: 'POST',
-        body: input,
+        body: verifiedInput,
       });
       void refreshStoreFromServer(['orders', 'customers']);
       return res.order;
@@ -187,11 +204,11 @@ export class LocalOrderService implements IOrderService {
       }
 
       await ensureServerHydrated();
-      const customerEmail = input.customer.email.trim().toLowerCase();
-      const customerName = input.customer.fullName.trim();
-      const customerPhone = input.customer.phone.trim();
+      const customerEmail = verifiedInput.customer.email.trim().toLowerCase();
+      const customerName = verifiedInput.customer.fullName.trim();
+      const customerPhone = verifiedInput.customer.phone.trim();
 
-      if (!customerName || !customerPhone || input.items.length === 0) {
+      if (!customerName || !customerPhone || verifiedInput.items.length === 0) {
         throw new Error('Order requires customer name, phone, and at least one item.');
       }
 

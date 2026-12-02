@@ -1066,27 +1066,39 @@ async function startServer(): Promise<void> {
     const customerName = String(customer.fullName || '').trim();
     const customerPhone = String(customer.phone || '').trim();
 
+    const customerAccountId =
+      typeof input.customerAccountId === 'string' ? input.customerAccountId.trim() : '';
+
+    if (!customerAccountId) {
+      res.status(401).json({ error: 'Please log in to your GiftKart account to place an order.' });
+      return;
+    }
+
     if (!customerName || !customerPhone || items.length === 0) {
       res.status(400).json({ error: 'Order requires customer name, phone, and at least one item.' });
       return;
     }
 
-    if (customerEmail) {
-      const existingCustomer = storeDb.registeredCustomers.find(
-        (c) => String(c.email || '').toLowerCase() === customerEmail
-      );
-      if (existingCustomer?.status === 'BLOCKED') {
-        res.status(403).json({
-          error: 'Your account has been restricted by the administrator and cannot place new orders.',
-        });
-        return;
-      }
+    const existingCustomer = storeDb.registeredCustomers.find(
+      (c) =>
+        c.id === customerAccountId ||
+        (customerEmail && String(c.email || '').toLowerCase() === customerEmail)
+    );
+    if (!existingCustomer) {
+      res.status(401).json({ error: 'Please log in to your GiftKart account to place an order.' });
+      return;
+    }
+    if (existingCustomer.status === 'BLOCKED') {
+      res.status(403).json({
+        error: 'Your account has been restricted by the administrator and cannot place new orders.',
+      });
+      return;
     }
 
     const syncedCustomer = upsertCustomerRecord({
-      id: typeof input.customerAccountId === 'string' ? input.customerAccountId : undefined,
+      id: String(existingCustomer.id || customerAccountId),
       fullName: customerName,
-      email: customerEmail,
+      email: customerEmail || String(existingCustomer.email || '').toLowerCase(),
       phone: customerPhone,
       defaultCity: String(customer.city || 'Jalchak'),
     });

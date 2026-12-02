@@ -695,18 +695,36 @@ export function MobileCartPage() {
           />
 
           {/* Right: Gradient Continue Button */}
-          <Link
-            to="/checkout"
-            state={{
-              couponCode: appliedCouponCode,
-              couponDiscount,
-              selectedAddressId: selectedAddress?.id,
+          <button
+            type="button"
+            onClick={() => {
+              if (!customerAccount) {
+                pushToast({
+                  title: t('checkoutLoginNotice'),
+                  variant: 'info',
+                  compact: true,
+                });
+                navigate('/account', {
+                  state: {
+                    from: '/checkout',
+                    reason: 'checkout',
+                  },
+                });
+                return;
+              }
+              navigate('/checkout', {
+                state: {
+                  couponCode: appliedCouponCode,
+                  couponDiscount,
+                  selectedAddressId: selectedAddress?.id,
+                },
+              });
             }}
             className="flex h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-6 text-[16px] font-extrabold text-white shadow-[0_8px_20px_-4px_rgba(162,28,175,0.48)] transition-transform active:scale-[0.985]"
           >
             <span>{t('continueBtn')}</span>
             <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.5]" />
-          </Link>
+          </button>
         </div>
       </div>
 

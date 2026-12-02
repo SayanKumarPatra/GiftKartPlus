@@ -554,6 +554,20 @@ export function MobileProductDetailPage({
       quantity: 1,
       selectedVariants,
     });
+    if (!customerAccount) {
+      pushToast({
+        title: t('checkoutLoginNotice'),
+        variant: 'info',
+        compact: true,
+      });
+      navigate('/account', {
+        state: {
+          from: '/checkout',
+          reason: 'checkout',
+        },
+      });
+      return;
+    }
     navigate('/checkout');
   }
 

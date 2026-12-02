@@ -119,7 +119,7 @@ export function MobileCheckoutPage() {
     removeItem,
     clearCart,
   } = useCart();
-  const { customerAccount } = useAuth();
+  const { customerAccount, isAuthReady } = useAuth();
   const { pushToast } = useToast();
   const { t, translateCategory, localizeEntity, translatePlace } = useLanguage();
   const navigate = useNavigate();
@@ -200,6 +200,20 @@ export function MobileCheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
+
+  // Enforce mandatory customer login before checkout / ordering
+  useEffect(() => {
+    if (!isAuthReady || customerAccount) return;
+    pushToast({
+      title: t('checkoutLoginNotice'),
+      variant: 'info',
+      compact: true,
+    });
+    navigate('/account', {
+      replace: true,
+      state: { from: '/checkout', reason: 'checkout' },
+    });
+  }, [isAuthReady, customerAccount, navigate, pushToast, t]);
 
   // Reset form hydration cleanly if the signed-in customer switches accounts
   useEffect(() => {
@@ -477,6 +491,18 @@ export function MobileCheckoutPage() {
 
   async function handlePlaceOrder() {
     if (submitting || items.length === 0) return;
+    if (!customerAccount) {
+      pushToast({
+        title: t('checkoutLoginNotice'),
+        variant: 'info',
+        compact: true,
+      });
+      navigate('/account', {
+        replace: true,
+        state: { from: '/checkout', reason: 'checkout' },
+      });
+      return;
+    }
     if (paymentMethod !== 'cod') return;
 
     const existing = savedAddresses.find((a) => a.id === activeAddressId);
@@ -533,6 +559,18 @@ export function MobileCheckoutPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!isAuthReady) {
+    return (
+      <div className="flex min-h-[calc(100dvh-128px)] w-full items-center justify-center bg-[#FDF9FF] px-4">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E6D4FF] border-t-[#6A11CB]" />
+      </div>
+    );
+  }
+
+  if (!customerAccount) {
+    return null;
   }
 
   // Empty cart fallback

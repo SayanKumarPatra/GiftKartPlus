@@ -276,8 +276,23 @@ export class SupabaseOrderService implements IOrderService {
 
   async createDemoOrder(input: CreateDemoOrderInput): Promise<DemoOrder> {
     const client = getSupabaseClient();
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    const sessionUser = sessionData?.session?.user;
+    if (sessionError || !sessionUser?.id) {
+      throw new Error('Please log in to your GiftKart account to place an order.');
+    }
+
+    const verifiedPayload: CreateDemoOrderInput = {
+      ...input,
+      customerAccountId: sessionUser.id,
+      customer: {
+        ...input.customer,
+        email: input.customer.email?.trim() || sessionUser.email || '',
+      },
+    };
+
     const { data, error } = await client.rpc('place_giftkart_order', {
-      payload: input,
+      payload: verifiedPayload,
     });
 
     if (error) {

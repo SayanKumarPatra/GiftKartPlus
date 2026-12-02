@@ -49,6 +49,16 @@ type AccountSubView =
   | 'language';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const POST_AUTH_REDIRECT_KEY = 'giftkart:post_auth_redirect';
+
+function getSafeInternalRedirect(target?: string | null): string | null {
+  if (!target || typeof target !== 'string') return null;
+  const trimmed = target.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed === '/account') {
+    return null;
+  }
+  return trimmed;
+}
 
 function GoogleOfficialLogo({ className }: { className?: string }) {
   return (
@@ -224,8 +234,21 @@ export function MobileAccountAuthPages() {
       setOrderUpdatesOn(customerAccount.orderUpdatesOn !== false);
       setOffersOn(customerAccount.offersOn !== false);
       setWhatsappUpdatesOn(customerAccount.whatsappUpdatesOn !== false);
+
+      // Resume pending post-login destination (e.g., returning to /checkout after Google OAuth)
+      try {
+        const pendingTarget = getSafeInternalRedirect(
+          window.sessionStorage.getItem(POST_AUTH_REDIRECT_KEY)
+        );
+        if (pendingTarget) {
+          window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+          navigate(pendingTarget, { replace: true });
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
     }
-  }, [customerAccount]);
+  }, [customerAccount, navigate]);
 
   const isLoggedIn = Boolean(customerAccount);
   const activeProfile = customerAccount ?? {
@@ -301,8 +324,14 @@ export function MobileAccountAuthPages() {
             : 'Your account has been created successfully.',
           variant: 'success',
         });
-        if (navState?.from && navState.from !== '/account') {
-          navigate(navState.from, { replace: true });
+        const safeTarget = getSafeInternalRedirect(navState?.from);
+        if (safeTarget) {
+          try {
+            window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+          } catch {
+            // Ignore
+          }
+          navigate(safeTarget, { replace: true });
         }
       }
     } catch (err) {
@@ -357,8 +386,14 @@ export function MobileAccountAuthPages() {
           : 'Welcome back to GiftKart.',
         variant: 'success',
       });
-      if (navState?.from && navState.from !== '/account') {
-        navigate(navState.from, { replace: true });
+      const safeTarget = getSafeInternalRedirect(navState?.from);
+      if (safeTarget) {
+        try {
+          window.sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+        } catch {
+          // Ignore
+        }
+        navigate(safeTarget, { replace: true });
       }
     } catch (err) {
       const message =
@@ -383,6 +418,14 @@ export function MobileAccountAuthPages() {
     setAuthStatusNotice(null);
     setAuthSubmitting(true);
     try {
+      const safeTarget = getSafeInternalRedirect(navState?.from);
+      if (safeTarget) {
+        try {
+          window.sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, safeTarget);
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+      }
       await signInCustomerWithGoogle();
     } catch (err) {
       const message =
@@ -608,6 +651,11 @@ export function MobileAccountAuthPages() {
             <p className="mt-1 max-w-[300px] text-center text-[12px] leading-[1.4] text-[#553F70]">
               {t('guestAccountNote')}
             </p>
+            {navState?.reason === 'checkout' && (
+              <div className="mt-2.5 w-full rounded-xl border border-[#FFD1E6] bg-[#FFF5FA] px-3 py-2 text-center text-[11.5px] font-bold text-[#C81E68]">
+                {t('checkoutLoginNotice')}
+              </div>
+            )}
             {authStatusNotice && (
               <div className="mt-2.5 flex w-full items-start gap-2 rounded-xl border border-[#DFC8FF] bg-[#F6EDFF] px-3 py-2 text-left text-[11.5px] font-medium leading-[1.4] text-[#4B148C]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#6A11CB]" />
@@ -851,6 +899,11 @@ export function MobileAccountAuthPages() {
             {navState?.reason === 'wishlist' && (
               <div className="mt-2.5 w-full rounded-xl border border-[#EBD8FF] bg-white/90 px-3 py-2 text-center text-[11.5px] font-semibold text-[#6A11CB]">
                 {t('wishlistLoginNotice')}
+              </div>
+            )}
+            {navState?.reason === 'checkout' && (
+              <div className="mt-2.5 w-full rounded-xl border border-[#FFD1E6] bg-[#FFF5FA] px-3 py-2 text-center text-[11.5px] font-bold text-[#C81E68]">
+                {t('checkoutLoginNotice')}
               </div>
             )}
             {authStatusNotice && (

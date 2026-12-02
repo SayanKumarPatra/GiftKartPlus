@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   useCoupons,
@@ -71,6 +72,9 @@ export function CartPage() {
     updateQuantity,
     removeItem,
   } = useCart();
+  const { customerAccount } = useAuth();
+  const { pushToast } = useToast();
+  const navigate = useNavigate();
   const { language, t, localizeEntity, translateVariant } = useLanguage();
   const { data: products } = useProducts();
   const { data: coupons } = useCoupons();
@@ -412,13 +416,28 @@ export function CartPage() {
                   </div>
                 )}
 
-                <Link
-                  to="/checkout"
-                  state={{ couponCode: appliedCouponCode, couponDiscount }}
-                  className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95"
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!customerAccount) {
+                      pushToast({
+                        title: t('checkoutLoginNotice'),
+                        variant: 'info',
+                        compact: true,
+                      });
+                      navigate('/account', {
+                        state: { from: '/checkout', reason: 'checkout' },
+                      });
+                      return;
+                    }
+                    navigate('/checkout', {
+                      state: { couponCode: appliedCouponCode, couponDiscount },
+                    });
+                  }}
+                  className="flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95"
                 >
                   {t('proceedToCheckout')} →
-                </Link>
+                </button>
 
                 <div className="flex items-center justify-center gap-4 text-[11px] font-medium text-[#6E5B85]">
                   <span className="inline-flex items-center gap-1">
@@ -459,7 +478,8 @@ const DESKTOP_ADDRESS_TYPE_OPTIONS: Array<{
 
 export function CheckoutPage() {
   const { items, giftWrap, subtotalInr, giftWrapChargeInr, clearCart } = useCart();
-  const { customerAccount } = useAuth();
+  const { customerAccount, isAuthReady } = useAuth();
+  const { pushToast } = useToast();
   const {
     language,
     t,
@@ -549,6 +569,20 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
+
+  // Enforce mandatory customer login before accessing checkout
+  useEffect(() => {
+    if (!isAuthReady || customerAccount) return;
+    pushToast({
+      title: t('checkoutLoginNotice'),
+      variant: 'info',
+      compact: true,
+    });
+    navigate('/account', {
+      replace: true,
+      state: { from: '/checkout', reason: 'checkout' },
+    });
+  }, [isAuthReady, customerAccount, navigate, pushToast, t]);
 
   // Reset form hydration cleanly if the signed-in customer switches accounts
   useEffect(() => {
@@ -742,6 +776,18 @@ export function CheckoutPage() {
 
   async function handlePlaceOrder() {
     if (submitting || items.length === 0) return;
+    if (!customerAccount) {
+      pushToast({
+        title: t('checkoutLoginNotice'),
+        variant: 'info',
+        compact: true,
+      });
+      navigate('/account', {
+        replace: true,
+        state: { from: '/checkout', reason: 'checkout' },
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const matchedZone =
@@ -817,6 +863,18 @@ export function CheckoutPage() {
     { num: 2, label: t('orderSummary') },
     { num: 3, label: t('paymentMethod') },
   ];
+
+  if (!isAuthReady) {
+    return (
+      <div className="flex min-h-[55vh] w-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E6D4FF] border-t-[#6A11CB]" />
+      </div>
+    );
+  }
+
+  if (!customerAccount) {
+    return null;
+  }
 
   return (
     <>

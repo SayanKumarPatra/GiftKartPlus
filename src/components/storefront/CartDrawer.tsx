@@ -1,12 +1,17 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Image as ImageIcon, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatInr } from '../../utils/format';
 import { Button } from '../ui/Button';
 import { ProductImage } from '../ui/ProductImage';
 
 export function CartDrawer() {
+  const navigate = useNavigate();
+  const { customerAccount } = useAuth();
+  const { pushToast } = useToast();
   const { language, t, localizeEntity, translateVariant } = useLanguage();
   const {
     items,
@@ -199,11 +204,27 @@ export function CartDrawer() {
                   {t('viewFullCart')}
                 </Button>
               </Link>
-              <Link to="/checkout" onClick={closeCartDrawer}>
-                <Button variant="accent" fullWidth>
-                  {t('checkout')}
-                </Button>
-              </Link>
+              <Button
+                variant="accent"
+                fullWidth
+                onClick={() => {
+                  closeCartDrawer();
+                  if (!customerAccount) {
+                    pushToast({
+                      title: t('checkoutLoginNotice'),
+                      variant: 'info',
+                      compact: true,
+                    });
+                    navigate('/account', {
+                      state: { from: '/checkout', reason: 'checkout' },
+                    });
+                    return;
+                  }
+                  navigate('/checkout');
+                }}
+              >
+                {t('checkout')}
+              </Button>
             </div>
           </div>
         )}
