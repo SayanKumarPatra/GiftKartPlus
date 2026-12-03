@@ -31,10 +31,14 @@ import {
   useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
-import { formatZoneLabel, useDeliveryLocation } from '../../hooks/useDeliveryLocation';
+import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
 import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
+import {
+  calculateEstimatedDeliveryByPin,
+  extractValidSixDigitPin,
+} from '../../utils/deliveryEstimate';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode } from '../../i18n/translations';
 import { openProductShare } from './ProductShareModal';
@@ -66,49 +70,13 @@ function formatReviewDate(iso: string, language: LanguageCode): string {
   }).format(date);
 }
 
-/**
- * Formats an expected delivery date string (e.g. "Monday, 7 Dec") from existing DeliveryZone.estimatedDays.
- */
-function buildExpectedDeliveryDate(
-  estimatedDaysRaw: string | undefined,
-  language: LanguageCode
-): string {
-  const raw = (estimatedDaysRaw || '').trim();
-  const locale = getDateLocale(language);
-  const fmt = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  });
+const LEGACY_PERSONALIZATION_PROMPT = 'enter custom name or message to print';
 
-  if (!raw) {
-    const target = new Date();
-    target.setDate(target.getDate() + 3);
-    return fmt.format(target);
-  }
-
-  const lower = raw.toLowerCase();
-  if (lower.includes('same day') || lower.includes('today')) {
-    return `Today, ${new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-    }).format(new Date())}`;
-  }
-
-  const numbers =
-    raw
-      .match(/\d+/g)
-      ?.map((n) => parseInt(n, 10))
-      .filter((n) => n >= 0 && n <= 30) ?? [];
-
-  if (numbers.length > 0) {
-    const maxDay = Math.max(...numbers);
-    const target = new Date();
-    target.setDate(target.getDate() + maxDay);
-    return fmt.format(target);
-  }
-
-  return raw;
+function normalizeBestForCustomization(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase() === LEGACY_PERSONALIZATION_PROMPT) return '';
+  return trimmed;
 }
 
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -159,8 +127,8 @@ export function MobileProductDetailPage({
   // Existing delivery location hook
   const {
     locationLabel,
+    locationPincode,
     status: locationStatus,
-    matchedZone,
     requestCurrentLocation,
     selectManualLocation,
   } = useDeliveryLocation(settings?.deliveryZones);
@@ -313,31 +281,37 @@ export function MobileProductDetailPage({
     ? Math.round(((originalPriceInr - product.priceInr) / originalPriceInr) * 100)
     : 0;
 
-  // Delivery location & expected date derived from existing settings/zones/savedAddresses
+  // Delivery PIN code & Estimated Delivery Date (strictly 6-digit PIN based; never guesses)
   const defaultSavedAddress = useMemo(
     () => savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null,
     [savedAddresses]
   );
 
-  const resolvedLocationPrimary = useMemo(() => {
-    if (locationLabel) return locationLabel;
-    if (defaultSavedAddress?.pincode) return defaultSavedAddress.pincode;
-    if (defaultSavedAddress) {
-      return [defaultSavedAddress.city, defaultSavedAddress.state].filter(Boolean).join(', ');
-    }
-    return '';
-  }, [locationLabel, defaultSavedAddress]);
-
-  const activeDeliveryZones = useMemo(
-    () => (settings?.deliveryZones ?? []).filter((z) => z.isActive),
-    [settings?.deliveryZones]
+  const resolvedPincode = useMemo(
+    () =>
+      locationPincode ??
+      extractValidSixDigitPin(locationLabel) ??
+      extractValidSixDigitPin(defaultSavedAddress?.pincode) ??
+      null,
+    [locationPincode, locationLabel, defaultSavedAddress]
   );
 
-  const effectiveDeliveryZone = matchedZone ?? activeDeliveryZones[0] ?? null;
+  const deliveryEstimate = useMemo(
+    () => calculateEstimatedDeliveryByPin(resolvedPincode, getDateLocale(language)),
+    [resolvedPincode, language]
+  );
 
-  const expectedDeliveryDate = useMemo(
-    () => buildExpectedDeliveryDate(effectiveDeliveryZone?.estimatedDays, language),
-    [effectiveDeliveryZone?.estimatedDays, language]
+  const savedAddressesWithPin = useMemo(
+    () =>
+      savedAddresses
+        .map((addr) => ({
+          addr,
+          validPin: extractValidSixDigitPin(addr.pincode),
+        }))
+        .filter((entry): entry is { addr: (typeof savedAddresses)[number]; validPin: string } =>
+          Boolean(entry.validPin)
+        ),
+    [savedAddresses]
   );
 
   const isInCart = useMemo(() => {
@@ -383,6 +357,13 @@ export function MobileProductDetailPage({
     return `https://wa.me/${digitsOnly}?text=${encoded}`;
   }, [product.name, product.supportsPhotoUpload, supportPhone]);
 
+  const isOutOfStock = product.availability === 'OUT_OF_STOCK' || product.stockCount <= 0;
+
+  const bestForCustomization = useMemo(
+    () => normalizeBestForCustomization(product.personalizationPrompt),
+    [product.personalizationPrompt]
+  );
+
   // Real specifications built strictly from existing product DB fields
   const productSpecs = useMemo(() => {
     const rows: { label: string; value: string }[] = [];
@@ -394,12 +375,12 @@ export function MobileProductDetailPage({
     }
     rows.push({
       label: 'Availability',
-      value: product.stockCount > 0 ? 'In Stock' : 'Out of Stock',
+      value: isOutOfStock ? 'Unavailable' : 'Available',
     });
-    if (product.occasionTags.length > 0) {
+    if (bestForCustomization) {
       rows.push({
-        label: 'Best For',
-        value: product.occasionTags.slice(0, 4).join(', '),
+        label: 'Best For Customization',
+        value: bestForCustomization,
       });
     }
     for (const group of visibleVariantGroups) {
@@ -408,23 +389,13 @@ export function MobileProductDetailPage({
         value: group.options.map((opt) => translateVariant(opt)).join(', '),
       });
     }
-    if (showPersonalizationCard) {
-      rows.push({
-        label: 'Customization',
-        value: product.supportsPhotoUpload
-          ? 'Custom Photo & Message via WhatsApp'
-          : 'Custom Text via WhatsApp',
-      });
-    }
     return rows;
   }, [
     displayCategoryName,
     product.sku,
-    product.stockCount,
-    product.occasionTags,
-    product.supportsPhotoUpload,
+    isOutOfStock,
+    bestForCustomization,
     visibleVariantGroups,
-    showPersonalizationCard,
     translateVariant,
   ]);
 
@@ -437,6 +408,7 @@ export function MobileProductDetailPage({
           item.isActive &&
           !item.isArchived &&
           item.id !== product.id &&
+          item.availability !== 'OUT_OF_STOCK' &&
           item.stockCount > 0
       )
       .sort((a, b) => {
@@ -466,8 +438,6 @@ export function MobileProductDetailPage({
     ? `/category/${encodeURIComponent(category.slug)}`
     : '/shop';
 
-  const isOutOfStock = product.stockCount <= 0;
-
   function handleGalleryTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     touchStartX.current = e.touches[0]?.clientX ?? null;
   }
@@ -486,23 +456,23 @@ export function MobileProductDetailPage({
   }
 
   function openDeliveryEditor() {
-    setManualLocationInput(locationLabel || defaultSavedAddress?.pincode || '');
+    setManualLocationInput(resolvedPincode || '');
     setManualLocationError('');
     setDeliveryModalOpen(true);
   }
 
   function handleSaveManualLocation(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = manualLocationInput.trim();
-    if (!cleaned || cleaned.length < 3) {
-      setManualLocationError('Please enter a valid city, area, or 6-digit PIN code.');
+    const cleaned = manualLocationInput.replace(/\D/g, '').trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      setManualLocationError('Please enter a valid 6-digit PIN code.');
       return;
     }
     setManualLocationError('');
-    selectManualLocation(cleaned);
+    selectManualLocation(cleaned, cleaned);
     setDeliveryModalOpen(false);
     pushToast({
-      title: `Delivery location updated to ${cleaned}`,
+      title: `Delivery PIN updated to ${cleaned}`,
       variant: 'success',
       compact: true,
     });
@@ -749,6 +719,14 @@ export function MobileProductDetailPage({
           </span>
         </div>
 
+        {/* Availability Status Indicator when Unavailable */}
+        {isOutOfStock && (
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11.5px] font-bold text-rose-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+            <span>Currently Unavailable · Out of Stock</span>
+          </div>
+        )}
+
         {/* Product-Specific Variants (Conditional — Only when genuine variants exist) */}
         {visibleVariantGroups.length > 0 && (
           <div className="mt-3 space-y-2.5 border-t border-[#F3EAFF] pt-2.5">
@@ -814,7 +792,7 @@ export function MobileProductDetailPage({
             </button>
           </div>
 
-          {/* Row 1: Location / PIN Code */}
+          {/* Row 1: Delivery PIN Code */}
           <button
             type="button"
             onClick={openDeliveryEditor}
@@ -830,18 +808,18 @@ export function MobileProductDetailPage({
                   <span className="font-semibold text-[#6E5B85]">
                     Detecting location...
                   </span>
-                ) : resolvedLocationPrimary ? (
+                ) : resolvedPincode ? (
                   <>
-                    <span className="font-extrabold text-[#111111]">
-                      {resolvedLocationPrimary}
+                    <span className="font-extrabold text-[#111111] tabular-nums">
+                      PIN {resolvedPincode}
                     </span>
                     <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
-                      Select delivery location
+                      Change PIN
                     </span>
                   </>
                 ) : (
                   <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
-                    Select delivery location
+                    Enter 6-digit PIN code
                   </span>
                 )}
               </span>
@@ -852,7 +830,7 @@ export function MobileProductDetailPage({
             />
           </button>
 
-          {/* Row 2: Expected Delivery Date */}
+          {/* Row 2: Estimated Delivery Date (Strictly 6-digit PIN based — never guessed) */}
           <button
             type="button"
             onClick={openDeliveryEditor}
@@ -863,12 +841,21 @@ export function MobileProductDetailPage({
                 className="h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2]"
                 aria-hidden="true"
               />
-              <span className="truncate text-[#222222]">
-                Delivery by{' '}
-                <strong className="font-extrabold text-[#111111]">
-                  {expectedDeliveryDate}
-                </strong>
-              </span>
+              {deliveryEstimate ? (
+                <span className="min-w-0 text-[#222222]">
+                  Estimated delivery by{' '}
+                  <strong className="font-extrabold text-[#111111]">
+                    {deliveryEstimate.formattedDate}
+                  </strong>
+                  <span className="ml-1.5 inline-block rounded bg-[#F4ECFF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+                    {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[12.5px] font-medium text-[#6E5B85]">
+                  Enter 6-digit PIN code to check estimated delivery
+                </span>
+              )}
             </span>
             <ChevronRight
               className="h-4 w-4 shrink-0 text-[#7A6F89] stroke-[2.1]"
@@ -1379,7 +1366,7 @@ export function MobileProductDetailPage({
                   id="pdp-delivery-sheet-title"
                   className="text-[16px] font-extrabold text-[#111111]"
                 >
-                  Edit Delivery Location
+                  Delivery PIN Code
                 </h3>
               </div>
               <button
@@ -1395,20 +1382,22 @@ export function MobileProductDetailPage({
             <form onSubmit={handleSaveManualLocation} className="mt-3 flex gap-2">
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={6}
                 value={manualLocationInput}
                 onChange={(e) => {
-                  setManualLocationInput(e.target.value);
+                  setManualLocationInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                   if (manualLocationError) setManualLocationError('');
                 }}
-                placeholder="Enter City, Area or 6-digit PIN"
-                aria-label="Delivery city or PIN code"
-                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 text-[13px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
+                placeholder="Enter 6-digit PIN code"
+                aria-label="6-digit delivery PIN code"
+                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[14px] font-bold tracking-wider text-[#111111] placeholder:font-sans placeholder:text-[13px] placeholder:font-medium placeholder:tracking-normal placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
               />
               <button
                 type="submit"
                 className="h-[42px] shrink-0 whitespace-nowrap rounded-xl bg-[#6A11CB] px-4 text-[13px] font-extrabold text-white active:scale-95"
               >
-                Save
+                Check
               </button>
             </form>
 
@@ -1434,22 +1423,20 @@ export function MobileProductDetailPage({
               </span>
             </button>
 
-            {savedAddresses.length > 0 && (
+            {savedAddressesWithPin.length > 0 && (
               <div className="mt-4 space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
                   Saved Addresses
                 </p>
-                {savedAddresses.map((addr) => {
+                {savedAddressesWithPin.map(({ addr, validPin }) => {
                   const formatted = [addr.city, addr.state].filter(Boolean).join(', ');
-                  const fullLabel = addr.pincode
-                    ? `${formatted} - ${addr.pincode}`
-                    : formatted;
+                  const fullLabel = formatted ? `${formatted} - ${validPin}` : validPin;
                   return (
                     <button
                       key={addr.id}
                       type="button"
                       onClick={() => {
-                        selectManualLocation(fullLabel);
+                        selectManualLocation(fullLabel, validPin);
                         setDeliveryModalOpen(false);
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2 text-left text-[12px] transition-colors active:bg-[#EFE3FF]"
@@ -1461,32 +1448,6 @@ export function MobileProductDetailPage({
                     </button>
                   );
                 })}
-              </div>
-            )}
-
-            {activeDeliveryZones.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
-                  Serviceable Areas
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeDeliveryZones.map((zone) => {
-                    const zoneLabel = formatZoneLabel(zone);
-                    return (
-                      <button
-                        key={zone.id}
-                        type="button"
-                        onClick={() => {
-                          selectManualLocation(zoneLabel);
-                          setDeliveryModalOpen(false);
-                        }}
-                        className="rounded-full border border-[#EBD8FF] bg-white px-3 py-1.5 text-[11.5px] font-bold text-[#3B0764] transition-colors active:border-[#6A11CB] active:bg-[#F5ECFF]"
-                      >
-                        {zoneLabel}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
             )}
           </div>

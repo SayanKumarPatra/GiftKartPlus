@@ -32,9 +32,17 @@ import {
 } from '../../components/admin/AdminSharedUI';
 
 const MAX_PRODUCT_IMAGES = 6;
+const LEGACY_DEFAULT_PERSONALIZATION_PROMPT = 'Enter custom name or message to print';
+
+function normalizeBestForCustomization(raw?: string): string {
+  const cleaned = (raw ?? '').trim();
+  if (!cleaned || cleaned === LEGACY_DEFAULT_PERSONALIZATION_PROMPT) return '';
+  return cleaned;
+}
 
 interface ProductDraft {
   id: string;
+  sku: string;
   name: string;
   description: string;
   priceInr: string;
@@ -43,13 +51,14 @@ interface ProductDraft {
   images: string[];
   imageUrlInput: string;
   isAvailable: boolean;
-  supportsPersonalization: boolean;
-  supportsPhotoUpload: boolean;
+  bestForCustomization: string;
+  whatsappCustomizationAvailable: boolean;
 }
 
 function createEmptyProductDraft(defaultCategoryId: string): ProductDraft {
   return {
     id: '',
+    sku: '',
     name: '',
     description: '',
     priceInr: '',
@@ -58,8 +67,8 @@ function createEmptyProductDraft(defaultCategoryId: string): ProductDraft {
     images: [],
     imageUrlInput: '',
     isAvailable: true,
-    supportsPersonalization: true,
-    supportsPhotoUpload: true,
+    bestForCustomization: '',
+    whatsappCustomizationAvailable: true,
   };
 }
 
@@ -137,6 +146,7 @@ export function AdminProductsPage() {
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
         (categoryMap.get(p.categoryId) ?? '').toLowerCase().includes(q)
       );
@@ -152,7 +162,9 @@ export function AdminProductsPage() {
 
   function openEditProduct(product: Product) {
     const available =
-      product.isActive && product.availability !== 'OUT_OF_STOCK';
+      product.isActive &&
+      product.availability !== 'OUT_OF_STOCK' &&
+      product.stockCount > 0;
     const existingImages = Array.isArray(product.images)
       ? product.images
           .map((img) => (typeof img === 'string' ? img.trim() : ''))
@@ -161,6 +173,7 @@ export function AdminProductsPage() {
       : [];
     setDraft({
       id: product.id,
+      sku: product.sku || '',
       name: product.name,
       description: product.description || product.shortDescription || '',
       priceInr: String(product.priceInr),
@@ -171,8 +184,10 @@ export function AdminProductsPage() {
       images: existingImages,
       imageUrlInput: '',
       isAvailable: available,
-      supportsPersonalization: product.supportsPersonalization,
-      supportsPhotoUpload: Boolean(product.supportsPhotoUpload),
+      bestForCustomization: normalizeBestForCustomization(product.personalizationPrompt),
+      whatsappCustomizationAvailable: Boolean(
+        product.supportsPersonalization || product.supportsPhotoUpload
+      ),
     });
     setEditorOpen(true);
   }
@@ -294,9 +309,13 @@ export function AdminProductsPage() {
     try {
       await services.catalog.saveProduct({
         ...product,
-        isActive: nextAvailable,
+        isActive: true,
         availability: nextAvailable ? 'IN_STOCK' : 'OUT_OF_STOCK',
-        stockCount: nextAvailable ? 99 : 0,
+        stockCount: nextAvailable
+          ? product.stockCount > 0
+            ? product.stockCount
+            : 99
+          : 0,
       });
       await services.adminAuth.logActivity(
         `Marked "${product.name}" as ${nextAvailable ? 'Available' : 'Unavailable'}`,
@@ -304,8 +323,8 @@ export function AdminProductsPage() {
       );
       showNotice(
         nextAvailable
-          ? `"${product.name}" is now live.`
-          : `"${product.name}" marked unavailable.`
+          ? `"${product.name}" is now Available.`
+          : `"${product.name}" marked Unavailable.`
       );
     } catch (err) {
       showNotice(
@@ -351,13 +370,34 @@ export function AdminProductsPage() {
       const productId = existing?.id || `prod-${Date.now()}`;
       const productSlug =
         existing?.slug || `${slugify(cleanName)}-${Date.now().toString(36).slice(-4)}`;
+      const manualCode = draft.sku.trim();
       const sku =
+        manualCode ||
         existing?.sku ||
         `GK-${cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'GIFT'}-${Date.now().toString().slice(-3)}`;
+
+      const duplicateSkuOwner = products.find(
+        (p) => p.id !== productId && p.sku.trim().toLowerCase() === sku.toLowerCase()
+      );
+      if (duplicateSkuOwner) {
+        showNotice(
+          `Product Code "${sku}" is already used by "${duplicateSkuOwner.name}". Please enter a unique Product Code.`,
+          'error'
+        );
+        return;
+      }
+
+      const nextCategoryId =
+        draft.categoryId || assignableCategories[0]?.id || 'cat-photo-frame';
+      const nextSubcategoryId =
+        existing && existing.categoryId === nextCategoryId
+          ? existing.subcategoryId
+          : undefined;
 
       const desc = draft.description.trim();
       const shortDesc =
         desc.length > 120 ? `${desc.slice(0, 117)}...` : desc || cleanName;
+      const cleanBestForCustomization = draft.bestForCustomization.trim();
 
       await services.catalog.saveProduct({
         id: productId,
@@ -371,22 +411,23 @@ export function AdminProductsPage() {
           compareAt && Number.isFinite(compareAt) && compareAt > price
             ? Math.round(compareAt)
             : undefined,
-        categoryId:
-          draft.categoryId || assignableCategories[0]?.id || 'cat-photo-frame',
-        subcategoryId: existing?.subcategoryId,
+        categoryId: nextCategoryId,
+        subcategoryId: nextSubcategoryId,
         occasionTags: existing?.occasionTags ?? ['Birthday', 'Special Occasion'],
         images: finalImages.filter((u) => u.trim().length > 0).slice(0, MAX_PRODUCT_IMAGES),
         variants: existing?.variants ?? [],
-        stockCount: draft.isAvailable ? 99 : 0,
+        stockCount: draft.isAvailable
+          ? existing?.stockCount && existing.stockCount > 0
+            ? existing.stockCount
+            : 99
+          : 0,
         availability: draft.isAvailable ? 'IN_STOCK' : 'OUT_OF_STOCK',
         isBestSeller: existing?.isBestSeller ?? false,
         isFeatured: existing?.isFeatured ?? true,
-        isActive: draft.isAvailable,
-        supportsPersonalization: draft.supportsPersonalization,
-        supportsPhotoUpload: draft.supportsPhotoUpload,
-        personalizationPrompt:
-          existing?.personalizationPrompt ??
-          'Enter custom name or message to print',
+        isActive: true,
+        supportsPersonalization: draft.whatsappCustomizationAvailable,
+        supportsPhotoUpload: draft.whatsappCustomizationAvailable,
+        personalizationPrompt: cleanBestForCustomization || undefined,
         createdAt: existing?.createdAt,
       });
 
@@ -510,7 +551,9 @@ export function AdminProductsPage() {
         <div className="space-y-2.5">
           {filteredProducts.slice(0, visibleCount).map((product) => {
             const isAvailable =
-              product.isActive && product.availability !== 'OUT_OF_STOCK';
+              product.isActive &&
+              product.availability !== 'OUT_OF_STOCK' &&
+              product.stockCount > 0;
             return (
               <div
                 key={product.id}
@@ -548,7 +591,7 @@ export function AdminProductsPage() {
                         · {categoryMap.get(product.categoryId) || 'Uncategorized'}
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span
                         className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isAvailable
@@ -558,6 +601,11 @@ export function AdminProductsPage() {
                       >
                         {isAvailable ? 'Available' : 'Unavailable'}
                       </span>
+                      {product.sku && (
+                        <span className="inline-block rounded-full bg-[#FAF6FF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#6E5B85]">
+                          {product.sku}
+                        </span>
+                      )}
                       {product.images.length > 1 && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10px] font-bold text-[#6A11CB]">
                           {product.images.length} photos
@@ -885,41 +933,92 @@ export function AdminProductsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
-              Category *
-            </label>
-            <select
-              value={draft.categoryId}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, categoryId: e.target.value }))
-              }
-              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
-            >
-              {assignableCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="admin-product-category"
+                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              >
+                Category *
+              </label>
+              <select
+                id="admin-product-category"
+                value={draft.categoryId}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, categoryId: e.target.value }))
+                }
+                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              >
+                {assignableCategories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-product-code"
+                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              >
+                Product Code
+              </label>
+              <input
+                id="admin-product-code"
+                type="text"
+                value={draft.sku}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
+                }
+                placeholder="e.g. GK-MUG-101"
+                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 font-mono text-[12.5px] font-semibold uppercase text-[#1E1035] placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
-              Description
+            <label
+              htmlFor="admin-product-details"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+            >
+              Product Details
             </label>
             <textarea
-              rows={3}
+              id="admin-product-details"
+              rows={4}
               value={draft.description}
               onChange={(e) =>
                 setDraft((prev) => ({ ...prev, description: e.target.value }))
               }
-              placeholder="Describe size, material, and customization details..."
-              className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-[12.5px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              placeholder="Write detailed product description, size, material, and care info..."
+              className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-[12.5px] leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
             />
           </div>
 
-          <div className="space-y-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] p-3">
+          <div>
+            <label
+              htmlFor="admin-best-for-customization"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+            >
+              Best For Customization
+            </label>
+            <input
+              id="admin-best-for-customization"
+              type="text"
+              value={draft.bestForCustomization}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  bestForCustomization: e.target.value,
+                }))
+              }
+              placeholder="e.g. Photo Customization, Name Printing, Custom Text, Personalised Design"
+              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[12.5px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1E1035]">
                 Availability ({draft.isAvailable ? 'Available' : 'Unavailable'})
@@ -932,22 +1031,27 @@ export function AdminProductsPage() {
                 label="Toggle product availability"
               />
             </div>
-            <div className="flex items-center justify-between border-t border-[#EAE0FA] pt-2">
-              <span className="text-xs font-semibold text-[#4A3860]">
-                Allow Custom Name / Photo
+
+            <label
+              htmlFor="admin-whatsapp-customization"
+              className="flex cursor-pointer items-center justify-between gap-3 border-t border-[#EAE0FA] pt-2.5 select-none"
+            >
+              <span className="text-xs font-bold text-[#1E1035]">
+                WhatsApp Customization Available
               </span>
-              <AdminToggleSwitch
-                checked={draft.supportsPersonalization}
-                onChange={(next) =>
+              <input
+                id="admin-whatsapp-customization"
+                type="checkbox"
+                checked={draft.whatsappCustomizationAvailable}
+                onChange={(e) =>
                   setDraft((prev) => ({
                     ...prev,
-                    supportsPersonalization: next,
-                    supportsPhotoUpload: next,
+                    whatsappCustomizationAvailable: e.target.checked,
                   }))
                 }
-                label="Toggle customization support"
+                className="h-4.5 w-4.5 shrink-0 cursor-pointer rounded border-[#CBB0F2] accent-[#6A11CB]"
               />
-            </div>
+            </label>
           </div>
         </form>
       </AdminSheetModal>

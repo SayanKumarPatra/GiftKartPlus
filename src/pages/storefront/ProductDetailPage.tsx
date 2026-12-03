@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -22,8 +22,10 @@ import {
   useCategories,
   useProductReviews,
   useProducts,
+  useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
+import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { OFFICIAL_STORE_DELIVERY_ADDRESS } from '../../config/seedData';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
@@ -38,11 +40,25 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { formatInr } from '../../utils/format';
 import {
+  calculateEstimatedDeliveryByPin,
+  extractValidSixDigitPin,
+} from '../../utils/deliveryEstimate';
+import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
+import {
   buildWhatsAppPersonalizationUrl,
   getVisibleVariantGroups,
   isProductPersonalized,
   normalizeOfficialContactFields,
 } from '../../utils/storefrontHelpers';
+
+const LEGACY_PERSONALIZATION_PROMPT = 'enter custom name or message to print';
+
+function normalizeBestForCustomization(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase() === LEGACY_PERSONALIZATION_PROMPT) return '';
+  return trimmed;
+}
 
 export function ProductDetailPage() {
   const { slug } = useParams();
@@ -52,6 +68,10 @@ export function ProductDetailPage() {
   const { data: products, isLoading } = useProducts();
   const { data: categories } = useCategories();
   const { data: settings } = useStoreSettings();
+  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
+  const { locationLabel, locationPincode, selectManualLocation } = useDeliveryLocation(
+    settings?.deliveryZones
+  );
   const { items, addToCart, toggleWishlist, isWishlisted } = useCart();
   const { pushToast } = useToast();
   const {
@@ -81,6 +101,35 @@ export function ProductDetailPage() {
   const [photoFileName, setPhotoFileName] = useState<string | undefined>(undefined);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+
+  const defaultSavedAddress = useMemo(
+    () => savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null,
+    [savedAddresses]
+  );
+
+  const resolvedPincode = useMemo(
+    () =>
+      locationPincode ??
+      extractValidSixDigitPin(locationLabel) ??
+      extractValidSixDigitPin(defaultSavedAddress?.pincode) ??
+      null,
+    [locationPincode, locationLabel, defaultSavedAddress]
+  );
+
+  const deliveryEstimate = useMemo(
+    () => calculateEstimatedDeliveryByPin(resolvedPincode, getDateLocale(language)),
+    [resolvedPincode, language]
+  );
+
+  const [pinInput, setPinInput] = useState(() => resolvedPincode ?? '');
+  const [pinError, setPinError] = useState('');
+
+  useEffect(() => {
+    if (resolvedPincode) {
+      setPinInput(resolvedPincode);
+      setPinError('');
+    }
+  }, [resolvedPincode]);
 
   useEffect(() => {
     setActiveImageIdx(0);
@@ -132,6 +181,8 @@ export function ProductDetailPage() {
     : undefined;
   const visibleVariantGroups = getVisibleVariantGroups(product);
   const personalized = isProductPersonalized(product);
+  const isOutOfStock = product.availability === 'OUT_OF_STOCK' || product.stockCount <= 0;
+  const bestForCustomization = normalizeBestForCustomization(product.personalizationPrompt);
   const saved = isWishlisted(product.id);
   const isInCart = items.some(
     (item) =>
@@ -161,7 +212,14 @@ export function ProductDetailPage() {
   );
 
   const relatedProducts = products
-    .filter((p) => p.id !== product.id && p.isActive && !p.isArchived && p.stockCount > 0)
+    .filter(
+      (p) =>
+        p.id !== product.id &&
+        p.isActive &&
+        !p.isArchived &&
+        p.availability !== 'OUT_OF_STOCK' &&
+        p.stockCount > 0
+    )
     .sort(
       (a, b) =>
         Number(b.categoryId === product.categoryId) -
@@ -199,6 +257,7 @@ export function ProductDetailPage() {
       navigate('/cart');
       return;
     }
+    if (isOutOfStock) return;
     addToCart(product, {
       quantity,
       selectedVariants,
@@ -214,7 +273,7 @@ export function ProductDetailPage() {
   }
 
   function handleBuyNow() {
-    if (!product || product.stockCount <= 0) return;
+    if (!product || isOutOfStock) return;
     if (!isInCart) {
       addToCart(product, {
         quantity,
@@ -239,6 +298,17 @@ export function ProductDetailPage() {
       return;
     }
     navigate('/checkout');
+  }
+
+  function handleCheckPinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = pinInput.replace(/\D/g, '').trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      setPinError('Please enter a valid 6-digit PIN code.');
+      return;
+    }
+    setPinError('');
+    selectManualLocation(cleaned, cleaned);
   }
 
   const galleryImages = product.images.length > 0 ? product.images : [''];
@@ -387,10 +457,22 @@ export function ProductDetailPage() {
           {/* Right: Purchase & Personalization Column */}
           <div className="space-y-5 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_28px_-14px_rgba(106,17,203,0.12)] lg:col-span-6">
             <div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="font-mono text-xs font-semibold text-[#7A6894]">
-                  {displayCategoryName} · {t('sku')}: {product.sku}
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono text-xs font-semibold text-[#7A6894]">
+                    {displayCategoryName}
+                    {product.sku?.trim() ? ` · Product Code: ${product.sku.trim()}` : ''}
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      isOutOfStock
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {isOutOfStock ? 'Unavailable' : 'Available'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => openProductShare(product)}
@@ -442,9 +524,18 @@ export function ProductDetailPage() {
                 {t('inclusiveOfTaxes')} · {t('codLabel')}
               </p>
 
-              <p className="mt-3.5 text-sm leading-relaxed text-[#4B3963]">
-                {displayProductDesc}
-              </p>
+              {displayProductDesc && (
+                <p className="mt-3.5 whitespace-pre-line text-sm leading-relaxed text-[#4B3963]">
+                  {displayProductDesc}
+                </p>
+              )}
+
+              {bestForCustomization && (
+                <div className="mt-3 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3.5 py-2.5 text-xs">
+                  <span className="font-bold text-[#4C1D95]">Best For Customization: </span>
+                  <span className="font-medium text-[#3B2654]">{bestForCustomization}</span>
+                </div>
+              )}
             </div>
 
             {/* Filtered Variants (Hides Capacity / Handle Style, matching Mobile) */}
@@ -505,8 +596,7 @@ export function ProductDetailPage() {
                       placeholder={
                         language === 'bn'
                           ? t('personalizationPlaceholder')
-                          : product.personalizationPrompt ??
-                            'Enter custom name, date, or short message'
+                          : 'Enter custom name, date, or short message'
                       }
                       className="mt-1.5 w-full rounded-xl border border-[#DFD2F2] bg-white px-3.5 py-2.5 text-sm text-[#2B0B4E] focus:border-[#6A11CB] focus:outline-none"
                     />
@@ -612,18 +702,23 @@ export function ProductDetailPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setQuantity((q) => Math.min(product.stockCount || 10, q + 1))
+                      setQuantity((q) => Math.min(Math.max(1, product.stockCount), q + 1))
                     }
+                    disabled={isOutOfStock}
                     aria-label="Increase quantity"
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[#2B0B4E] hover:bg-white"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[#2B0B4E] hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <span className="text-xs font-medium text-[#6E5B85]">
-                  {product.stockCount > 0
-                    ? `${product.stockCount} ${t('available')}`
-                    : t('outOfStock')}
+                <span
+                  className={`text-xs font-semibold ${
+                    isOutOfStock ? 'text-rose-600' : 'text-[#6E5B85]'
+                  }`}
+                >
+                  {isOutOfStock
+                    ? 'Unavailable (Out of Stock)'
+                    : `${product.stockCount} ${t('available')}`}
                 </span>
               </div>
 
@@ -631,7 +726,7 @@ export function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  disabled={!isInCart && product.stockCount <= 0}
+                  disabled={!isInCart && isOutOfStock}
                   className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                     isInCart
                       ? 'border-2 border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB] hover:bg-[#EDE0FF]'
@@ -642,21 +737,79 @@ export function ProductDetailPage() {
                   <span>
                     {isInCart
                       ? t('goToCart')
-                      : product.stockCount > 0
+                      : !isOutOfStock
                         ? t('addToCart')
-                        : t('outOfStock')}
+                        : 'Unavailable'}
                   </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  disabled={product.stockCount <= 0}
+                  disabled={isOutOfStock}
                   className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Zap className="h-4 w-4" />
                   <span>{t('buyNow')} · {formatInr(product.priceInr * quantity)}</span>
                 </button>
+              </div>
+            </div>
+
+            {/* PIN-Based Estimated Delivery Checker */}
+            <div className="rounded-xl border border-[#EFE3FF] bg-[#FAF7FF] p-3.5">
+              <form
+                onSubmit={handleCheckPinSubmit}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-[#2B0B4E]">
+                  <Truck className="h-4 w-4 shrink-0 text-[#6A11CB]" />
+                  <span>Check Estimated Delivery</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={pinInput}
+                    onChange={(e) => {
+                      setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      if (pinError) setPinError('');
+                    }}
+                    placeholder="6-digit PIN"
+                    aria-label="Delivery PIN code"
+                    className="h-8 w-28 rounded-lg border border-[#DFD2F2] bg-white px-2.5 font-mono text-xs font-bold tracking-wider text-[#2B0B4E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:border-[#6A11CB] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-8 cursor-pointer rounded-lg bg-[#6A11CB] px-3 text-xs font-bold text-white transition-colors hover:bg-[#580EAA]"
+                  >
+                    Check
+                  </button>
+                </div>
+              </form>
+              {pinError && (
+                <p className="mt-1.5 text-[11px] font-semibold text-[#C81E68]">{pinError}</p>
+              )}
+              <div className="mt-2 text-xs">
+                {deliveryEstimate ? (
+                  <p className="text-[#3B2654]">
+                    Estimated delivery to{' '}
+                    <strong className="font-mono text-[#2B0B4E]">
+                      {deliveryEstimate.pincode}
+                    </strong>{' '}
+                    by{' '}
+                    <strong className="text-[#2B0B4E]">
+                      {deliveryEstimate.formattedDate}
+                    </strong>{' '}
+                    <span className="ml-1 inline-block rounded bg-[#EFE3FF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+                      {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-[#6E5B85]">
+                    Enter a valid 6-digit delivery PIN code to view estimated delivery date.
+                  </p>
+                )}
               </div>
             </div>
 

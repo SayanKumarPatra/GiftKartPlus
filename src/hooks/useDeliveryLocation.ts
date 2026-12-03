@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DeliveryZone } from '../types';
+import { extractValidSixDigitPin } from '../utils/deliveryEstimate';
 
 const SESSION_DETECTED_KEY = 'giftkart:geo_detected_label';
+const SESSION_DETECTED_PIN_KEY = 'giftkart:geo_detected_pincode';
 const SESSION_PROMPTED_KEY = 'giftkart:geo_auto_prompted';
 const MANUAL_CITY_STORAGE_KEY = 'giftkart:manual_delivery_location';
+const MANUAL_PIN_STORAGE_KEY = 'giftkart:manual_delivery_pincode';
 
 export type DeliveryLocationStatus =
   | 'idle'
@@ -164,6 +167,26 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
     return null;
   });
 
+  const [locationPincode, setLocationPincode] = useState<string | null>(() => {
+    try {
+      const manualPin = extractValidSixDigitPin(
+        window.localStorage.getItem(MANUAL_PIN_STORAGE_KEY)
+      );
+      if (manualPin) return manualPin;
+      const manualFromLabel = extractValidSixDigitPin(
+        window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)
+      );
+      if (manualFromLabel) return manualFromLabel;
+      const detectedPin = extractValidSixDigitPin(
+        window.sessionStorage.getItem(SESSION_DETECTED_PIN_KEY)
+      );
+      if (detectedPin) return detectedPin;
+    } catch {
+      // Ignore storage access errors
+    }
+    return null;
+  });
+
   const [status, setStatus] = useState<DeliveryLocationStatus>(() => {
     try {
       if (window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)?.trim()) {
@@ -206,12 +229,20 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
         void reverseGeocodeCoords(latitude, longitude).then((resolved) => {
           inFlightRef.current = false;
           if (resolved?.label) {
+            const validPin = extractValidSixDigitPin(resolved.postcode);
             setLocationLabel(resolved.label);
+            setLocationPincode(validPin);
             setStatus('detected');
             try {
               window.sessionStorage.setItem(SESSION_DETECTED_KEY, resolved.label);
+              if (validPin) {
+                window.sessionStorage.setItem(SESSION_DETECTED_PIN_KEY, validPin);
+              } else {
+                window.sessionStorage.removeItem(SESSION_DETECTED_PIN_KEY);
+              }
               if (isManualTrigger) {
                 window.localStorage.removeItem(MANUAL_CITY_STORAGE_KEY);
+                window.localStorage.removeItem(MANUAL_PIN_STORAGE_KEY);
               }
             } catch {
               // Ignore storage errors
@@ -302,13 +333,21 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
     };
   }, [requestCurrentLocation]);
 
-  const selectManualLocation = useCallback((label: string) => {
+  const selectManualLocation = useCallback((label: string, explicitPincode?: string) => {
     const cleaned = label.trim();
     if (!cleaned) return;
+    const validPin =
+      extractValidSixDigitPin(explicitPincode) ?? extractValidSixDigitPin(cleaned);
     setLocationLabel(cleaned);
+    setLocationPincode(validPin);
     setStatus('manual');
     try {
       window.localStorage.setItem(MANUAL_CITY_STORAGE_KEY, cleaned);
+      if (validPin) {
+        window.localStorage.setItem(MANUAL_PIN_STORAGE_KEY, validPin);
+      } else {
+        window.localStorage.removeItem(MANUAL_PIN_STORAGE_KEY);
+      }
     } catch {
       // Ignore storage errors
     }
@@ -342,6 +381,7 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
 
   return {
     locationLabel,
+    locationPincode,
     status,
     matchedZone,
     activeZoneOptions,
