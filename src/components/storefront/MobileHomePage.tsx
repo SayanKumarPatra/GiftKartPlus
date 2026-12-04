@@ -1,39 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Heart,
   MapPin,
   Mic,
   Search,
-  Share2,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   useCategories,
+  useProductReviews,
   useProducts,
   usePublishedMobileAnimation,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
-import { useCart } from '../../context/CartContext';
-import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { ProductImage } from '../ui/ProductImage';
-import { ProductPrice } from '../ui/ProductPrice';
 import { buildStorefrontCategoryGroups } from '../../utils/storefrontHelpers';
 import {
   playRefreshSound,
   preloadRefreshSound,
   unlockRefreshSound,
 } from '../../utils/refreshSound';
-import { openProductShare } from './ProductShareModal';
 import {
   MobileAnimatedHero,
   resolveActiveMobileAnimation,
 } from './MobileAnimatedHero';
 import { DeliveryLocationEditorPanel } from './DeliveryLocationEditorPanel';
+import {
+  HomeCategoryProductSections,
+  HomeTodaysDealsSection,
+} from './HomeProductShowcase';
 import type { MobileBannerMode } from '../../types';
 
 interface MobileHeroSlide {
@@ -45,17 +42,6 @@ interface MobileHeroSlide {
   titleHighlight: string;
   subtitle: string;
   ctaLabel: string;
-}
-
-function getRemainingDealTime(): string {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setHours(23, 59, 59, 999);
-  const diffSec = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
-  const hrs = Math.floor(diffSec / 3600);
-  const mins = Math.floor((diffSec % 3600) / 60);
-  const secs = diffSec % 60;
-  return `${String(hrs).padStart(2, '0')} : ${String(mins).padStart(2, '0')} : ${String(secs).padStart(2, '0')}`;
 }
 
 interface SpeechRecognitionAlternativeLike {
@@ -86,19 +72,15 @@ export function MobileHomePage() {
   const { data: publishedAnimation } = usePublishedMobileAnimation();
   const { data: categories } = useCategories();
   const { data: products, isLoading: productsLoading } = useProducts();
-  const { toggleWishlist, isWishlisted } = useCart();
-  const { customerAccount } = useAuth();
-  const { t, translateCategory, localizeEntity } = useLanguage();
+  const { data: reviews } = useProductReviews();
+  const { t, translateCategory } = useLanguage();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [resetTick, setResetTick] = useState(0);
-  const [visibleCount, setVisibleCount] = useState(12);
-  const [dealCountdown, setDealCountdown] = useState<string>(() => getRemainingDealTime());
   const [locationPopupOpen, setLocationPopupOpen] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => {
     try {
@@ -179,14 +161,6 @@ export function MobileHomePage() {
     () => resolveActiveMobileAnimation(publishedAnimation, settings?.banner),
     [publishedAnimation, settings?.banner]
   );
-
-  // Live Today's Deals countdown timer (updates every second)
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setDealCountdown(getRemainingDealTime());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   // Cleanup voice recognition on unmount
   useEffect(() => {
@@ -394,28 +368,6 @@ export function MobileHomePage() {
     }
   }
 
-  // Real active products from Supabase DB prioritized for Today's Deals (discounts & best sellers first)
-  const dealProducts = useMemo(() => {
-    const active = products.filter(
-      (p) => p.isActive && !p.isArchived && p.stockCount > 0
-    );
-    const discounted = active.filter(
-      (p) => (p.compareAtPriceInr ?? 0) > p.priceInr
-    );
-    const prioritized = active.filter(
-      (p) =>
-        !((p.compareAtPriceInr ?? 0) > p.priceInr) &&
-        (p.isBestSeller || p.isFeatured)
-    );
-    const rest = active.filter(
-      (p) =>
-        !((p.compareAtPriceInr ?? 0) > p.priceInr) &&
-        !p.isBestSeller &&
-        !p.isFeatured
-    );
-    return [...discounted, ...prioritized, ...rest];
-  }, [products]);
-
   function jumpToSlide(idx: number) {
     setActiveSlide(idx);
     setResetTick((tick) => tick + 1);
@@ -522,19 +474,6 @@ export function MobileHomePage() {
       setVoiceFeedback('Unable to start microphone. Please allow mic permission.');
       window.setTimeout(() => setVoiceFeedback(null), 3000);
     }
-  }
-
-  function handleWishlistToggle(productId: string) {
-    if (!customerAccount) {
-      navigate('/account', {
-        state: {
-          from: `${location.pathname}${location.search}`,
-          reason: 'wishlist',
-        },
-      });
-      return;
-    }
-    toggleWishlist(productId);
   }
 
   return (
@@ -874,149 +813,23 @@ export function MobileHomePage() {
           </div>
         </section>
 
-        {/* E. TODAY'S DEALS (Live Countdown + Real Products + Add to Cart) */}
-        <section
-          aria-labelledby="mobile-deals-heading"
-          className="px-3 pt-2 pb-2"
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2
-              id="mobile-deals-heading"
-              className="flex items-center gap-1.5 text-[15.5px] font-extrabold tracking-tight text-[#1E1035]"
-            >
-              <Zap
-                aria-hidden="true"
-                className="h-[17px] w-[17px] shrink-0 fill-[#FF4D8D] text-[#FF4D8D]"
-              />
-              <span>Today&apos;s Deals</span>
-            </h2>
+        {/* E. TODAY'S DEALS (Borderless Divider Grid, Full Uncropped Product Images) */}
+        <HomeTodaysDealsSection
+          products={products}
+          reviews={reviews}
+          isLoading={productsLoading}
+          maxItems={4}
+          variant="mobile"
+        />
 
-            <span className="inline-flex items-center rounded-full bg-[#FFEAF2] px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums text-[#C81E68] ring-1 ring-[#FF4D8D]/20">
-              Ends in {dealCountdown}
-            </span>
-          </div>
-
-          {productsLoading ? (
-            <div className="grid grid-cols-2 gap-2.5">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-2"
-                >
-                  <div className="aspect-square animate-pulse rounded-xl bg-[#F4EBFF]" />
-                  <div className="mt-2 space-y-1.5">
-                    <div className="h-3.5 w-4/5 animate-pulse rounded bg-[#F4EBFF]" />
-                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-[#F4EBFF]" />
-                    <div className="mt-2 h-8 w-full animate-pulse rounded-xl bg-[#F4EBFF]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : dealProducts.length === 0 ? (
-            <div className="rounded-2xl border border-[#EBD8FF] bg-[#FAF6FF] px-4 py-8 text-center">
-              <p className="text-[13px] font-bold text-[#2B0B4E]">
-                {t('catalogEmptyTitle')}
-              </p>
-              <p className="mt-1 text-[11.5px] text-[#685782]">
-                {t('catalogEmptyDesc')}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                {dealProducts.slice(0, visibleCount).map((product, idx) => {
-                  const saved = isWishlisted(product.id);
-                  const displayName = localizeEntity(
-                    product.name,
-                    'name',
-                    product.translations
-                  );
-
-                  return (
-                    <article
-                      key={product.id}
-                      className="flex flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-1.5 shadow-[0_4px_14px_-10px_rgba(106,17,203,0.16)]"
-                    >
-                      <div className="relative overflow-hidden rounded-xl bg-[#FAF6FF]">
-                        <Link to={`/product/${product.slug}`} className="block">
-                          <ProductImage
-                            src={product.images[0]}
-                            alt={displayName}
-                            aspectClass="aspect-[5/4]"
-                            fit="contain"
-                            priority={idx < 2}
-                          />
-                        </Link>
-
-                        <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleWishlistToggle(product.id)}
-                            aria-label={
-                              saved ? t('removeFromWishlist') : t('saveToWishlist')
-                            }
-                            className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
-                          >
-                            <Heart
-                              className={`h-3.5 w-3.5 ${
-                                saved
-                                  ? 'fill-[#FF4D8D] text-[#FF4D8D]'
-                                  : 'stroke-[2.1] text-[#4B148C]'
-                              }`}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              openProductShare(product);
-                            }}
-                            aria-label={`${t('share')} ${displayName}`}
-                            className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs ring-1 ring-[#EBD8FF]/80 transition-transform active:scale-90"
-                          >
-                            <Share2 className="h-3 w-3 stroke-[2.1]" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className="block px-0.5 pt-1.5 pb-0.5"
-                      >
-                        <h3 className="line-clamp-2 text-[11.5px] font-bold leading-[1.22] text-[#1E1035]">
-                          {displayName}
-                        </h3>
-
-                        <div className="mt-1.5">
-                          <ProductPrice
-                            priceInr={product.priceInr}
-                            compareAtPriceInr={product.compareAtPriceInr}
-                            size="sm"
-                          />
-                        </div>
-                      </Link>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {dealProducts.length > visibleCount && (
-                <div className="mt-2.5 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount((prev) => prev + 12)}
-                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#DFC4FF] bg-white px-5 text-xs font-extrabold text-[#6A11CB] shadow-xs transition-colors hover:bg-[#FAF5FF] active:scale-95"
-                  >
-                    <span>
-                      {t('viewAll')} ({dealProducts.length - visibleCount}+)
-                    </span>
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
+        {/* F. CATEGORY-WISE PRODUCT SECTIONS (Automatic Live Admin Categories) */}
+        <HomeCategoryProductSections
+          categories={categories}
+          products={products}
+          reviews={reviews}
+          isLoading={productsLoading}
+          variant="mobile"
+        />
       </div>
 
       {/* Accurate Delivery Location Modal (Priority 1 Saved Addresses / 2 GPS / 3 Manual PIN) */}

@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, Flame, MapPin } from 'lucide-react';
-import { ProductCard } from './ProductCard';
+import { ArrowRight, ChevronDown, MapPin } from 'lucide-react';
 import { ProductImage } from '../ui/ProductImage';
 import { DeliveryLocationEditorPanel } from './DeliveryLocationEditorPanel';
 import {
+  HomeCategoryProductSections,
+  HomeTodaysDealsSection,
+} from './HomeProductShowcase';
+import {
   useCategories,
+  useProductReviews,
   useProducts,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
-import {
-  buildPopulatedCategoryGroups,
-  getAvailableStorefrontProducts,
-} from '../../utils/storefrontHelpers';
+import { buildPopulatedCategoryGroups } from '../../utils/storefrontHelpers';
 import { useLanguage } from '../../context/LanguageContext';
 
 /* ============================================================================
@@ -259,239 +260,39 @@ export function ShopByCategorySection() {
 }
 
 /* ============================================================================
- * 3. DESKTOP TRENDING GIFTS (4-5 Column Highlight Row)
+ * 3. DESKTOP TODAY'S DEALS (Borderless Divider Grid, Full Uncropped Images)
  * ========================================================================== */
 export function TrendingGiftsSection() {
   const { data: products, isLoading } = useProducts();
-  const { data: categories } = useCategories();
-  const { t } = useLanguage();
-
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories]
-  );
-
-  const trendingProducts = useMemo(() => {
-    const available = getAvailableStorefrontProducts(products);
-    const prioritized = available.filter((p) => p.isBestSeller || p.isFeatured);
-    const others = available.filter((p) => !p.isBestSeller && !p.isFeatured);
-    return [...prioritized, ...others].slice(0, 5);
-  }, [products]);
-
-  if (!isLoading && trendingProducts.length === 0) return null;
+  const { data: reviews } = useProductReviews();
 
   return (
-    <section
-      aria-labelledby="desktop-trending-gifts"
-      className="border-y border-[#F2E9FF] bg-[#FAF7FF] py-4"
-    >
-      <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
-        <div className="mb-3 flex items-end justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-xs">
-              <Flame className="h-4 w-4" />
-            </span>
-            <div>
-              <h2
-                id="desktop-trending-gifts"
-                className="font-display text-[20px] font-bold tracking-tight text-[#1E1035]"
-              >
-                {t('trendingGifts')}
-              </h2>
-              <p className="text-[12.5px] text-[#685782]">
-                {t('popularRightNow')}
-              </p>
-            </div>
-          </div>
-
-          <Link
-            to="/shop"
-            className="inline-flex items-center gap-1 text-[13px] font-bold text-[#6A11CB] transition-colors hover:text-[#FF4D8D]"
-          >
-            <span>{t('viewAll')}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-4 gap-3.5 xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-[290px] animate-pulse rounded-xl border border-[#ECE2FA] bg-white"
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-4 gap-3.5 xl:grid-cols-5">
-            {trendingProducts.map((product, idx) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryLabel={categoryNameById.get(product.categoryId)}
-                priority={idx < 4}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+    <HomeTodaysDealsSection
+      products={products}
+      reviews={reviews}
+      isLoading={isLoading}
+      maxItems={5}
+      variant="desktop"
+    />
   );
 }
 
 /* ============================================================================
- * 4. DESKTOP PRODUCT LISTING (Full Store Catalog in 4-5 Column Grid)
+ * 4. DESKTOP CATEGORY-WISE PRODUCT SECTIONS (No Extra Filter/Sort Bar)
  * ========================================================================== */
 export function ProductListingSection() {
   const { data: products, isLoading } = useProducts();
   const { data: categories } = useCategories();
-  const { t, translateCategory } = useLanguage();
-  const [selectedGroupId, setSelectedGroupId] = useState<string>('all-gifts');
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>(
-    'featured'
-  );
-  const [visibleCount, setVisibleCount] = useState(15);
-
-  useEffect(() => {
-    setVisibleCount(15);
-  }, [selectedGroupId, sortBy]);
-
-  const categoryGroups = useMemo(
-    () => buildPopulatedCategoryGroups(categories, products),
-    [categories, products]
-  );
-
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories]
-  );
-
-  const displayedProducts = useMemo(() => {
-    const activeGroup =
-      categoryGroups.find((g) => g.id === selectedGroupId) ?? categoryGroups[0];
-    const base = [...(activeGroup?.products ?? [])];
-    if (sortBy === 'price-asc') {
-      return base.sort((a, b) => a.priceInr - b.priceInr);
-    }
-    if (sortBy === 'price-desc') {
-      return base.sort((a, b) => b.priceInr - a.priceInr);
-    }
-    return base;
-  }, [categoryGroups, selectedGroupId, sortBy]);
+  const { data: reviews } = useProductReviews();
 
   return (
-    <section
-      aria-labelledby="desktop-product-listing"
-      className="bg-white py-5"
-    >
-      <div className="mx-auto max-w-[1400px] px-6 xl:px-8">
-        {/* Heading + Sort Control */}
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EFE4FF] pb-3">
-          <div>
-            <h2
-              id="desktop-product-listing"
-              className="font-display text-[20px] font-bold tracking-tight text-[#1E1035]"
-            >
-              {t('exploreAllGifts')}
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-[#685782]">
-              {t('showingResults')}{' '}
-              <span className="font-semibold tabular-nums text-[#2B0B4E]">
-                {displayedProducts.length}
-              </span>{' '}
-              {t('giftsFound')}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <label
-              htmlFor="home-desktop-sort"
-              className="text-xs font-semibold text-[#5E4B78]"
-            >
-              {t('sortBy')}
-            </label>
-            <select
-              id="home-desktop-sort"
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(
-                  e.target.value as 'featured' | 'price-asc' | 'price-desc'
-                )
-              }
-              className="h-9 rounded-lg border border-[#DCD0EF] bg-white px-3 text-xs font-semibold text-[#2B0B4E] focus:border-[#6A11CB] focus:outline-none"
-            >
-              <option value="featured">{t('sortFeatured')}</option>
-              <option value="price-asc">{t('sortPriceLowHigh')}</option>
-              <option value="price-desc">{t('sortPriceHighLow')}</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Clean Category Filter Tabs (Only Populated Categories) */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {categoryGroups.map((group) => {
-            const active = selectedGroupId === group.id;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => setSelectedGroupId(group.id)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#6A11CB] text-white shadow-xs'
-                    : 'border border-[#EBD8FF] bg-[#FCFAFF] text-[#3A2259] hover:border-[#6A11CB]/40 hover:text-[#6A11CB]'
-                }`}
-              >
-                {translateCategory(group.label)}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 4–5 Column Product Grid */}
-        {isLoading ? (
-          <div className="mt-4 grid grid-cols-4 gap-3.5 xl:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-[290px] animate-pulse rounded-xl border border-[#ECE2FA] bg-[#FAF7FF]"
-              />
-            ))}
-          </div>
-        ) : displayedProducts.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-[#EBD8FF] bg-[#FAF7FF] px-6 py-10 text-center">
-            <p className="text-sm font-semibold text-[#2B0B4E]">
-              {t('noProductsMatch')}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="mt-4 grid grid-cols-4 gap-3.5 xl:grid-cols-5">
-              {displayedProducts.slice(0, visibleCount).map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  categoryLabel={categoryNameById.get(product.categoryId)}
-                />
-              ))}
-            </div>
-            {displayedProducts.length > visibleCount && (
-              <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((prev) => prev + 15)}
-                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[#DFC4FF] bg-[#FCFAFF] px-6 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB] hover:bg-white"
-                >
-                  <span>
-                    {t('viewAll')} ({displayedProducts.length - visibleCount}+)
-                  </span>
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+    <HomeCategoryProductSections
+      categories={categories}
+      products={products}
+      reviews={reviews}
+      isLoading={isLoading}
+      variant="desktop"
+    />
   );
 }
 
