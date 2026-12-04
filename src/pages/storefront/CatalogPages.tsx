@@ -8,6 +8,7 @@ import { ProductCard } from '../../components/storefront/ProductCard';
 import { MobileCategoriesPage } from '../../components/storefront/MobileCategoriesPage';
 import { CategoryArtworkIcon } from '../../components/storefront/CategoryArtworkIcon';
 import { CategoryVerticalSidebar } from '../../components/storefront/CategoryVerticalSidebar';
+import { EmptyWishlistView } from '../../components/storefront/EmptyWishlistView';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { useCart } from '../../context/CartContext';
@@ -509,27 +510,17 @@ export function WishlistPage() {
     );
   }
 
-  if (!customerAccount) {
+  const savedProducts = customerAccount
+    ? products.filter((p) => wishlistIds.includes(p.id))
+    : [];
+
+  if (!customerAccount || savedProducts.length === 0) {
     return (
-      <div className="mx-auto max-w-2xl py-6">
-        <EmptyState
-          title={t('wishlist')}
-          description={t('signInPrompt')}
-          icon={<Heart className="h-5 w-5 text-[#FF4D8D]" />}
-          action={
-            <Link
-              to="/account"
-              state={{ from: '/wishlist', reason: 'wishlist' }}
-            >
-              <Button size="sm">{t('signIn')}</Button>
-            </Link>
-          }
-        />
+      <div className="-mx-3.5 -my-4 bg-white sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:max-w-3xl lg:rounded-2xl">
+        <EmptyWishlistView />
       </div>
     );
   }
-
-  const savedProducts = products.filter((p) => wishlistIds.includes(p.id));
 
   return (
     <div className="space-y-6">
@@ -543,28 +534,15 @@ export function WishlistPage() {
         </p>
       </div>
 
-      {savedProducts.length === 0 ? (
-        <EmptyState
-          title={t('wishlistEmptyTitle')}
-          description={t('wishlistEmptyDesc')}
-          icon={<Heart className="h-5 w-5 text-[#FF4D8D]" />}
-          action={
-            <Link to="/shop">
-              <Button size="sm">{t('exploreGifts')}</Button>
-            </Link>
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-          {savedProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              categoryLabel={catMap.get(product.categoryId)}
-            />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
+        {savedProducts.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            categoryLabel={catMap.get(product.categoryId)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
