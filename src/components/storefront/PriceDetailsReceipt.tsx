@@ -1,4 +1,4 @@
-import { Heart, ReceiptText, Wallet } from 'lucide-react';
+import { BadgePercent, Heart, ReceiptText, Wallet } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatInr } from '../../utils/format';
 
@@ -52,8 +52,8 @@ function ReceiptBarcodeSvg() {
 
 /**
  * Shop-receipt styled Price Details paper with scalloped paper-cutting edges
- * at the top and bottom, purple-pink Grand Total band, receipt barcode, and
- * GiftKart thank-you footer.
+ * at the top and bottom, purple-pink Grand Total band, total discount strip,
+ * receipt barcode, and GiftKart thank-you footer.
  */
 export function PriceDetailsReceipt({
   itemCount,
@@ -66,6 +66,7 @@ export function PriceDetailsReceipt({
   grandTotalInr,
 }: PriceDetailsReceiptProps) {
   const { t } = useLanguage();
+  const totalDiscountInr = Math.max(0, productDiscountInr + couponDiscountInr);
 
   return (
     <div className="gk-receipt-paper-wrap">
@@ -150,6 +151,19 @@ export function PriceDetailsReceipt({
             {formatInr(grandTotalInr)}
           </span>
         </div>
+
+        {/* Total Discount Savings Banner directly below Grand Total */}
+        {totalDiscountInr > 0 && (
+          <div className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#DCFCE7] px-3 py-1.5 text-[12px] font-bold text-[#15803D]">
+            <BadgePercent
+              aria-hidden="true"
+              className="h-[17px] w-[17px] shrink-0 fill-[#16A34A] text-white"
+            />
+            <span>
+              {t('discount')}: {formatInr(totalDiscountInr)}
+            </span>
+          </div>
+        )}
 
         {/* Receipt Barcode & Thank You Note */}
         <div className="mt-3.5 text-center">
