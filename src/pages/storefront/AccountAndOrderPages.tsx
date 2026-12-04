@@ -20,11 +20,9 @@ import {
   Phone,
   RotateCcw,
   Settings,
-  ShieldCheck,
   ShoppingBag,
   Truck,
   User,
-  UserPlus,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -61,8 +59,6 @@ const DESKTOP_SIGNUP_ILLUSTRATION =
   '/assets/aistudio/3D_Purple_Clipboard_Registration_Icon_30307bae.webp';
 const DESKTOP_FORGOT_ILLUSTRATION =
   '/assets/aistudio/Glossy_Purple_Forgot_Password_Envelope_7c26fe9d.webp';
-const DESKTOP_ORDERS_LOGGED_OUT_ILLUSTRATION =
-  '/assets/aistudio/Vibrant_3D_Shopping_Essentials_49dd2758.webp';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const POST_AUTH_REDIRECT_KEY = 'giftkart:post_auth_redirect';
@@ -1373,91 +1369,8 @@ export function MyOrdersPage() {
       <div className="mx-auto hidden max-w-5xl lg:block">
         {!isAuthReady ? (
           <div className="h-72 animate-pulse rounded-2xl bg-[#FAF5FF]" />
-        ) : !customerAccount ? (
-          /* LOGGED-OUT STATE — Matches Mobile Illustration + 3 Highlights */
-          <div className="mx-auto max-w-2xl rounded-2xl border border-[#EFE3FF] bg-white px-10 py-10 text-center shadow-[0_12px_36px_-18px_rgba(106,17,203,0.16)]">
-            <img
-              src={DESKTOP_ORDERS_LOGGED_OUT_ILLUSTRATION}
-              alt="GiftKart Orders Illustration"
-              className="mx-auto h-44 w-auto object-contain drop-shadow-[0_10px_22px_rgba(106,17,203,0.14)]"
-            />
-            <h1 className="mt-4 font-display text-2xl font-bold text-[#1E1035]">
-              {language === 'bn'
-                ? 'আপনার অর্ডার ট্র্যাক ও পরিচালনা করুন'
-                : 'Track & Manage Your Orders'}
-            </h1>
-            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#594A6B]">
-              {language === 'bn'
-                ? 'আপনার GiftKart অর্ডারের ইতিহাস, লাইভ স্ট্যাটাস এবং ডেলিভারি পরিচালনা করতে সাইন ইন করুন।'
-                : 'Sign in to view your GiftKart order history, check live status progress, and manage deliveries.'}
-            </p>
-
-            <div className="mx-auto mt-6 flex max-w-sm flex-col gap-2.5">
-              <Link
-                to="/account"
-                state={{ from: '/my-orders' }}
-                className="flex h-11 w-full items-center justify-between rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(106,17,203,0.4)] hover:opacity-95"
-              >
-                <span className="flex items-center gap-2">
-                  <User className="h-4 w-4" />
-                  <span>{t('loginOrSignIn')}</span>
-                </span>
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/account"
-                state={{ from: '/my-orders', mode: 'signup' }}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#DFD2F2] bg-[#FAF6FF] px-5 text-sm font-bold text-[#6A11CB] hover:bg-[#F2E7FF]"
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>{t('createAccount')}</span>
-              </Link>
-            </div>
-
-            <div className="mt-8 grid grid-cols-3 gap-4 border-t border-[#EFE3FF] pt-6 text-left">
-              <div className="flex items-start gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FAF5FF] text-[#6A11CB]">
-                  <Truck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#1E1035]">{t('liveStatus')}</p>
-                  <p className="text-[11px] text-[#685782]">
-                    {language === 'bn'
-                      ? 'অর্ডার প্লেসড, প্রসেসিং ও শিপড আপডেট দেখুন।'
-                      : 'Follow Placed, Processing & Shipped updates.'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FAF5FF] text-[#6A11CB]">
-                  <RotateCcw className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#1E1035]">{t('easyReturns')}</p>
-                  <p className="text-[11px] text-[#685782]">
-                    {language === 'bn'
-                      ? 'সাধারণ নন-কাস্টমাইজড পণ্যে ৭ দিনের সহজ রিটার্ন।'
-                      : '7-day return on standard non-customized items.'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FAF5FF] text-[#6A11CB]">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#1E1035]">{t('orderSupport')}</p>
-                  <p className="text-[11px] text-[#685782]">
-                    {language === 'bn'
-                      ? 'যেকোনো প্রয়োজনে সরাসরি হোয়াটসঅ্যাপ সহায়তা।'
-                      : 'Direct WhatsApp support whenever you need help.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
         ) : customerOrders.length === 0 ? (
-          /* LOGGED-IN EMPTY ORDERS STATE */
+          /* EMPTY ORDERS STATE (Shown for both logged-out visitors and customers with 0 orders) */
           <div className="mx-auto flex min-h-[480px] max-w-2xl items-center justify-center rounded-2xl bg-white px-6 py-8">
             <EmptyOrdersView />
           </div>

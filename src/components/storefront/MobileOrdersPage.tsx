@@ -15,12 +15,8 @@ import {
   MapPin,
   Package,
   RefreshCw,
-  RotateCcw,
-  ShieldCheck,
   Star,
   Truck,
-  User,
-  UserPlus,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -53,9 +49,6 @@ import {
 } from '../../utils/orderReceiptPdf';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode, TranslationKey } from '../../i18n/translations';
-
-const VIEW_ORDERS_ILLUSTRATION =
-  '/assets/aistudio/Vibrant_3D_Shopping_Essentials_49dd2758.webp';
 
 type DisplayOrderStatus =
   | 'Order Placed'
@@ -942,15 +935,6 @@ export function MobileOrdersPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTabKey>('all');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
-  const isLoggedInView =
-    previewParam === 'logged-out'
-      ? false
-      : previewParam === 'orders' ||
-          previewParam === 'empty' ||
-          previewParam === 'details'
-        ? true
-        : Boolean(customerAccount);
-
   const isEmptyPreview = previewParam === 'empty';
 
   const ordersSource = useMemo<MobileOrderViewModel[]>(() => {
@@ -1030,8 +1014,7 @@ export function MobileOrdersPage() {
         : []),
     ];
 
-  const isEmptyOrdersView =
-    isLoggedInView && !selectedOrder && ordersSource.length === 0;
+  const isEmptyOrdersView = !selectedOrder && ordersSource.length === 0;
 
   return (
     <div
@@ -1041,75 +1024,7 @@ export function MobileOrdersPage() {
           : 'min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] pt-1.5'
       }
     >
-      {/* STATE 1: LOGGED-OUT SCREEN */}
-      {!isLoggedInView ? (
-        <section
-          aria-label={t('myOrders')}
-          className="flex flex-col items-center px-4 pb-4 pt-1.5 text-center"
-        >
-          <div className="flex w-full items-center justify-center py-1">
-            <img
-              src={VIEW_ORDERS_ILLUSTRATION}
-              alt={t('myOrders')}
-              className="mx-auto h-auto w-full max-w-[172px] object-contain drop-shadow-[0_10px_22px_rgba(106,17,203,0.12)] min-[390px]:max-w-[192px]"
-            />
-          </div>
-
-          <h1 className="mt-1.5 text-[21px] font-extrabold tracking-[-0.02em] text-[#2B0B4E] min-[390px]:text-[23px]">
-            {t('myOrders')}
-          </h1>
-
-          <p className="mt-1.5 max-w-[295px] text-[12.5px] leading-[1.45] text-[#523D6D]">
-            {t('signInPrompt')}
-          </p>
-
-          <div className="mt-3.5 w-full max-w-[348px] space-y-2">
-            <Link
-              to="/account"
-              state={{ from: '/my-orders' }}
-              className="relative flex min-h-[46px] w-full items-center justify-between rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-[14.5px] font-bold text-white shadow-[0_8px_22px_rgba(106,17,203,0.28)] transition-transform active:scale-[0.985]"
-            >
-              <span className="flex items-center gap-2.5">
-                <User className="h-[19px] w-[19px] shrink-0 stroke-[2]" />
-                <span>{t('signIn')}</span>
-              </span>
-              <ChevronRight className="h-[19px] w-[19px] shrink-0 stroke-[2.2]" />
-            </Link>
-
-            <Link
-              to="/account"
-              state={{ from: '/my-orders', mode: 'signup' }}
-              className="flex min-h-[44px] w-full items-center justify-start gap-2.5 rounded-full border border-[#EBD8FF] bg-white px-5 text-[14px] font-bold text-[#2B0B4E] shadow-[0_4px_14px_rgba(106,17,203,0.08)] transition-transform active:scale-[0.985]"
-            >
-              <UserPlus className="h-[19px] w-[19px] shrink-0 text-[#6A11CB] stroke-[2]" />
-              <span>{t('createAccount')}</span>
-            </Link>
-          </div>
-
-          <div className="mt-3.5 grid w-full max-w-[360px] grid-cols-3 gap-2">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-[#EFE2FF] bg-[#FAF4FF]/90 px-2 py-2.5 text-center shadow-[0_3px_10px_rgba(106,17,203,0.05)]">
-              <Package className="h-[19px] w-[19px] text-[#3B1764] stroke-[1.9]" />
-              <span className="mt-1 text-[11px] font-bold leading-[1.2] text-[#2B0B4E] min-[390px]:text-[11.5px]">
-                {t('liveStatus')}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center justify-center rounded-xl border border-[#EFE2FF] bg-[#FAF4FF]/90 px-2 py-2.5 text-center shadow-[0_3px_10px_rgba(106,17,203,0.05)]">
-              <RotateCcw className="h-[19px] w-[19px] text-[#3B1764] stroke-[1.9]" />
-              <span className="mt-1 text-[11px] font-bold leading-[1.2] text-[#2B0B4E] min-[390px]:text-[11.5px]">
-                {t('easyReturns')}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center justify-center rounded-xl border border-[#EFE2FF] bg-[#FAF4FF]/90 px-2 py-2.5 text-center shadow-[0_3px_10px_rgba(106,17,203,0.05)]">
-              <ShieldCheck className="h-[19px] w-[19px] text-[#3B1764] stroke-[1.9]" />
-              <span className="mt-1 text-[11px] font-bold leading-[1.2] text-[#2B0B4E] min-[390px]:text-[11.5px]">
-                {t('orderSupport')}
-              </span>
-            </div>
-          </div>
-        </section>
-      ) : selectedOrder ? (
+      {selectedOrder ? (
         /* ORDER DETAILS VIEW */
         <MobileOrderDetailsView
           order={selectedOrder}
@@ -1121,7 +1036,7 @@ export function MobileOrdersPage() {
           onPreviewReceipt={(orderObj) => setReceiptModalOrder(orderObj)}
         />
       ) : ordersSource.length === 0 ? (
-        /* EMPTY ORDERS SCREEN */
+        /* EMPTY ORDERS SCREEN (Shown for both logged-out visitors and customers with 0 orders) */
         <EmptyOrdersView />
       ) : (
         /* MY ORDERS DASHBOARD */
