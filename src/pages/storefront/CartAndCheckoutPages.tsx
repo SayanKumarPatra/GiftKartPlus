@@ -17,7 +17,6 @@ import {
   PackageCheck,
   Plus,
   ShieldCheck,
-  ShoppingBag,
   Tag,
   Ticket,
   Trash2,
@@ -64,6 +63,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
+import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 
 function normalizePhoneDigits(raw?: string): string {
   if (!raw) return '';
@@ -164,16 +164,9 @@ export function CartPage() {
       {/* Desktop & Laptop (>= 900px): Full Parity with Mobile Cart */}
       <div className="hidden lg:block">
         {items.length === 0 ? (
-          <EmptyState
-            title={t('cartEmptyTitle')}
-            description={t('cartEmptyDesc')}
-            icon={<ShoppingBag className="h-5 w-5" />}
-            action={
-              <Link to="/shop">
-                <Button size="md">{t('exploreGifts')}</Button>
-              </Link>
-            }
-          />
+          <div className="mx-auto my-6 max-w-2xl rounded-3xl border border-[#EFE3FF] bg-white py-6 shadow-[0_8px_24px_-16px_rgba(106,17,203,0.12)]">
+            <EmptyCartView />
+          </div>
         ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE3FF] pb-4">
@@ -890,16 +883,9 @@ export function CheckoutPage() {
       {/* Desktop & Laptop (>= 900px): Full 3-Step Checkout Parity with Mobile */}
       <div className="hidden lg:block">
         {items.length === 0 ? (
-          <EmptyState
-            title={t('cartEmptyTitle')}
-            description={t('cartEmptyDesc')}
-            icon={<ShoppingBag className="h-5 w-5" />}
-            action={
-              <Link to="/shop">
-                <Button size="sm">{t('exploreGifts')}</Button>
-              </Link>
-            }
-          />
+          <div className="mx-auto my-6 max-w-2xl rounded-3xl border border-[#EFE3FF] bg-white py-6 shadow-[0_8px_24px_-16px_rgba(106,17,203,0.12)]">
+            <EmptyCartView />
+          </div>
         ) : (
           <div className="space-y-6">
             {/* Top Header + 3-Step Progress Bar */}

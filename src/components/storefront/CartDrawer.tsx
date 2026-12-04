@@ -13,6 +13,7 @@ import {
   CONTINUE_ACTION_BUTTON_CLASS,
   ContinueArrowIcon,
 } from '../ui/CheckoutActionIcons';
+import { EmptyCartView } from './EmptyCartView';
 
 export function CartDrawer() {
   const navigate = useNavigate();
@@ -75,21 +76,8 @@ export function CartDrawer() {
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {items.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F4EBFF] text-[#6A11CB]">
-                <ShoppingBag className="h-6 w-6" />
-              </div>
-              <p className="font-display text-base font-bold text-[#2A0E4D]">
-                {t('cartEmptyTitle')}
-              </p>
-              <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#5F4B78]">
-                {t('cartEmptyDesc')}
-              </p>
-              <Link to="/shop" onClick={closeCartDrawer} className="mt-5">
-                <Button size="sm" variant="accent">
-                  {t('exploreGifts')}
-                </Button>
-              </Link>
+            <div className="flex h-full items-center justify-center">
+              <EmptyCartView compact onAction={closeCartDrawer} />
             </div>
           ) : (
             <div className="space-y-4">

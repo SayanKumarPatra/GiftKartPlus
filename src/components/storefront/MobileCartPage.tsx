@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Coffee,
-  Gift,
   Heart,
   Home,
   Image as ImageIcon,
@@ -38,6 +37,7 @@ import {
 import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
+import { EmptyCartView } from './EmptyCartView';
 import {
   CONTINUE_ACTION_BUTTON_CLASS,
   ContinueArrowIcon,
@@ -256,43 +256,27 @@ export function MobileCartPage() {
     setCouponError('');
   }
 
-  // Empty Cart State
+  // Empty Cart State (blocks checkout & place order when cart is empty)
   if (items.length === 0) {
     return (
-      <div className="min-h-[calc(100dvh-120px)] w-full bg-gradient-to-b from-[#FDF8FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-24 pt-3">
+      <div className="flex min-h-[calc(100dvh-120px)] w-full flex-col bg-white px-3 pb-10 pt-2.5">
         {/* Top My Cart Title Bar */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleBack}
             aria-label="Go back"
-            className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-full text-[#3B0764] transition-colors active:bg-[#EBD8FF]/60"
+            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-[#3B0764] transition-colors active:bg-[#F5ECFF]"
           >
             <ChevronLeft className="h-[22px] w-[22px] stroke-[2.4]" />
           </button>
           <h1 className="text-[19px] font-extrabold tracking-[-0.015em] text-[#2B0B4E]">
-            {t('myCart')}{' '}
-            <span className="font-semibold text-[#5E477A]">(0 {t('items')})</span>
+            {t('myCart')}
           </h1>
         </div>
 
-        <div className="mt-10 flex flex-col items-center rounded-[24px] border border-[#EBD8FF] bg-white px-6 py-10 text-center shadow-[0_8px_24px_-12px_rgba(106,17,203,0.16)]">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5ECFF] text-[#6A11CB]">
-            <ShoppingBag className="h-8 w-8 stroke-[1.9]" />
-          </div>
-          <h2 className="mt-4 text-[18px] font-extrabold text-[#2B0B4E]">
-            {t('cartEmptyTitle')}
-          </h2>
-          <p className="mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-[#6A5782]">
-            {t('cartEmptyDesc')}
-          </p>
-          <Link
-            to="/shop"
-            className="mt-6 inline-flex h-[46px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-7 text-[14px] font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(106,17,203,0.4)] transition-transform active:scale-[0.98]"
-          >
-            <Gift className="h-4 w-4 stroke-[2.2]" />
-            <span>{t('exploreGifts')}</span>
-          </Link>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyCartView />
         </div>
       </div>
     );

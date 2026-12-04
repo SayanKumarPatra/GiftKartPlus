@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Coffee,
   CreditCard,
-  Gift,
   Heart,
   Home,
   Image as ImageIcon,
@@ -49,6 +48,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { SavedAddress } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
+import { EmptyCartView } from './EmptyCartView';
 import {
   CONTINUE_ACTION_BUTTON_CLASS,
   ContinueArrowIcon,
@@ -578,39 +578,24 @@ export function MobileCheckoutPage() {
     return null;
   }
 
-  // Empty cart fallback
+  // Empty cart fallback (blocks checkout & place order when cart is empty)
   if (items.length === 0) {
     return (
-      <div className="min-h-[calc(100dvh-128px)] w-full bg-gradient-to-b from-[#FDF9FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-4 pt-2">
+      <div className="flex min-h-[calc(100dvh-120px)] w-full flex-col bg-white px-3 pb-8 pt-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => navigate('/cart')}
             aria-label="Back to cart"
-            className="-ml-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[#2B0B4E] active:bg-[#EBD8FF]/60"
+            className="-ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[#2B0B4E] active:bg-[#F5ECFF]"
           >
             <ArrowLeft className="h-5 w-5 stroke-[2.3]" />
           </button>
           <h1 className="text-[17.5px] font-extrabold text-[#2B0B4E]">{t('checkout')}</h1>
         </div>
 
-        <div className="mt-6 flex flex-col items-center rounded-[20px] border border-[#EBD8FF] bg-white px-5 py-7 text-center shadow-[0_8px_24px_-12px_rgba(106,17,203,0.14)]">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5ECFF] text-[#6A11CB]">
-            <ShoppingBag className="h-7 w-7 stroke-[1.9]" />
-          </div>
-          <h2 className="mt-3 text-[17px] font-extrabold text-[#2B0B4E]">
-            {t('cartEmptyTitle')}
-          </h2>
-          <p className="mt-1 max-w-[260px] text-[12.5px] leading-relaxed text-[#6A5782]">
-            {t('cartEmptyDesc')}
-          </p>
-          <Link
-            to="/shop"
-            className="mt-4 inline-flex h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-6 text-[13.5px] font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(106,17,203,0.4)] active:scale-[0.98]"
-          >
-            <Gift className="h-4 w-4 stroke-[2.2]" />
-            <span>{t('exploreGifts')}</span>
-          </Link>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyCartView />
         </div>
       </div>
     );
