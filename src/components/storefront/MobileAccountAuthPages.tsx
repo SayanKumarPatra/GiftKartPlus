@@ -19,9 +19,7 @@ import {
   Package,
   Pencil,
   Phone,
-  Send,
   User,
-  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -29,6 +27,12 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import type { LanguageCode } from '../../i18n/translations';
 import { BrandLogo } from '../ui/BrandLogo';
+import {
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AUTH_SECONDARY_BUTTON_CLASS,
+  AuthDoubleForwardIcon,
+  GoogleBadgeIcon,
+} from '../ui/AuthActionButtons';
 import { LanguageSelector } from './LanguageSelector';
 import {
   canNavigateBackInApp,
@@ -59,33 +63,6 @@ function getSafeInternalRedirect(target?: string | null): string | null {
     return null;
   }
   return trimmed;
-}
-
-function GoogleOfficialLogo({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.66Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3.01c-1.08.72-2.45 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.25v3.1A12 12 0 0 0 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.25 14.26a7.2 7.2 0 0 1 0-4.52v-3.1H1.25a12 12 0 0 0 0 10.72l4-3.1Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.25 6.64l4 3.1C6.2 6.89 8.86 4.77 12 4.77Z"
-      />
-    </svg>
-  );
 }
 
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -853,19 +830,36 @@ export function MobileAccountAuthPages() {
                 )}
               </div>
 
-              {/* Primary Button: Create Account */}
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="mt-1.5 flex min-h-[46px] w-full items-center justify-between rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-[14.5px] font-bold text-white shadow-[0_8px_22px_rgba(106,17,203,0.28)] transition-transform active:scale-[0.985] disabled:opacity-65"
-              >
-                <span className="w-5 shrink-0" aria-hidden="true" />
-                <span className="flex items-center gap-2">
-                  <UserPlus className="h-[18px] w-[18px] shrink-0 stroke-[2.1]" />
-                  <span>{authSubmitting ? (language === 'bn' ? 'অপেক্ষা করুন...' : 'Creating...') : t('createAccount')}</span>
-                </span>
-                <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.3]" />
-              </button>
+              {/* Create Account Action Pair: Back to Login (Secondary) + Create Account (Primary) */}
+              <div className="mt-2 grid grid-cols-1 gap-2.5 min-[355px]:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignupErrors({});
+                    setAuthStatusNotice(null);
+                    setAuthMode('login');
+                  }}
+                  className={`${AUTH_SECONDARY_BUTTON_CLASS} text-[13px] min-[390px]:text-[13.5px]`}
+                >
+                  <ArrowLeft className="h-[17px] w-[17px] shrink-0 stroke-[2.2]" />
+                  <span>{t('backToLogin')}</span>
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13px] min-[390px]:text-[13.5px]`}
+                >
+                  <AuthDoubleForwardIcon className="h-[15px] w-[17px]" />
+                  <span>
+                    {authSubmitting
+                      ? language === 'bn'
+                        ? 'অপেক্ষা করুন...'
+                        : 'Creating...'
+                      : t('createAccount')}
+                  </span>
+                </button>
+              </div>
             </form>
 
             {/* OR Divider */}
@@ -882,26 +876,11 @@ export function MobileAccountAuthPages() {
               type="button"
               disabled={authSubmitting}
               onClick={() => void handleContinueWithGoogle()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-full border border-[#EAE0F8] bg-white px-5 text-[14px] font-bold text-[#2B0B4E] shadow-[0_4px_14px_rgba(106,17,203,0.08)] transition-transform active:scale-[0.985] disabled:opacity-65"
+              className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13.5px] min-[390px]:text-[14px]`}
             >
-              <GoogleOfficialLogo className="h-[18px] w-[18px] shrink-0" />
+              <GoogleBadgeIcon className="h-[22px] w-[22px]" />
               <span>{t('continueWithGoogle')}</span>
             </button>
-
-            {/* Existing Account Switch */}
-            <p className="mt-3.5 text-center text-[12.5px] font-medium text-[#523D6D]">
-              {t('alreadyHaveAccount')}{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setSignupErrors({});
-                  setAuthMode('login');
-                }}
-                className="font-extrabold text-[#6A11CB] active:text-[#FF4D8D]"
-              >
-                {t('loginNow')}
-              </button>
-            </p>
           </main>
         )}
 
@@ -1079,31 +1058,31 @@ export function MobileAccountAuthPages() {
               <span className="h-px flex-1 bg-[#E5D4FA]" />
             </div>
 
-            {/* Continue with Google (Supabase OAuth) */}
-            <button
-              type="button"
-              disabled={authSubmitting}
-              onClick={() => void handleContinueWithGoogle()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-full border border-[#EAE0F8] bg-white px-5 text-[14px] font-bold text-[#2B0B4E] shadow-[0_4px_14px_rgba(106,17,203,0.08)] transition-transform active:scale-[0.985] disabled:opacity-65"
-            >
-              <GoogleOfficialLogo className="h-[18px] w-[18px] shrink-0" />
-              <span>{t('continueWithGoogle')}</span>
-            </button>
-
-            {/* Registration Link */}
-            <p className="mt-3.5 text-center text-[12.5px] font-medium text-[#523D6D]">
-              {t('dontHaveAccount')}{' '}
+            {/* Sign In Action Pair: Create Account (Secondary) + Continue with Google (Primary) */}
+            <div className="grid w-full grid-cols-1 gap-2.5 min-[355px]:grid-cols-2">
               <button
                 type="button"
                 onClick={() => {
                   setLoginErrors({});
+                  setAuthStatusNotice(null);
                   setAuthMode('signup');
                 }}
-                className="font-extrabold text-[#6A11CB] active:text-[#FF4D8D]"
+                className={`${AUTH_SECONDARY_BUTTON_CLASS} gap-1.5 px-2 text-[12px] min-[390px]:gap-2 min-[390px]:px-3 min-[390px]:text-[13px]`}
               >
-                {t('createAccount')}
+                <User className="h-[17px] w-[17px] shrink-0 stroke-[2]" />
+                <span>{t('createAccount')}</span>
               </button>
-            </p>
+
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={() => void handleContinueWithGoogle()}
+                className={`${AUTH_PRIMARY_BUTTON_CLASS} gap-1.5 px-2 text-[11.5px] min-[390px]:gap-2 min-[390px]:px-2.5 min-[390px]:text-[12.5px]`}
+              >
+                <GoogleBadgeIcon className="h-[20px] w-[20px] min-[390px]:h-[22px] min-[390px]:w-[22px]" />
+                <span>{t('continueWithGoogle')}</span>
+              </button>
+            </div>
           </main>
         )}
 
@@ -1165,18 +1144,35 @@ export function MobileAccountAuthPages() {
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="flex min-h-[50px] w-full items-center justify-between rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-[15px] font-bold text-white shadow-[0_8px_22px_rgba(106,17,203,0.28)] transition-transform active:scale-[0.985] disabled:opacity-65"
-              >
-                <span className="w-5 shrink-0" aria-hidden="true" />
-                <span className="flex items-center gap-2.5">
-                  <Send className="h-[18px] w-[18px] shrink-0 stroke-[2.1]" />
-                  <span>{authSubmitting ? (language === 'bn' ? 'পাঠানো হচ্ছে...' : 'Sending...') : t('sendResetLink')}</span>
-                </span>
-                <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.3]" />
-              </button>
+              {/* Forgot Password Action Pair: Back to Login (Secondary) + Send Reset Link (Primary) */}
+              <div className="grid grid-cols-1 gap-2.5 min-[355px]:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthStatusNotice(null);
+                    setAuthMode('login');
+                  }}
+                  className={`${AUTH_SECONDARY_BUTTON_CLASS} text-[12.5px] min-[390px]:text-[13.5px]`}
+                >
+                  <ArrowLeft className="h-[17px] w-[17px] shrink-0 stroke-[2.2]" />
+                  <span>{t('backToLogin')}</span>
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[12.5px] min-[390px]:text-[13.5px]`}
+                >
+                  <AuthDoubleForwardIcon className="h-[15px] w-[17px]" />
+                  <span>
+                    {authSubmitting
+                      ? language === 'bn'
+                        ? 'পাঠানো হচ্ছে...'
+                        : 'Sending...'
+                      : t('sendResetLink')}
+                  </span>
+                </button>
+              </div>
             </form>
 
             {/* Backend Auth Pending Notice */}
@@ -1198,16 +1194,6 @@ export function MobileAccountAuthPages() {
                 {t('checkInboxInfo')}
               </p>
             </div>
-
-            {/* Return to Login */}
-            <button
-              type="button"
-              onClick={() => setAuthMode('login')}
-              className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#6A11CB] active:text-[#FF4D8D]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{t('backToLogin')}</span>
-            </button>
           </main>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Bell,
   Camera,
   Check,
@@ -47,6 +48,12 @@ import {
 } from '../../utils/orderLifecycle';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
+import {
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AUTH_SECONDARY_BUTTON_CLASS,
+  AuthDoubleForwardIcon,
+  GoogleBadgeIcon,
+} from '../../components/ui/AuthActionButtons';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { MobileOrdersPage } from '../../components/storefront/MobileOrdersPage';
 import { EmptyOrdersView } from '../../components/storefront/EmptyOrdersView';
@@ -74,29 +81,6 @@ function getSafeInternalRedirect(target?: string | null): string | null {
 
 type DesktopAuthMode = 'login' | 'signup' | 'forgot';
 type DesktopAccountTab = 'overview' | 'edit-profile' | 'preferences' | 'language';
-
-function GoogleOfficialLogo({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.66Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3.01c-1.08.72-2.45 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.25v3.1A12 12 0 0 0 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.25 14.26a7.2 7.2 0 0 1 0-4.52v-3.1H1.25a12 12 0 0 0 0 10.72l4-3.1Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.25 6.64l4 3.1C6.2 6.89 8.86 4.77 12 4.77Z"
-      />
-    </svg>
-  );
-}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -657,15 +641,30 @@ export function CustomerAccountPage() {
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={authSubmitting}
-                    onClick={() => void handleGoogleContinue()}
-                    className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#DFD2F2] bg-white text-sm font-bold text-[#1E1035] transition-colors hover:bg-[#FAF6FF] disabled:opacity-60"
-                  >
-                    <GoogleOfficialLogo className="h-4 w-4" />
-                    <span>{t('continueWithGoogle')}</span>
-                  </button>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginErrors({});
+                        setAuthStatusNotice(null);
+                        setAuthMode('signup');
+                      }}
+                      className={`${AUTH_SECONDARY_BUTTON_CLASS} text-[13.5px]`}
+                    >
+                      <User className="h-[18px] w-[18px] shrink-0 stroke-[2]" />
+                      <span>{t('createAccount')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={authSubmitting}
+                      onClick={() => void handleGoogleContinue()}
+                      className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13.5px]`}
+                    >
+                      <GoogleBadgeIcon className="h-[22px] w-[22px]" />
+                      <span>{t('continueWithGoogle')}</span>
+                    </button>
+                  </div>
                 </form>
               )}
 
@@ -753,13 +752,29 @@ export function CustomerAccountPage() {
                     )}
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={authSubmitting}
-                    className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(106,17,203,0.4)] transition-opacity hover:opacity-95 disabled:opacity-60"
-                  >
-                    {authSubmitting ? t('loading') : t('createAccount')}
-                  </button>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignupErrors({});
+                        setAuthStatusNotice(null);
+                        setAuthMode('login');
+                      }}
+                      className={`${AUTH_SECONDARY_BUTTON_CLASS} text-[13.5px]`}
+                    >
+                      <ArrowLeft className="h-[18px] w-[18px] shrink-0 stroke-[2.2]" />
+                      <span>{t('backToLogin')}</span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={authSubmitting}
+                      className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13.5px]`}
+                    >
+                      <AuthDoubleForwardIcon className="h-[16px] w-[18px]" />
+                      <span>{authSubmitting ? t('loading') : t('createAccount')}</span>
+                    </button>
+                  </div>
 
                   {authStatusNotice && (
                     <div className="rounded-xl border border-[#DFC8FF] bg-[#F6EDFF] px-3.5 py-2.5 text-xs font-medium text-[#4B148C]">
@@ -771,9 +786,9 @@ export function CustomerAccountPage() {
                     type="button"
                     disabled={authSubmitting}
                     onClick={() => void handleGoogleContinue()}
-                    className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#DFD2F2] bg-white text-sm font-bold text-[#1E1035] transition-colors hover:bg-[#FAF6FF] disabled:opacity-60"
+                    className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13.5px]`}
                   >
-                    <GoogleOfficialLogo className="h-4 w-4" />
+                    <GoogleBadgeIcon className="h-[22px] w-[22px]" />
                     <span>{t('continueWithGoogle')}</span>
                   </button>
                 </form>
@@ -782,16 +797,6 @@ export function CustomerAccountPage() {
               {/* FORGOT PASSWORD FORM */}
               {authMode === 'forgot' && (
                 <div className="space-y-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthStatusNotice(null);
-                      setAuthMode('login');
-                    }}
-                    className="cursor-pointer text-xs font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
-                  >
-                    ← {t('backToLogin')}
-                  </button>
                   <h1 className="font-display text-xl font-bold text-[#1E1035]">
                     {t('forgotPasswordQuestion')}
                   </h1>
@@ -811,13 +816,28 @@ export function CustomerAccountPage() {
                         <p className="mt-1 text-xs font-semibold text-[#C81E68]">{forgotError}</p>
                       )}
                     </div>
-                    <button
-                      type="submit"
-                      disabled={authSubmitting}
-                      className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] text-sm font-bold text-white disabled:opacity-60"
-                    >
-                      {authSubmitting ? t('loading') : t('sendResetLink')}
-                    </button>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthStatusNotice(null);
+                          setAuthMode('login');
+                        }}
+                        className={`${AUTH_SECONDARY_BUTTON_CLASS} text-[13.5px]`}
+                      >
+                        <ArrowLeft className="h-[18px] w-[18px] shrink-0 stroke-[2.2]" />
+                        <span>{t('backToLogin')}</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={authSubmitting}
+                        className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[13.5px]`}
+                      >
+                        <AuthDoubleForwardIcon className="h-[16px] w-[18px]" />
+                        <span>{authSubmitting ? t('loading') : t('sendResetLink')}</span>
+                      </button>
+                    </div>
                     {authStatusNotice && (
                       <div className="rounded-xl border border-[#DFC8FF] bg-[#F6EDFF] px-3.5 py-2.5 text-xs font-medium text-[#4B148C]">
                         {authStatusNotice}
