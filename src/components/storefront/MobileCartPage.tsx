@@ -38,6 +38,10 @@ import {
 import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
+import {
+  CONTINUE_ACTION_BUTTON_CLASS,
+  ContinueArrowIcon,
+} from '../ui/CheckoutActionIcons';
 import { formatInr } from '../../utils/format';
 import { canNavigateBackInApp } from '../../utils/storefrontHelpers';
 
@@ -704,7 +708,7 @@ export function MobileCartPage() {
             className="h-9 w-px shrink-0 bg-[#E6D4FF]"
           />
 
-          {/* Right: Gradient Continue Button */}
+          {/* Right: Reference-Matched Continue Button */}
           <button
             type="button"
             onClick={() => {
@@ -730,10 +734,10 @@ export function MobileCartPage() {
                 },
               });
             }}
-            className="flex h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-6 text-[16px] font-extrabold text-white shadow-[0_8px_20px_-4px_rgba(162,28,175,0.48)] transition-transform active:scale-[0.985]"
+            className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] flex-1 text-[15px]`}
           >
+            <ContinueArrowIcon className="h-[19px] w-[19px]" />
             <span>{t('continueBtn')}</span>
-            <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.5]" />
           </button>
         </div>
       </div>

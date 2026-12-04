@@ -16,7 +16,6 @@ import {
   KeyRound,
   LayoutGrid,
   Lightbulb,
-  Lock,
   Mail,
   MapPin,
   Minus,
@@ -50,6 +49,12 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { SavedAddress } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
+import {
+  CONTINUE_ACTION_BUTTON_CLASS,
+  ContinueArrowIcon,
+  PLACE_ORDER_ACTION_BUTTON_CLASS,
+  PlaceOrderBagIcon,
+} from '../ui/CheckoutActionIcons';
 import { formatInr } from '../../utils/format';
 import {
   validateEmail,
@@ -1005,10 +1010,10 @@ export function MobileCheckoutPage() {
           <div className="mt-2.5">
             <button
               type="submit"
-              className="flex h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-6 text-[15px] font-extrabold text-white shadow-[0_6px_18px_-4px_rgba(162,28,175,0.45)] transition-transform active:scale-[0.985]"
+              className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px]`}
             >
+              <ContinueArrowIcon className="h-[19px] w-[19px]" />
               <span>{t('continueBtn')}</span>
-              <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.5]" />
             </button>
           </div>
         </form>
@@ -1378,10 +1383,10 @@ export function MobileCheckoutPage() {
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="flex h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-6 text-[15px] font-extrabold text-white shadow-[0_6px_18px_-4px_rgba(162,28,175,0.45)] transition-transform active:scale-[0.985]"
+              className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px]`}
             >
+              <ContinueArrowIcon className="h-[19px] w-[19px]" />
               <span>{t('continueBtn')}</span>
-              <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.5]" />
             </button>
           </div>
         </div>
@@ -1524,15 +1529,15 @@ export function MobileCheckoutPage() {
             </div>
           </section>
 
-          {/* Place Order Gradient Button */}
+          {/* Place Order Button */}
           <div className="pt-1">
             <button
               type="button"
               onClick={() => void handlePlaceOrder()}
               disabled={submitting}
-              className="flex h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-6 text-[15px] font-extrabold text-white shadow-[0_6px_18px_-4px_rgba(162,28,175,0.45)] transition-transform active:scale-[0.985] disabled:opacity-60"
+              className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px] disabled:opacity-60`}
             >
-              <Lock className="h-[17px] w-[17px] shrink-0 stroke-[2.4]" />
+              <PlaceOrderBagIcon className="h-[19px] w-[19px]" />
               <span>{submitting ? t('placingOrder') : t('placeOrder')}</span>
             </button>
           </div>

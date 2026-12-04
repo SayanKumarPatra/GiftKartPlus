@@ -10,7 +10,6 @@ import {
   CreditCard,
   Gift,
   Home,
-  Lock,
   MapPin,
   Minus,
   MoreHorizontal,
@@ -39,6 +38,12 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { DemoOrder, SavedAddress } from '../../types';
 import { ProductPrice } from '../../components/ui/ProductPrice';
+import {
+  CONTINUE_ACTION_BUTTON_CLASS,
+  ContinueArrowIcon,
+  PLACE_ORDER_ACTION_BUTTON_CLASS,
+  PlaceOrderBagIcon,
+} from '../../components/ui/CheckoutActionIcons';
 import { formatDateTime, formatInr } from '../../utils/format';
 import {
   validateEmail,
@@ -432,9 +437,10 @@ export function CartPage() {
                       state: { couponCode: appliedCouponCode, couponDiscount },
                     });
                   }}
-                  className="flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95"
+                  className={`${CONTINUE_ACTION_BUTTON_CLASS} h-12 w-full text-[15px]`}
                 >
-                  {t('proceedToCheckout')} →
+                  <ContinueArrowIcon className="h-[19px] w-[19px]" />
+                  <span>{t('proceedToCheckout')}</span>
                 </button>
 
                 <div className="flex items-center justify-center gap-4 text-[11px] font-medium text-[#6E5B85]">
@@ -1227,9 +1233,10 @@ export function CheckoutPage() {
 
                     <button
                       type="submit"
-                      className="flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95"
+                      className={`${CONTINUE_ACTION_BUTTON_CLASS} h-12 w-full text-[15px]`}
                     >
-                      {t('continueBtn')} →
+                      <ContinueArrowIcon className="h-[19px] w-[19px]" />
+                      <span>{t('continueBtn')}</span>
                     </button>
                   </form>
                 )}
@@ -1387,9 +1394,10 @@ export function CheckoutPage() {
                         setStep(3);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95"
+                      className={`${CONTINUE_ACTION_BUTTON_CLASS} h-12 w-full text-[15px]`}
                     >
-                      {t('continueBtn')} →
+                      <ContinueArrowIcon className="h-[19px] w-[19px]" />
+                      <span>{t('continueBtn')}</span>
                     </button>
                   </div>
                 )}
@@ -1491,9 +1499,9 @@ export function CheckoutPage() {
                       type="button"
                       disabled={submitting || paymentMethod !== 'cod'}
                       onClick={() => void handlePlaceOrder()}
-                      className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(106,17,203,0.45)] transition-all hover:opacity-95 disabled:opacity-50"
+                      className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-12 w-full text-[15px]`}
                     >
-                      <Lock className="h-4 w-4" />
+                      <PlaceOrderBagIcon className="h-[19px] w-[19px]" />
                       <span>
                         {submitting
                           ? t('placingOrder')

@@ -9,6 +9,10 @@ import { formatInr } from '../../utils/format';
 import { Button } from '../ui/Button';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
+import {
+  CONTINUE_ACTION_BUTTON_CLASS,
+  ContinueArrowIcon,
+} from '../ui/CheckoutActionIcons';
 
 export function CartDrawer() {
   const navigate = useNavigate();
@@ -221,9 +225,8 @@ export function CartDrawer() {
                   {t('viewFullCart')}
                 </Button>
               </Link>
-              <Button
-                variant="accent"
-                fullWidth
+              <button
+                type="button"
                 onClick={() => {
                   closeCartDrawer();
                   if (!customerAccount) {
@@ -239,9 +242,11 @@ export function CartDrawer() {
                   }
                   navigate('/checkout');
                 }}
+                className={`${CONTINUE_ACTION_BUTTON_CLASS} h-11 w-full px-3 text-sm`}
               >
-                {t('checkout')}
-              </Button>
+                <ContinueArrowIcon className="h-[18px] w-[18px]" />
+                <span>{t('checkout')}</span>
+              </button>
             </div>
           </div>
         )}
