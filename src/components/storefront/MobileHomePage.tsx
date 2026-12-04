@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Heart,
-  LocateFixed,
   MapPin,
   Mic,
   Search,
@@ -34,6 +33,7 @@ import {
   MobileAnimatedHero,
   resolveActiveMobileAnimation,
 } from './MobileAnimatedHero';
+import { DeliveryLocationEditorPanel } from './DeliveryLocationEditorPanel';
 import type { MobileBannerMode } from '../../types';
 
 interface MobileHeroSlide {
@@ -110,10 +110,17 @@ export function MobileHomePage() {
   const [failedCategoryIds, setFailedCategoryIds] = useState<Record<string, boolean>>({});
 
   const {
+    location: deliveryLocation,
     locationLabel,
     status: locationStatus,
-    matchedZone,
+    errorCode: locationErrorCode,
+    errorMessage: locationErrorMessage,
+    serviceability,
+    savedAddressEntries,
     requestCurrentLocation,
+    lookupManualPincode,
+    confirmManualPincode,
+    selectSavedAddress,
   } = useDeliveryLocation(settings?.deliveryZones);
 
   const touchStartX = useRef<number | null>(null);
@@ -530,7 +537,7 @@ export function MobileHomePage() {
                     ? 'Detecting location...'
                     : locationLabel || 'Select Location'}
                 </span>
-                {matchedZone && (
+                {serviceability.serviceable && (
                   <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
                     Available
                   </span>
@@ -610,7 +617,7 @@ export function MobileHomePage() {
                   ? 'Detecting location...'
                   : locationLabel || 'Select Location'}
               </span>
-              {matchedZone && (
+              {serviceability.serviceable && (
                 <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
                   Available
                 </span>
@@ -997,10 +1004,10 @@ export function MobileHomePage() {
         </section>
       </div>
 
-      {/* Professional Native-Style Location Permission Popup (Mobile Only — Zero City List) */}
+      {/* Accurate Delivery Location Modal (Priority 1 Saved Addresses / 2 GPS / 3 Manual PIN) */}
       {locationPopupOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-5 lg:hidden"
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mobile-location-permission-title"
@@ -1009,62 +1016,41 @@ export function MobileHomePage() {
             className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
             onClick={() => setLocationPopupOpen(false)}
           />
-          <div className="relative z-10 w-full max-w-[330px] overflow-hidden rounded-3xl border border-[#EFE3FF] bg-white px-5 pt-5 pb-4 text-center shadow-[0_24px_54px_-16px_rgba(43,11,78,0.45)]">
-            <button
-              type="button"
-              onClick={() => setLocationPopupOpen(false)}
-              aria-label="Close location permission dialog"
-              className="absolute right-3 top-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
-            >
-              <X className="h-3.5 w-3.5 stroke-[2.4]" />
-            </button>
-
-            <div className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.55)]">
-              <MapPin className="h-6 w-6 stroke-[2.2]" />
-            </div>
-
-            <h3
-              id="mobile-location-permission-title"
-              className="mt-3 text-[16px] font-extrabold tracking-tight text-[#1E1035]"
-            >
-              Allow Location Access
-            </h3>
-
-            <p className="mt-1.5 text-[12px] leading-relaxed text-[#5D4C75]">
-              Allow GiftKart to detect your current location automatically so we can show accurate delivery availability for your area.
-            </p>
-
-            {locationStatus === 'denied' && (
-              <p className="mt-2 rounded-xl bg-[#FAF5FF] px-3 py-1.5 text-[11px] font-medium text-[#6A11CB]">
-                Location access was previously blocked. Tap Allow below or enable it in your browser settings.
-              </p>
-            )}
-
-            <div className="mt-4 space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setLocationPopupOpen(false);
-                  requestCurrentLocation(true);
-                }}
-                className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#8C24E3] px-4 text-[13px] font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(106,17,203,0.65)] transition-transform active:scale-[0.98]"
-              >
-                <LocateFixed className="h-4 w-4 shrink-0" />
-                <span>
-                  {locationStatus === 'detecting'
-                    ? 'Detecting Location...'
-                    : 'Allow Location Access'}
-                </span>
-              </button>
-
+          <div className="relative z-10 max-h-[85dvh] w-full max-w-[360px] overflow-y-auto rounded-3xl border border-[#EFE3FF] bg-white px-4 pt-4 pb-5 shadow-[0_24px_54px_-16px_rgba(43,11,78,0.45)]">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#6A11CB]">
+                  <MapPin className="h-4 w-4 stroke-[2.2]" />
+                </div>
+                <h3
+                  id="mobile-location-permission-title"
+                  className="text-[15px] font-extrabold tracking-tight text-[#1E1035]"
+                >
+                  Delivery Location
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setLocationPopupOpen(false)}
-                className="flex min-h-[36px] w-full cursor-pointer items-center justify-center rounded-xl text-[12px] font-bold text-[#6E5B85] transition-colors active:bg-[#F8F2FF]"
+                aria-label="Close delivery location dialog"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
               >
-                Not Now
+                <X className="h-3.5 w-3.5 stroke-[2.4]" />
               </button>
             </div>
+
+            <DeliveryLocationEditorPanel
+              currentLocation={deliveryLocation}
+              status={locationStatus}
+              errorCode={locationErrorCode}
+              errorMessage={locationErrorMessage}
+              savedAddressEntries={savedAddressEntries}
+              onRequestGps={() => requestCurrentLocation(true)}
+              onLookupPincode={lookupManualPincode}
+              onConfirmPincode={confirmManualPincode}
+              onSelectSavedAddress={selectSavedAddress}
+              onApplied={() => setLocationPopupOpen(false)}
+            />
           </div>
         </div>
       )}

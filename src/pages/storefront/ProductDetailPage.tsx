@@ -8,6 +8,7 @@ import {
   MapPin,
   MessageCircle,
   Minus,
+  Pencil,
   Plus,
   Share2,
   ShieldCheck,
@@ -22,7 +23,6 @@ import {
   useCategories,
   useProductReviews,
   useProducts,
-  useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
@@ -34,15 +34,13 @@ import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { MobileProductDetailPage } from '../../components/storefront/MobileProductDetailPage';
+import { DeliveryLocationEditorPanel } from '../../components/storefront/DeliveryLocationEditorPanel';
 import { openProductShare } from '../../components/storefront/ProductShareModal';
 import { ProductReviewsSection } from '../../components/storefront/ProductReviewsSection';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { formatInr } from '../../utils/format';
-import {
-  calculateEstimatedDeliveryByPin,
-  extractValidSixDigitPin,
-} from '../../utils/deliveryEstimate';
+import { calculateEstimatedDeliveryByPin } from '../../utils/deliveryEstimate';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import {
   buildWhatsAppPersonalizationUrl,
@@ -68,10 +66,20 @@ export function ProductDetailPage() {
   const { data: products, isLoading } = useProducts();
   const { data: categories } = useCategories();
   const { data: settings } = useStoreSettings();
-  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
-  const { locationLabel, locationPincode, selectManualLocation } = useDeliveryLocation(
-    settings?.deliveryZones
-  );
+  const {
+    location: deliveryLocation,
+    locationLabel,
+    locationPincode,
+    status: locationStatus,
+    errorCode: locationErrorCode,
+    errorMessage: locationErrorMessage,
+    serviceability,
+    savedAddressEntries,
+    requestCurrentLocation,
+    lookupManualPincode,
+    confirmManualPincode,
+    selectSavedAddress,
+  } = useDeliveryLocation(settings?.deliveryZones);
   const { items, addToCart, toggleWishlist, isWishlisted } = useCart();
   const { pushToast } = useToast();
   const {
@@ -101,35 +109,12 @@ export function ProductDetailPage() {
   const [photoFileName, setPhotoFileName] = useState<string | undefined>(undefined);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
-
-  const defaultSavedAddress = useMemo(
-    () => savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null,
-    [savedAddresses]
-  );
-
-  const resolvedPincode = useMemo(
-    () =>
-      locationPincode ??
-      extractValidSixDigitPin(locationLabel) ??
-      extractValidSixDigitPin(defaultSavedAddress?.pincode) ??
-      null,
-    [locationPincode, locationLabel, defaultSavedAddress]
-  );
+  const [desktopLocationEditorOpen, setDesktopLocationEditorOpen] = useState(false);
 
   const deliveryEstimate = useMemo(
-    () => calculateEstimatedDeliveryByPin(resolvedPincode, getDateLocale(language)),
-    [resolvedPincode, language]
+    () => calculateEstimatedDeliveryByPin(locationPincode, getDateLocale(language)),
+    [locationPincode, language]
   );
-
-  const [pinInput, setPinInput] = useState(() => resolvedPincode ?? '');
-  const [pinError, setPinError] = useState('');
-
-  useEffect(() => {
-    if (resolvedPincode) {
-      setPinInput(resolvedPincode);
-      setPinError('');
-    }
-  }, [resolvedPincode]);
 
   useEffect(() => {
     setActiveImageIdx(0);
@@ -298,17 +283,6 @@ export function ProductDetailPage() {
       return;
     }
     navigate('/checkout');
-  }
-
-  function handleCheckPinSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cleaned = pinInput.replace(/\D/g, '').trim();
-    if (!/^\d{6}$/.test(cleaned)) {
-      setPinError('Please enter a valid 6-digit PIN code.');
-      return;
-    }
-    setPinError('');
-    selectManualLocation(cleaned, cleaned);
   }
 
   const galleryImages = product.images.length > 0 ? product.images : [''];
@@ -755,62 +729,96 @@ export function ProductDetailPage() {
               </div>
             </div>
 
-            {/* PIN-Based Estimated Delivery Checker */}
+            {/* Accurate Delivery Location & PIN-Based Estimated Delivery Checker */}
             <div className="rounded-xl border border-[#EFE3FF] bg-[#FAF7FF] p-3.5">
-              <form
-                onSubmit={handleCheckPinSubmit}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-[#2B0B4E]">
-                  <Truck className="h-4 w-4 shrink-0 text-[#6A11CB]" />
-                  <span>Check Estimated Delivery</span>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#6A11CB]" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#6E5B85]">
+                      Deliver to
+                      {deliveryLocation?.source === 'saved_address'
+                        ? ` · Saved Address${deliveryLocation.savedAddressLabel ? ` (${deliveryLocation.savedAddressLabel})` : ''}`
+                        : deliveryLocation?.source === 'gps'
+                          ? ' · Current GPS Location'
+                          : deliveryLocation?.source === 'manual_pin'
+                            ? ' · Selected PIN'
+                            : ''}
+                    </p>
+                    <p className="text-sm font-extrabold text-[#1E1035]">
+                      {locationStatus === 'detecting'
+                        ? 'Detecting accurate location...'
+                        : locationLabel || 'Select delivery location or PIN code'}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pinInput}
-                    onChange={(e) => {
-                      setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
-                      if (pinError) setPinError('');
-                    }}
-                    placeholder="6-digit PIN"
-                    aria-label="Delivery PIN code"
-                    className="h-8 w-28 rounded-lg border border-[#DFD2F2] bg-white px-2.5 font-mono text-xs font-bold tracking-wider text-[#2B0B4E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:border-[#6A11CB] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-8 cursor-pointer rounded-lg bg-[#6A11CB] px-3 text-xs font-bold text-white transition-colors hover:bg-[#580EAA]"
-                  >
-                    Check
-                  </button>
-                </div>
-              </form>
-              {pinError && (
-                <p className="mt-1.5 text-[11px] font-semibold text-[#C81E68]">{pinError}</p>
-              )}
-              <div className="mt-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setDesktopLocationEditorOpen((prev) => !prev)}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#DFC4FF] bg-white px-2.5 py-1 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F5ECFF]"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>{desktopLocationEditorOpen ? 'Close' : 'Edit'}</span>
+                </button>
+              </div>
+
+              <div className="mt-2.5 border-t border-[#EFE3FF] pt-2.5 text-xs">
                 {deliveryEstimate ? (
-                  <p className="text-[#3B2654]">
-                    Estimated delivery to{' '}
-                    <strong className="font-mono text-[#2B0B4E]">
-                      {deliveryEstimate.pincode}
-                    </strong>{' '}
-                    by{' '}
-                    <strong className="text-[#2B0B4E]">
-                      {deliveryEstimate.formattedDate}
-                    </strong>{' '}
-                    <span className="ml-1 inline-block rounded bg-[#EFE3FF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
-                      {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
-                    </span>
-                  </p>
+                  <div className="space-y-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-[#3B2654]">
+                      <Truck className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
+                      <span>
+                        Estimated delivery by{' '}
+                        <strong className="text-[#2B0B4E]">
+                          {deliveryEstimate.formattedDate}
+                        </strong>
+                      </span>
+                      <span className="inline-block rounded bg-[#EFE3FF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+                        {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                      </span>
+                    </p>
+                    <p
+                      className={`pl-5 text-[11.5px] font-semibold ${
+                        isOutOfStock ? 'text-rose-600' : 'text-emerald-700'
+                      }`}
+                    >
+                      {isOutOfStock
+                        ? 'Product currently out of stock'
+                        : `${serviceability.label} for PIN ${deliveryEstimate.pincode}`}
+                    </p>
+                  </div>
                 ) : (
                   <p className="text-[#6E5B85]">
-                    Enter a valid 6-digit delivery PIN code to view estimated delivery date.
+                    Enter a valid 6-digit delivery PIN code or allow GPS to view estimated delivery date and serviceability.
                   </p>
                 )}
               </div>
+
+              {(desktopLocationEditorOpen || !locationPincode) && (
+                <div className="mt-3 border-t border-[#EFE3FF] pt-3">
+                  <DeliveryLocationEditorPanel
+                    compact
+                    currentLocation={deliveryLocation}
+                    status={locationStatus}
+                    errorCode={locationErrorCode}
+                    errorMessage={locationErrorMessage}
+                    savedAddressEntries={savedAddressEntries}
+                    onRequestGps={() => requestCurrentLocation(true)}
+                    onLookupPincode={lookupManualPincode}
+                    onConfirmPincode={confirmManualPincode}
+                    onSelectSavedAddress={selectSavedAddress}
+                    onApplied={(label) => {
+                      setDesktopLocationEditorOpen(false);
+                      pushToast({
+                        title: 'Delivery location updated',
+                        description: label === 'GPS Location' ? undefined : label,
+                        variant: 'success',
+                        compact: true,
+                      });
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Trust & Delivery Strip */}

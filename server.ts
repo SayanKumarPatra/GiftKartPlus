@@ -2439,6 +2439,595 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
+  // 5B. ACCURATE DELIVERY LOCATION & INDIAN PIN CODE VERIFICATION API
+  //     Server-side proxy with strict validation, rate limiting, TTL caching,
+  //     distance verification, and India Post cross-check (zero frontend keys).
+  // =========================================================================
+  const LOCATION_RATE_WINDOW_MS = 60_000;
+  const LOCATION_RATE_MAX_PER_IP = 45;
+  const locationRateMap = new Map<string, { count: number; resetAt: number }>();
+
+  interface CachedLocationEntry<T> {
+    data: T;
+    expiresAt: number;
+  }
+  const pincodeCache = new Map<
+    string,
+    CachedLocationEntry<{
+      locality: string;
+      district: string;
+      state: string;
+      pincode: string;
+      country: string;
+      postOffices: string[];
+    }>
+  >();
+  const reverseCache = new Map<
+    string,
+    CachedLocationEntry<{
+      locality: string;
+      district: string;
+      state: string;
+      pincode: string;
+      country: string;
+      latitude: number;
+      longitude: number;
+      distanceMeters: number;
+      verified: boolean;
+    }>
+  >();
+
+  const SERVER_VERIFIED_FALLBACK_PINS: Record<
+    string,
+    { locality: string; district: string; state: string }
+  > = {
+    '721155': { locality: 'Jalchak', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721644': { locality: 'Paramanandapur', district: 'Purba Medinipur', state: 'West Bengal' },
+    '721140': { locality: 'Pingla', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721131': { locality: 'Pingla', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721101': { locality: 'Medinipur', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721102': { locality: 'Medinipur', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721301': { locality: 'Kharagpur', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721302': { locality: 'IIT Kharagpur', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721126': { locality: 'Debra', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721146': { locality: 'Ghatal', district: 'Paschim Medinipur', state: 'West Bengal' },
+    '721602': { locality: 'Haldia', district: 'Purba Medinipur', state: 'West Bengal' },
+    '721636': { locality: 'Tamluk', district: 'Purba Medinipur', state: 'West Bengal' },
+    '700001': { locality: 'BBD Bagh', district: 'Kolkata', state: 'West Bengal' },
+    '700091': { locality: 'Salt Lake', district: 'North 24 Parganas', state: 'West Bengal' },
+    '700156': { locality: 'New Town', district: 'North 24 Parganas', state: 'West Bengal' },
+    '711101': { locality: 'Howrah', district: 'Howrah', state: 'West Bengal' },
+    '713216': { locality: 'Durgapur', district: 'Paschim Bardhaman', state: 'West Bengal' },
+  };
+
+  function setBoundedCache<T>(map: Map<string, T>, key: string, value: T, maxSize = 2000): void {
+    if (map.size >= maxSize) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
+    }
+    map.set(key, value);
+  }
+
+  function checkLocationRateLimit(req: Request): boolean {
+    const ip = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+    const now = Date.now();
+    if (locationRateMap.size > 5000) {
+      for (const [k, v] of locationRateMap) {
+        if (v.resetAt <= now) locationRateMap.delete(k);
+      }
+    }
+    const existing = locationRateMap.get(ip);
+    if (!existing || existing.resetAt <= now) {
+      locationRateMap.set(ip, { count: 1, resetAt: now + LOCATION_RATE_WINDOW_MS });
+      return true;
+    }
+    if (existing.count >= LOCATION_RATE_MAX_PER_IP) {
+      return false;
+    }
+    existing.count += 1;
+    return true;
+  }
+
+  function serverHaversineMeters(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number
+  ): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  async function fetchJsonWithTimeout(
+    url: string,
+    timeoutMs: number,
+    headers: Record<string, string> = {}
+  ): Promise<unknown> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GiftKartStore/1.0 (+https://giftkart.online)',
+          ...headers,
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function lookupIndianPincodeServer(pincode: string): Promise<{
+    found: boolean;
+    unreachable?: boolean;
+    data?: {
+      locality: string;
+      district: string;
+      state: string;
+      pincode: string;
+      country: string;
+      postOffices: string[];
+    };
+  }> {
+    const now = Date.now();
+    const cached = pincodeCache.get(pincode);
+    if (cached && cached.expiresAt > now) {
+      return { found: true, data: cached.data };
+    }
+
+    try {
+      const raw = (await fetchJsonWithTimeout(
+        `https://api.postalpincode.in/pincode/${pincode}`,
+        6500
+      )) as Array<{
+        Status?: string;
+        PostOffice?: Array<{
+          Name?: string;
+          District?: string;
+          State?: string;
+          BranchType?: string;
+          DeliveryStatus?: string;
+        }> | null;
+      }>;
+
+      const entry = Array.isArray(raw) ? raw[0] : null;
+      const postOffices = Array.isArray(entry?.PostOffice) ? entry.PostOffice : [];
+
+      if (entry?.Status === 'Success' && postOffices.length > 0) {
+        const preferred =
+          postOffices.find(
+            (po) =>
+              po.DeliveryStatus === 'Delivery' &&
+              (po.BranchType === 'Sub Post Office' || po.BranchType === 'Head Post Office')
+          ) ??
+          postOffices.find((po) => po.DeliveryStatus === 'Delivery') ??
+          postOffices[0];
+
+        const verifiedKnown = SERVER_VERIFIED_FALLBACK_PINS[pincode];
+        const names = Array.from(
+          new Set(
+            postOffices
+              .map((po) => String(po.Name || '').trim())
+              .filter(Boolean)
+          )
+        );
+
+        const primaryLocality =
+          (verifiedKnown &&
+          names.some((n) => n.toLowerCase() === verifiedKnown.locality.toLowerCase())
+            ? verifiedKnown.locality
+            : String(preferred?.Name || '').trim()) ||
+          String(preferred?.District || '').trim();
+
+        const district = String(preferred?.District || '').trim();
+        const state = String(preferred?.State || '').trim();
+
+        if (primaryLocality && state) {
+          const result = {
+            locality: primaryLocality,
+            district,
+            state,
+            pincode,
+            country: 'India',
+            postOffices: names,
+          };
+          setBoundedCache(pincodeCache, pincode, {
+            data: result,
+            expiresAt: now + 1000 * 60 * 60 * 24, // 24h
+          });
+          return { found: true, data: result };
+        }
+      }
+
+      if (entry?.Status === 'Error' || entry?.Status === '404') {
+        return { found: false };
+      }
+    } catch {
+      // Upstream timeout or network outage — use verified exact fallback ONLY for known PINs
+      const fallback = SERVER_VERIFIED_FALLBACK_PINS[pincode];
+      if (fallback) {
+        return {
+          found: true,
+          data: {
+            ...fallback,
+            pincode,
+            country: 'India',
+            postOffices: [fallback.locality],
+          },
+        };
+      }
+      return { found: false, unreachable: true };
+    }
+
+    return { found: false };
+  }
+
+  app.get('/api/location/pincode/:pincode', async (req, res) => {
+    if (!checkLocationRateLimit(req)) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        error: 'Too many location requests. Please wait a moment and try again.',
+      });
+      return;
+    }
+
+    const pincode = String(req.params.pincode || '').trim();
+    if (!/^[1-9]\d{5}$/.test(pincode)) {
+      res.status(400).json({
+        code: 'INVALID_PIN',
+        error: 'Please enter a valid 6-digit Indian PIN code.',
+      });
+      return;
+    }
+
+    const lookup = await lookupIndianPincodeServer(pincode);
+    if (!lookup.found || !lookup.data) {
+      if (lookup.unreachable) {
+        res.status(503).json({
+          code: 'LOOKUP_UNAVAILABLE',
+          error: 'PIN code verification service is temporarily unavailable. Please try again.',
+        });
+        return;
+      }
+      res.status(404).json({
+        code: 'PIN_NOT_FOUND',
+        error: 'PIN code not found. Please check the 6-digit Indian PIN code.',
+      });
+      return;
+    }
+
+    res.json(lookup.data);
+  });
+
+  app.get('/api/location/reverse', async (req, res) => {
+    if (!checkLocationRateLimit(req)) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        error: 'Too many location requests. Please wait a moment and try again.',
+      });
+      return;
+    }
+
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      res.status(400).json({
+        code: 'INVALID_COORDS',
+        error: 'Valid GPS coordinates are required.',
+      });
+      return;
+    }
+
+    const cacheKey = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    const now = Date.now();
+    const cached = reverseCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      res.json(cached.data);
+      return;
+    }
+
+    const MAX_ALLOWED_DISTANCE_METERS = 8000;
+    let candidate: {
+      locality: string;
+      district: string;
+      state: string;
+      pincode: string;
+      distanceMeters: number;
+    } | null = null;
+
+    // 1. Optional server-side Google Geocoding API (only if configured in server env — never exposed to client)
+    const googleKey = (process.env.GOOGLE_MAPS_GEOCODING_API_KEY || '').trim();
+    if (googleKey) {
+      try {
+        const googleData = (await fetchJsonWithTimeout(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(
+            `${lat},${lon}`
+          )}&language=en&key=${encodeURIComponent(googleKey)}`,
+          6000
+        )) as {
+          status?: string;
+          results?: Array<{
+            address_components?: Array<{ long_name?: string; types?: string[] }>;
+            geometry?: { location?: { lat?: number; lng?: number } };
+          }>;
+        };
+
+        if (googleData.status === 'OK' && Array.isArray(googleData.results)) {
+          for (const item of googleData.results) {
+            const comps = item.address_components ?? [];
+            const findComp = (...types: string[]) =>
+              comps.find((c) => types.some((t) => c.types?.includes(t)))?.long_name?.trim() || '';
+            const postcode = findComp('postal_code');
+            const locality =
+              findComp('sublocality_level_1', 'sublocality', 'neighborhood') ||
+              findComp('locality') ||
+              findComp('administrative_area_level_3');
+            const district = findComp('administrative_area_level_3', 'administrative_area_level_2');
+            const state = findComp('administrative_area_level_1');
+            const resLat = Number(item.geometry?.location?.lat);
+            const resLon = Number(item.geometry?.location?.lng);
+            const dist =
+              Number.isFinite(resLat) && Number.isFinite(resLon)
+                ? serverHaversineMeters(lat, lon, resLat, resLon)
+                : 0;
+
+            if (/^[1-9]\d{5}$/.test(postcode) && locality && state && dist <= MAX_ALLOWED_DISTANCE_METERS) {
+              candidate = { locality, district, state, pincode: postcode, distanceMeters: Math.round(dist) };
+              break;
+            }
+          }
+        }
+      } catch {
+        // Fall through to Nominatim
+      }
+    }
+
+    // 2. Primary Open-Data High-Precision Reverse Geocoder: OpenStreetMap Nominatim (zoom=18)
+    if (!candidate) {
+      try {
+        const nom = (await fetchJsonWithTimeout(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+            String(lat)
+          )}&lon=${encodeURIComponent(String(lon))}&zoom=18&addressdetails=1&accept-language=en`,
+          7000
+        )) as {
+          lat?: string;
+          lon?: string;
+          address?: {
+            neighbourhood?: string;
+            suburb?: string;
+            village?: string;
+            hamlet?: string;
+            town?: string;
+            city_district?: string;
+            city?: string;
+            county?: string;
+            state_district?: string;
+            state?: string;
+            postcode?: string;
+            country_code?: string;
+          };
+        };
+
+        const addr = nom?.address ?? {};
+        const resLat = Number(nom?.lat);
+        const resLon = Number(nom?.lon);
+        const dist =
+          Number.isFinite(resLat) && Number.isFinite(resLon)
+            ? serverHaversineMeters(lat, lon, resLat, resLon)
+            : 0;
+
+        const postcodeRaw = String(addr.postcode || '').replace(/\D/g, '').trim();
+        const locality = (
+          addr.village ||
+          addr.hamlet ||
+          addr.suburb ||
+          addr.neighbourhood ||
+          addr.town ||
+          addr.city_district ||
+          addr.city ||
+          ''
+        ).trim();
+        const district = (addr.state_district || addr.county || addr.city || '').trim();
+        const state = (addr.state || '').trim();
+
+        if (
+          dist <= MAX_ALLOWED_DISTANCE_METERS &&
+          state &&
+          /^[1-9]\d{5}$/.test(postcodeRaw)
+        ) {
+          candidate = {
+            locality,
+            district,
+            state,
+            pincode: postcodeRaw,
+            distanceMeters: Math.round(dist),
+          };
+        }
+      } catch {
+        // Fall through to Photon
+      }
+    }
+
+    // 3. Secondary High-Precision Reverse Geocoder: Photon (Komoot)
+    if (!candidate) {
+      try {
+        const photon = (await fetchJsonWithTimeout(
+          `https://photon.komoot.io/reverse?lat=${encodeURIComponent(
+            String(lat)
+          )}&lon=${encodeURIComponent(String(lon))}&lang=en`,
+          6500
+        )) as {
+          features?: Array<{
+            geometry?: { coordinates?: [number, number] };
+            properties?: {
+              name?: string;
+              locality?: string;
+              district?: string;
+              city?: string;
+              county?: string;
+              state?: string;
+              postcode?: string;
+            };
+          }>;
+        };
+
+        const features = Array.isArray(photon?.features) ? photon.features : [];
+        for (const feat of features) {
+          const props = feat.properties ?? {};
+          const coords = feat.geometry?.coordinates;
+          const dist =
+            Array.isArray(coords) && coords.length === 2
+              ? serverHaversineMeters(lat, lon, Number(coords[1]), Number(coords[0]))
+              : 0;
+          const postcodeRaw = String(props.postcode || '').replace(/\D/g, '').trim();
+          const locality = (
+            props.locality ||
+            props.district ||
+            props.name ||
+            props.city ||
+            ''
+          ).trim();
+          const district = (props.county || props.city || '').trim();
+          const state = (props.state || '').trim();
+
+          if (
+            dist <= MAX_ALLOWED_DISTANCE_METERS &&
+            state &&
+            /^[1-9]\d{5}$/.test(postcodeRaw)
+          ) {
+            candidate = {
+              locality,
+              district,
+              state,
+              pincode: postcodeRaw,
+              distanceMeters: Math.round(dist),
+            };
+            break;
+          }
+        }
+      } catch {
+        // No further fallback — never fabricate location or guess PIN from city
+      }
+    }
+
+    if (!candidate) {
+      res.status(422).json({
+        code: 'REVERSE_GEOCODE_FAILED',
+        error:
+          'Could not verify an exact nearby locality and 6-digit PIN code from your GPS coordinates. Please enter your PIN code manually.',
+      });
+      return;
+    }
+
+    // 4. Cross-verify the returned PIN code against India Post records to prevent wrong-area PINs
+    const pinCheck = await lookupIndianPincodeServer(candidate.pincode);
+    if (pinCheck.found && pinCheck.data) {
+      const geocodeStateNorm = candidate.state.toLowerCase();
+      const postStateNorm = pinCheck.data.state.toLowerCase();
+      // Reject if PIN belongs to a completely different state than GPS coordinates
+      if (
+        geocodeStateNorm &&
+        postStateNorm &&
+        !geocodeStateNorm.includes(postStateNorm) &&
+        !postStateNorm.includes(geocodeStateNorm)
+      ) {
+        res.status(422).json({
+          code: 'LOCATION_MISMATCH',
+          error:
+            'Detected PIN code did not match your GPS region. Please enter your 6-digit PIN code manually.',
+        });
+        return;
+      }
+
+      // If OSM returned a specific village/suburb, use it (preferring exact official Post Office match);
+      // if OSM only had block/county level (common in rural India), use India Post's verified locality for this exact GPS PIN.
+      const matchedOffice = candidate.locality
+        ? pinCheck.data.postOffices.find(
+            (po) => po.toLowerCase() === candidate!.locality.toLowerCase()
+          )
+        : undefined;
+      const finalLocality = matchedOffice || candidate.locality || pinCheck.data.locality;
+      const finalPayload = {
+        locality: finalLocality,
+        district: pinCheck.data.district || candidate.district,
+        state: pinCheck.data.state || candidate.state,
+        pincode: candidate.pincode,
+        country: 'India',
+        latitude: lat,
+        longitude: lon,
+        distanceMeters: candidate.distanceMeters,
+        verified: true,
+      };
+      setBoundedCache(reverseCache, cacheKey, {
+        data: finalPayload,
+        expiresAt: now + 1000 * 60 * 15, // 15 min
+      });
+      res.json(finalPayload);
+      return;
+    }
+
+    if (!pinCheck.found && !pinCheck.unreachable) {
+      // India Post explicitly says this PIN does not exist — reject it
+      res.status(422).json({
+        code: 'PIN_NOT_FOUND',
+        error:
+          'GPS returned an unverified PIN code. Please enter your 6-digit delivery PIN code manually.',
+      });
+      return;
+    }
+
+    if (!candidate.locality) {
+      res.status(422).json({
+        code: 'REVERSE_GEOCODE_FAILED',
+        error:
+          'Could not verify your exact locality name from GPS. Please enter your 6-digit PIN code manually.',
+      });
+      return;
+    }
+
+    // If India Post was temporarily unreachable, return the distance-verified Nominatim/Photon result
+    const verifiedPayload = {
+      locality: candidate.locality,
+      district: candidate.district,
+      state: candidate.state,
+      pincode: candidate.pincode,
+      country: 'India',
+      latitude: lat,
+      longitude: lon,
+      distanceMeters: candidate.distanceMeters,
+      verified: true,
+    };
+    setBoundedCache(reverseCache, cacheKey, {
+      data: verifiedPayload,
+      expiresAt: now + 1000 * 60 * 10,
+    });
+    res.json(verifiedPayload);
+  });
+
+  // =========================================================================
   // 6. VITE DEV MIDDLEWARE OR PRODUCTION STATIC ASSETS
   // =========================================================================
   if (!IS_PROD) {

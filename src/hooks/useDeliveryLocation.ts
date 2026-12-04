@@ -1,274 +1,823 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DeliveryZone } from '../types';
+import { useAuth } from '../context/AuthContext';
+import type { DeliveryZone, SavedAddress } from '../types';
 import { extractValidSixDigitPin } from '../utils/deliveryEstimate';
+import {
+  buildLocationFromSavedAddress,
+  DELIVERY_LOCATION_SYNC_EVENT,
+  evaluatePincodeServiceability,
+  formatDeliveryLocationDisplay,
+  getLocationErrorMessage,
+  haversineDistanceMeters,
+  isValidIndianPincode,
+  MAX_ACCEPTABLE_GPS_ACCURACY_METERS,
+  MAX_REVERSE_GEOCODE_DISTANCE_METERS,
+  normalizeIndianStateName,
+  TARGET_HIGH_GPS_ACCURACY_METERS,
+  VERIFIED_FALLBACK_PIN_DIRECTORY,
+  type DeliveryLocationData,
+  type LocationErrorCode,
+  type PincodeLookupInfo,
+} from '../utils/locationHelpers';
+import { useSavedAddresses } from './useStoreData';
 
-const SESSION_DETECTED_KEY = 'giftkart:geo_detected_label';
-const SESSION_DETECTED_PIN_KEY = 'giftkart:geo_detected_pincode';
-const SESSION_PROMPTED_KEY = 'giftkart:geo_auto_prompted';
-const MANUAL_CITY_STORAGE_KEY = 'giftkart:manual_delivery_location';
-const MANUAL_PIN_STORAGE_KEY = 'giftkart:manual_delivery_pincode';
+const STORAGE_GPS_LOCATION_KEY = 'giftkart:v2_gps_location';
+const STORAGE_MANUAL_LOCATION_KEY = 'giftkart:v2_manual_location';
+const STORAGE_SELECTED_SAVED_ADDR_PREFIX = 'giftkart:v2_selected_saved_addr:';
+const STORAGE_GPS_AUTO_PROMPTED_KEY = 'giftkart:v2_gps_auto_prompted';
+const STORAGE_ACTIVE_OVERRIDE_KEY = 'giftkart:v2_active_override_source'; // 'manual_pin' | 'gps' | ''
 
 export type DeliveryLocationStatus =
   | 'idle'
   | 'detecting'
+  | 'saved_address'
   | 'detected'
   | 'manual'
   | 'denied'
+  | 'accuracy_too_low'
+  | 'timeout'
+  | 'reverse_geocode_failed'
   | 'unavailable';
 
-interface ReverseGeocodeResult {
-  label: string;
-  city: string;
-  locality: string;
-  state: string;
-  postcode: string;
+interface ApiReverseResult {
+  locality?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceMeters?: number;
+  verified?: boolean;
+  code?: string;
+  error?: string;
 }
 
-const STATE_ABBREVIATIONS: Record<string, string> = {
-  'west bengal': 'WB',
-  maharashtra: 'MH',
-  karnataka: 'KA',
-  'tamil nadu': 'TN',
-  'uttar pradesh': 'UP',
-  'madhya pradesh': 'MP',
-  'andhra pradesh': 'AP',
-  telangana: 'TS',
-  gujarat: 'GJ',
-  rajasthan: 'RJ',
-  kerala: 'KL',
-  odisha: 'OD',
-  bihar: 'BR',
-  jharkhand: 'JH',
-  assam: 'AS',
-  punjab: 'PB',
-  haryana: 'HR',
-  delhi: 'DL',
-};
-
-function formatStateShort(state: string): string {
-  const trimmed = state.trim();
-  if (!trimmed) return '';
-  return STATE_ABBREVIATIONS[trimmed.toLowerCase()] ?? trimmed;
+interface ApiPincodeResult {
+  locality?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+  postOffices?: string[];
+  code?: string;
+  error?: string;
 }
 
-function formatLocationLabel(
-  locality: string,
-  city: string,
-  state: string
-): string {
-  const primary = (locality || city).trim();
-  const shortState = formatStateShort(state);
-  if (primary && shortState && primary.toLowerCase() !== shortState.toLowerCase()) {
-    return `${primary}, ${shortState}`;
+function readStoredLocation(storage: Storage, key: string): DeliveryLocationData | null {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DeliveryLocationData>;
+    if (
+      !parsed ||
+      typeof parsed.pincode !== 'string' ||
+      !isValidIndianPincode(parsed.pincode) ||
+      typeof parsed.locality !== 'string' ||
+      !parsed.locality.trim()
+    ) {
+      return null;
+    }
+    const state = normalizeIndianStateName(parsed.state);
+    const formattedAddress = formatDeliveryLocationDisplay({
+      locality: parsed.locality,
+      district: parsed.district,
+      state,
+      pincode: parsed.pincode,
+      country: parsed.country || 'India',
+    });
+    if (!formattedAddress) return null;
+    return {
+      locality: parsed.locality.trim(),
+      district: parsed.district?.trim() || undefined,
+      state,
+      pincode: parsed.pincode.trim(),
+      country: 'India',
+      latitude: typeof parsed.latitude === 'number' ? parsed.latitude : undefined,
+      longitude: typeof parsed.longitude === 'number' ? parsed.longitude : undefined,
+      source:
+        parsed.source === 'saved_address' ||
+        parsed.source === 'gps' ||
+        parsed.source === 'manual_pin'
+          ? parsed.source
+          : 'manual_pin',
+      accuracy: typeof parsed.accuracy === 'number' ? parsed.accuracy : undefined,
+      savedAddressId: parsed.savedAddressId,
+      savedAddressLabel: parsed.savedAddressLabel,
+      formattedAddress,
+      updatedAt: parsed.updatedAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
   }
-  return primary || shortState || '';
 }
 
-async function reverseGeocodeCoords(
-  latitude: number,
-  longitude: number
-): Promise<ReverseGeocodeResult | null> {
-  // Primary: BigDataCloud client reverse geocode with explicit GPS latitude & longitude
+function writeStoredLocation(
+  storage: Storage,
+  key: string,
+  data: DeliveryLocationData | null
+): void {
+  try {
+    if (!data) {
+      storage.removeItem(key);
+    } else {
+      storage.setItem(key, JSON.stringify(data));
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+function broadcastLocationSync(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(DELIVERY_LOCATION_SYNC_EVENT));
+  } catch {
+    // Ignore event dispatch errors
+  }
+}
+
+/**
+ * Verifies a 6-digit Indian PIN code via GiftKart's server-side India Post proxy,
+ * falling back to direct India Post API if running on a static-only host.
+ * Never fabricates unknown PIN codes.
+ */
+export async function lookupIndianPincode(rawPin: string): Promise<{
+  ok: boolean;
+  data?: PincodeLookupInfo;
+  errorCode?: LocationErrorCode;
+  errorMessage?: string;
+}> {
+  const cleaned = rawPin.replace(/\D/g, '').trim();
+  if (!isValidIndianPincode(cleaned)) {
+    return {
+      ok: false,
+      errorCode: 'invalid_pin',
+      errorMessage: getLocationErrorMessage('invalid_pin'),
+    };
+  }
+
+  // 1. Primary: Server-side rate-limited & cached endpoint
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 7000);
-    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
-      String(latitude)
-    )}&longitude=${encodeURIComponent(String(longitude))}&localityLanguage=en`;
-    const res = await fetch(url, { signal: controller.signal });
+    const timer = window.setTimeout(() => controller.abort(), 7500);
+    const res = await fetch(`/api/location/pincode/${encodeURIComponent(cleaned)}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
     window.clearTimeout(timer);
 
-    if (res.ok) {
-      const data = (await res.json()) as {
-        city?: string;
-        locality?: string;
-        principalSubdivision?: string;
-        postcode?: string;
-      };
-      const locality = (data.locality ?? '').trim();
-      const city = (data.city ?? '').trim();
-      const state = (data.principalSubdivision ?? '').trim();
-      const postcode = (data.postcode ?? '').trim();
-      const label = formatLocationLabel(locality, city, state);
-      if (label) {
-        return { label, city, locality, state, postcode };
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const payload = (await res.json()) as ApiPincodeResult;
+      if (res.ok && payload.locality && payload.state && payload.pincode) {
+        const state = normalizeIndianStateName(payload.state);
+        return {
+          ok: true,
+          data: {
+            locality: payload.locality.trim(),
+            district: payload.district?.trim() || undefined,
+            state,
+            pincode: cleaned,
+            country: 'India',
+            formattedAddress: formatDeliveryLocationDisplay({
+              locality: payload.locality,
+              district: payload.district,
+              state,
+              pincode: cleaned,
+              country: 'India',
+            }),
+            postOffices: Array.isArray(payload.postOffices) ? payload.postOffices : undefined,
+          },
+        };
+      }
+      if (res.status === 404 || payload.code === 'PIN_NOT_FOUND') {
+        return {
+          ok: false,
+          errorCode: 'pin_not_found',
+          errorMessage: getLocationErrorMessage('pin_not_found'),
+        };
+      }
+      if (res.status === 400 || payload.code === 'INVALID_PIN') {
+        return {
+          ok: false,
+          errorCode: 'invalid_pin',
+          errorMessage: getLocationErrorMessage('invalid_pin'),
+        };
       }
     }
   } catch {
-    // Fall through to secondary reverse geocoder
+    // Fall through to direct India Post lookup for static hosting environments
   }
 
-  // Backup: OpenStreetMap Nominatim reverse geocoding using the exact GPS coordinates
+  // 2. Fallback: Direct official India Post API
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 7000);
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+    const res = await fetch(`https://api.postalpincode.in/pincode/${cleaned}`, {
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+
+    if (res.ok) {
+      const raw = (await res.json()) as Array<{
+        Status?: string;
+        PostOffice?: Array<{
+          Name?: string;
+          District?: string;
+          State?: string;
+          BranchType?: string;
+          DeliveryStatus?: string;
+        }> | null;
+      }>;
+      const entry = Array.isArray(raw) ? raw[0] : null;
+      const offices = Array.isArray(entry?.PostOffice) ? entry.PostOffice : [];
+
+      if (entry?.Status === 'Success' && offices.length > 0) {
+        const preferred =
+          offices.find(
+            (po) =>
+              po.DeliveryStatus === 'Delivery' &&
+              (po.BranchType === 'Sub Post Office' || po.BranchType === 'Head Post Office')
+          ) ??
+          offices.find((po) => po.DeliveryStatus === 'Delivery') ??
+          offices[0];
+
+        const known = VERIFIED_FALLBACK_PIN_DIRECTORY[cleaned];
+        const names = Array.from(
+          new Set(offices.map((o) => String(o.Name || '').trim()).filter(Boolean))
+        );
+        const locality =
+          (known && names.some((n) => n.toLowerCase() === known.locality.toLowerCase())
+            ? known.locality
+            : String(preferred?.Name || '').trim()) ||
+          String(preferred?.District || '').trim();
+        const district = String(preferred?.District || '').trim();
+        const state = normalizeIndianStateName(preferred?.State);
+
+        if (locality && state) {
+          return {
+            ok: true,
+            data: {
+              locality,
+              district: district || undefined,
+              state,
+              pincode: cleaned,
+              country: 'India',
+              formattedAddress: formatDeliveryLocationDisplay({
+                locality,
+                district,
+                state,
+                pincode: cleaned,
+                country: 'India',
+              }),
+              postOffices: names,
+            },
+          };
+        }
+      }
+
+      if (entry?.Status === 'Error' || entry?.Status === '404') {
+        return {
+          ok: false,
+          errorCode: 'pin_not_found',
+          errorMessage: getLocationErrorMessage('pin_not_found'),
+        };
+      }
+    }
+  } catch {
+    // Only use verified exact local directory when API is unreachable
+    const fallback = VERIFIED_FALLBACK_PIN_DIRECTORY[cleaned];
+    if (fallback) {
+      return {
+        ok: true,
+        data: {
+          locality: fallback.locality,
+          district: fallback.district,
+          state: fallback.state,
+          pincode: cleaned,
+          country: 'India',
+          formattedAddress: formatDeliveryLocationDisplay({
+            locality: fallback.locality,
+            district: fallback.district,
+            state: fallback.state,
+            pincode: cleaned,
+            country: 'India',
+          }),
+          postOffices: [fallback.locality],
+        },
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    errorCode: 'pin_not_found',
+    errorMessage: getLocationErrorMessage('pin_not_found'),
+  };
+}
+
+/**
+ * Reverse geocodes verified high-accuracy GPS coordinates via GiftKart's server proxy
+ * (with strict distance check + India Post PIN cross-verification), falling back safely
+ * to direct Nominatim (zoom=18) + distance & India Post check on static hosts.
+ * NEVER uses coarse IP fallback or guesses PIN codes from district/city names.
+ */
+async function reverseGeocodeVerifiedCoords(
+  latitude: number,
+  longitude: number,
+  accuracyMeters: number
+): Promise<DeliveryLocationData | null> {
+  // 1. Primary: Server-side verified reverse geocode endpoint
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 9000);
+    const url = `/api/location/reverse?lat=${encodeURIComponent(
       String(latitude)
-    )}&lon=${encodeURIComponent(String(longitude))}`;
+    )}&lon=${encodeURIComponent(String(longitude))}&accuracy=${encodeURIComponent(
+      String(Math.round(accuracyMeters))
+    )}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
     window.clearTimeout(timer);
 
-    if (res.ok) {
-      const data = (await res.json()) as {
-        address?: {
-          suburb?: string;
-          village?: string;
-          town?: string;
-          city?: string;
-          county?: string;
-          state?: string;
-          postcode?: string;
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = (await res.json()) as ApiReverseResult;
+      if (
+        res.ok &&
+        data.locality &&
+        data.state &&
+        data.pincode &&
+        isValidIndianPincode(data.pincode)
+      ) {
+        const state = normalizeIndianStateName(data.state);
+        const formattedAddress = formatDeliveryLocationDisplay({
+          locality: data.locality,
+          district: data.district,
+          state,
+          pincode: data.pincode,
+          country: 'India',
+        });
+        return {
+          locality: data.locality.trim(),
+          district: data.district?.trim() || undefined,
+          state,
+          pincode: data.pincode.trim(),
+          country: 'India',
+          latitude,
+          longitude,
+          source: 'gps',
+          accuracy: Math.round(accuracyMeters),
+          formattedAddress,
+          updatedAt: new Date().toISOString(),
         };
-      };
-      const addr = data.address ?? {};
-      const locality = (
-        addr.suburb ||
-        addr.village ||
-        addr.town ||
-        addr.city ||
-        addr.county ||
-        ''
-      ).trim();
-      const city = (addr.city || addr.town || addr.village || '').trim();
-      const state = (addr.state ?? '').trim();
-      const postcode = (addr.postcode ?? '').trim();
-      const label = formatLocationLabel(locality, city, state);
-      if (label) {
-        return { label, city, locality, state, postcode };
+      }
+      // Server actively rejected due to mismatch or unverified PIN — do NOT override with weaker source
+      if (res.status === 422 || res.status === 400) {
+        return null;
       }
     }
   } catch {
-    // Silently fail without faking any location
+    // Fall through to direct Nominatim + India Post verification for static-only hosting
+  }
+
+  // 2. Fallback for static deployments: Direct Nominatim zoom=18 with strict distance & PIN check
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      String(latitude)
+    )}&lon=${encodeURIComponent(String(longitude))}&zoom=18&addressdetails=1&accept-language=en`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    window.clearTimeout(timer);
+
+    if (!res.ok) return null;
+    const nom = (await res.json()) as {
+      lat?: string;
+      lon?: string;
+      address?: {
+        village?: string;
+        hamlet?: string;
+        suburb?: string;
+        neighbourhood?: string;
+        town?: string;
+        city_district?: string;
+        city?: string;
+        state_district?: string;
+        county?: string;
+        state?: string;
+        postcode?: string;
+      };
+    };
+
+    const resLat = Number(nom?.lat);
+    const resLon = Number(nom?.lon);
+    if (Number.isFinite(resLat) && Number.isFinite(resLon)) {
+      const dist = haversineDistanceMeters(latitude, longitude, resLat, resLon);
+      if (dist > MAX_REVERSE_GEOCODE_DISTANCE_METERS) {
+        return null;
+      }
+    }
+
+    const addr = nom?.address ?? {};
+    const pincode = extractValidSixDigitPin(addr.postcode);
+    if (!pincode || !isValidIndianPincode(pincode)) {
+      return null;
+    }
+
+    const rawLocality = (
+      addr.village ||
+      addr.hamlet ||
+      addr.suburb ||
+      addr.neighbourhood ||
+      addr.town ||
+      addr.city_district ||
+      addr.city ||
+      ''
+    ).trim();
+    const rawState = normalizeIndianStateName(addr.state);
+    if (!rawState) return null;
+
+    // Cross-verify PIN with India Post to prevent mismatched state/region and resolve exact locality
+    const pinVerified = await lookupIndianPincode(pincode);
+    if (pinVerified.ok && pinVerified.data) {
+      const postState = pinVerified.data.state.toLowerCase();
+      const geoState = rawState.toLowerCase();
+      if (postState && geoState && !postState.includes(geoState) && !geoState.includes(postState)) {
+        return null;
+      }
+      const locality = rawLocality || pinVerified.data.locality;
+      const state = pinVerified.data.state || rawState;
+      if (!locality) return null;
+      return {
+        locality,
+        district: pinVerified.data.district || (addr.state_district || addr.county || '').trim() || undefined,
+        state,
+        pincode,
+        country: 'India',
+        latitude,
+        longitude,
+        source: 'gps',
+        accuracy: Math.round(accuracyMeters),
+        formattedAddress: formatDeliveryLocationDisplay({
+          locality,
+          district: pinVerified.data.district,
+          state,
+          pincode,
+          country: 'India',
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+  } catch {
+    return null;
   }
 
   return null;
 }
 
-export function formatZoneLabel(zone: DeliveryZone): string {
-  const shortState = formatStateShort(zone.state);
-  return shortState ? `${zone.name.trim()}, ${shortState}` : zone.name.trim();
-}
-
-export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
-  const [locationLabel, setLocationLabel] = useState<string | null>(() => {
-    try {
-      const manual = window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)?.trim();
-      if (manual) return manual;
-      const sessionDetected = window.sessionStorage
-        .getItem(SESSION_DETECTED_KEY)
-        ?.trim();
-      if (sessionDetected) return sessionDetected;
-    } catch {
-      // Ignore storage access errors
-    }
-    return null;
-  });
-
-  const [locationPincode, setLocationPincode] = useState<string | null>(() => {
-    try {
-      const manualPin = extractValidSixDigitPin(
-        window.localStorage.getItem(MANUAL_PIN_STORAGE_KEY)
-      );
-      if (manualPin) return manualPin;
-      const manualFromLabel = extractValidSixDigitPin(
-        window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)
-      );
-      if (manualFromLabel) return manualFromLabel;
-      const detectedPin = extractValidSixDigitPin(
-        window.sessionStorage.getItem(SESSION_DETECTED_PIN_KEY)
-      );
-      if (detectedPin) return detectedPin;
-    } catch {
-      // Ignore storage access errors
-    }
-    return null;
-  });
-
-  const [status, setStatus] = useState<DeliveryLocationStatus>(() => {
-    try {
-      if (window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)?.trim()) {
-        return 'manual';
-      }
-      if (window.sessionStorage.getItem(SESSION_DETECTED_KEY)?.trim()) {
-        return 'detected';
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-    return 'idle';
-  });
-
-  const inFlightRef = useRef(false);
-
-  const requestCurrentLocation = useCallback((isManualTrigger = false) => {
-    if (inFlightRef.current) return;
+/**
+ * Acquires a high-accuracy GPS reading targeting 50-200m precision.
+ * Refines coarse initial fixes for up to 5.5s via watchPosition and rejects fixes > 1500m.
+ */
+function acquireHighAccuracyGps(): Promise<
+  | { ok: true; position: GeolocationPosition }
+  | { ok: false; errorCode: LocationErrorCode; accuracy?: number }
+> {
+  return new Promise((resolve) => {
     if (
       typeof window === 'undefined' ||
       !('geolocation' in navigator) ||
       !window.isSecureContext
     ) {
-      setStatus('unavailable');
+      resolve({ ok: false, errorCode: 'gps_unavailable' });
       return;
     }
 
+    let settled = false;
+    let bestPosition: GeolocationPosition | null = null;
+    let watchId: number | null = null;
+    let refineTimer: number | null = null;
+    let hardTimeout: number | null = null;
+
+    const cleanup = () => {
+      if (watchId !== null) {
+        try {
+          navigator.geolocation.clearWatch(watchId);
+        } catch {
+          // Ignore clearWatch errors
+        }
+        watchId = null;
+      }
+      if (refineTimer !== null) {
+        window.clearTimeout(refineTimer);
+        refineTimer = null;
+      }
+      if (hardTimeout !== null) {
+        window.clearTimeout(hardTimeout);
+        hardTimeout = null;
+      }
+    };
+
+    const finishWithBest = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+
+      if (!bestPosition) {
+        resolve({ ok: false, errorCode: 'timeout' });
+        return;
+      }
+
+      const acc = bestPosition.coords.accuracy;
+      if (
+        !Number.isFinite(acc) ||
+        acc <= 0 ||
+        acc > MAX_ACCEPTABLE_GPS_ACCURACY_METERS
+      ) {
+        resolve({
+          ok: false,
+          errorCode: 'accuracy_too_low',
+          accuracy: Number.isFinite(acc) ? acc : undefined,
+        });
+        return;
+      }
+
+      resolve({ ok: true, position: bestPosition });
+    };
+
+    // Overall safety timeout (13s)
+    hardTimeout = window.setTimeout(() => {
+      finishWithBest();
+    }, 13000);
+
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (settled) return;
+        const acc = pos.coords.accuracy;
+        if (!bestPosition || acc < bestPosition.coords.accuracy) {
+          bestPosition = pos;
+        }
+
+        // Achieved ideal 50-200m high-precision GPS lock — return immediately
+        if (Number.isFinite(acc) && acc > 0 && acc <= TARGET_HIGH_GPS_ACCURACY_METERS) {
+          finishWithBest();
+          return;
+        }
+
+        // Otherwise allow a brief refinement window (5.5s) for GPS satellites to tighten accuracy
+        if (refineTimer === null) {
+          refineTimer = window.setTimeout(() => {
+            finishWithBest();
+          }, 5500);
+        }
+      },
+      (err) => {
+        if (settled) return;
+        if (bestPosition) {
+          finishWithBest();
+          return;
+        }
+        settled = true;
+        cleanup();
+        if (err.code === err.PERMISSION_DENIED) {
+          resolve({ ok: false, errorCode: 'permission_denied' });
+        } else if (err.code === err.TIMEOUT) {
+          resolve({ ok: false, errorCode: 'timeout' });
+        } else {
+          resolve({ ok: false, errorCode: 'gps_unavailable' });
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 0,
+      }
+    );
+  });
+}
+
+export function formatZoneLabel(zone: DeliveryZone): string {
+  const state = normalizeIndianStateName(zone.state);
+  return state ? `${zone.name.trim()}, ${state}` : zone.name.trim();
+}
+
+export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
+  const { customerAccount, isAuthReady } = useAuth();
+  const { data: savedAddresses, isLoading: isSavedAddressesLoading } =
+    useSavedAddresses(customerAccount?.id);
+
+  const selectedSavedKey = customerAccount?.id
+    ? `${STORAGE_SELECTED_SAVED_ADDR_PREFIX}${customerAccount.id}`
+    : '';
+
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string | null>(() => {
+    if (!selectedSavedKey) return null;
+    try {
+      return window.localStorage.getItem(selectedSavedKey) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [manualLocation, setManualLocation] = useState<DeliveryLocationData | null>(() =>
+    typeof window !== 'undefined'
+      ? readStoredLocation(window.localStorage, STORAGE_MANUAL_LOCATION_KEY)
+      : null
+  );
+
+  const [gpsLocation, setGpsLocation] = useState<DeliveryLocationData | null>(() =>
+    typeof window !== 'undefined'
+      ? readStoredLocation(window.sessionStorage, STORAGE_GPS_LOCATION_KEY)
+      : null
+  );
+
+  const [activeOverrideSource, setActiveOverrideSource] = useState<'manual_pin' | 'gps' | ''>(() => {
+    try {
+      const val = window.sessionStorage.getItem(STORAGE_ACTIVE_OVERRIDE_KEY);
+      return val === 'manual_pin' || val === 'gps' ? val : '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [detectingGps, setDetectingGps] = useState(false);
+  const [errorCode, setErrorCode] = useState<LocationErrorCode | null>(null);
+  const [lastGpsAccuracy, setLastGpsAccuracy] = useState<number | undefined>(undefined);
+  const inFlightRef = useRef(false);
+
+  // Sync selectedSavedAddressId whenever signed-in customer changes
+  useEffect(() => {
+    if (!selectedSavedKey) {
+      setSelectedSavedAddressId(null);
+      return;
+    }
+    try {
+      setSelectedSavedAddressId(window.localStorage.getItem(selectedSavedKey) || null);
+    } catch {
+      setSelectedSavedAddressId(null);
+    }
+  }, [selectedSavedKey]);
+
+  // Listen to cross-component location sync events so Home, Header, and Product Page stay identical
+  useEffect(() => {
+    function handleSync() {
+      setManualLocation(readStoredLocation(window.localStorage, STORAGE_MANUAL_LOCATION_KEY));
+      setGpsLocation(readStoredLocation(window.sessionStorage, STORAGE_GPS_LOCATION_KEY));
+      try {
+        const override = window.sessionStorage.getItem(STORAGE_ACTIVE_OVERRIDE_KEY);
+        setActiveOverrideSource(
+          override === 'manual_pin' || override === 'gps' ? override : ''
+        );
+        if (selectedSavedKey) {
+          setSelectedSavedAddressId(window.localStorage.getItem(selectedSavedKey) || null);
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+
+    window.addEventListener(DELIVERY_LOCATION_SYNC_EVENT, handleSync);
+    window.addEventListener('storage', handleSync);
+    return () => {
+      window.removeEventListener(DELIVERY_LOCATION_SYNC_EVENT, handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, [selectedSavedKey]);
+
+  // Priority 1 Candidate: Existing Saved Delivery Addresses for logged-in customer
+  const validSavedAddressEntries = useMemo(() => {
+    if (!customerAccount) return [] as Array<{ address: SavedAddress; location: DeliveryLocationData }>;
+    return savedAddresses
+      .map((address) => {
+        const loc = buildLocationFromSavedAddress(address);
+        return loc ? { address, location: loc } : null;
+      })
+      .filter(
+        (entry): entry is { address: SavedAddress; location: DeliveryLocationData } =>
+          Boolean(entry)
+      );
+  }, [customerAccount, savedAddresses]);
+
+  const preferredSavedLocation = useMemo<DeliveryLocationData | null>(() => {
+    if (validSavedAddressEntries.length === 0) return null;
+
+    // 1. Default Delivery Address (Priority 1 primary rule)
+    const defaultEntry = validSavedAddressEntries.find((e) => e.address.isDefault);
+    // 2. Customer's explicitly selected saved address (if chosen by user)
+    const selectedEntry = selectedSavedAddressId
+      ? validSavedAddressEntries.find((e) => e.address.id === selectedSavedAddressId)
+      : undefined;
+
+    if (selectedEntry) return selectedEntry.location;
+    if (defaultEntry) return defaultEntry.location;
+    // 3. Most recently created saved address
+    return validSavedAddressEntries[0].location;
+  }, [validSavedAddressEntries, selectedSavedAddressId]);
+
+  // Strict 3-Tier Location Resolution:
+  // Priority 1: Saved Address (unless user explicitly entered a manual PIN or explicitly requested GPS)
+  // Priority 2: Verified High-Accuracy GPS Location
+  // Priority 3: Verified Manual PIN Code
+  const location = useMemo<DeliveryLocationData | null>(() => {
+    if (activeOverrideSource === 'manual_pin' && manualLocation) {
+      return manualLocation;
+    }
+    if (activeOverrideSource === 'gps' && gpsLocation) {
+      return gpsLocation;
+    }
+    if (preferredSavedLocation) {
+      return preferredSavedLocation;
+    }
+    if (gpsLocation) {
+      return gpsLocation;
+    }
+    if (manualLocation) {
+      return manualLocation;
+    }
+    return null;
+  }, [activeOverrideSource, preferredSavedLocation, gpsLocation, manualLocation]);
+
+  const status = useMemo<DeliveryLocationStatus>(() => {
+    if (detectingGps) return 'detecting';
+    if (errorCode === 'permission_denied') return 'denied';
+    if (errorCode === 'accuracy_too_low') return 'accuracy_too_low';
+    if (errorCode === 'timeout') return 'timeout';
+    if (errorCode === 'reverse_geocode_failed') return 'reverse_geocode_failed';
+    if (errorCode === 'gps_unavailable') return 'unavailable';
+    if (location?.source === 'saved_address') return 'saved_address';
+    if (location?.source === 'gps') return 'detected';
+    if (location?.source === 'manual_pin') return 'manual';
+    return 'idle';
+  }, [detectingGps, errorCode, location]);
+
+  const requestCurrentLocation = useCallback(async (isManualTrigger = false) => {
+    if (inFlightRef.current) return false;
+    if (
+      typeof window === 'undefined' ||
+      !('geolocation' in navigator) ||
+      !window.isSecureContext
+    ) {
+      setErrorCode('gps_unavailable');
+      return false;
+    }
+
     inFlightRef.current = true;
-    setStatus('detecting');
+    setDetectingGps(true);
+    setErrorCode(null);
+    setLastGpsAccuracy(undefined);
 
     try {
-      window.sessionStorage.setItem(SESSION_PROMPTED_KEY, '1');
+      window.localStorage.setItem(STORAGE_GPS_AUTO_PROMPTED_KEY, '1');
     } catch {
       // Ignore storage errors
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        void reverseGeocodeCoords(latitude, longitude).then((resolved) => {
-          inFlightRef.current = false;
-          if (resolved?.label) {
-            const validPin = extractValidSixDigitPin(resolved.postcode);
-            setLocationLabel(resolved.label);
-            setLocationPincode(validPin);
-            setStatus('detected');
-            try {
-              window.sessionStorage.setItem(SESSION_DETECTED_KEY, resolved.label);
-              if (validPin) {
-                window.sessionStorage.setItem(SESSION_DETECTED_PIN_KEY, validPin);
-              } else {
-                window.sessionStorage.removeItem(SESSION_DETECTED_PIN_KEY);
-              }
-              if (isManualTrigger) {
-                window.localStorage.removeItem(MANUAL_CITY_STORAGE_KEY);
-                window.localStorage.removeItem(MANUAL_PIN_STORAGE_KEY);
-              }
-            } catch {
-              // Ignore storage errors
-            }
-          } else {
-            setStatus('unavailable');
-          }
-        });
-      },
-      (err) => {
-        inFlightRef.current = false;
-        if (err.code === err.PERMISSION_DENIED) {
-          setStatus('denied');
-        } else {
-          setStatus('unavailable');
-        }
-      },
-      {
-        enableHighAccuracy: false,
-        timeout: 10000,
-        maximumAge: 5 * 60 * 1000,
+    const gpsResult = await acquireHighAccuracyGps();
+    if (!gpsResult.ok) {
+      inFlightRef.current = false;
+      setDetectingGps(false);
+      setErrorCode(gpsResult.errorCode);
+      setLastGpsAccuracy(gpsResult.accuracy);
+      return false;
+    }
+
+    const { latitude, longitude, accuracy } = gpsResult.position.coords;
+    setLastGpsAccuracy(Math.round(accuracy));
+
+    const verified = await reverseGeocodeVerifiedCoords(latitude, longitude, accuracy);
+    inFlightRef.current = false;
+    setDetectingGps(false);
+
+    if (!verified) {
+      setErrorCode('reverse_geocode_failed');
+      return false;
+    }
+
+    setErrorCode(null);
+    setGpsLocation(verified);
+    writeStoredLocation(window.sessionStorage, STORAGE_GPS_LOCATION_KEY, verified);
+    if (isManualTrigger) {
+      setActiveOverrideSource('gps');
+      try {
+        window.sessionStorage.setItem(STORAGE_ACTIVE_OVERRIDE_KEY, 'gps');
+      } catch {
+        // Ignore storage errors
       }
-    );
+    }
+    broadcastLocationSync();
+    return true;
   }, []);
 
-  // Automatically trigger browser's official Geolocation permission once on Homepage load
+  // Priority 2 Auto-Trigger Rule:
+  // - NEVER auto-requests GPS when customer has a Saved Address (Priority 1 wins!)
+  // - NEVER re-prompts on every website open (checks persistent STORAGE_GPS_AUTO_PROMPTED_KEY)
+  // - NEVER overwrites an existing manual PIN or already-detected GPS location
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
@@ -277,31 +826,21 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
     ) {
       return;
     }
+    if (!isAuthReady) return;
+    if (customerAccount && isSavedAddressesLoading) return;
+    if (preferredSavedLocation || gpsLocation || manualLocation) return;
 
-    let hasManualSelection = false;
-    let hasSessionDetected = false;
-    let alreadyPromptedThisSession = false;
-
+    let alreadyPrompted = false;
     try {
-      hasManualSelection = Boolean(
-        window.localStorage.getItem(MANUAL_CITY_STORAGE_KEY)?.trim()
-      );
-      hasSessionDetected = Boolean(
-        window.sessionStorage.getItem(SESSION_DETECTED_KEY)?.trim()
-      );
-      alreadyPromptedThisSession =
-        window.sessionStorage.getItem(SESSION_PROMPTED_KEY) === '1';
+      alreadyPrompted =
+        window.localStorage.getItem(STORAGE_GPS_AUTO_PROMPTED_KEY) === '1';
     } catch {
       // Ignore storage errors
     }
 
-    if (hasManualSelection || hasSessionDetected) {
-      return;
-    }
-
     let cancelled = false;
 
-    const triggerIfAllowed = async () => {
+    const autoCheckIfAllowed = async () => {
       try {
         if ('permissions' in navigator && navigator.permissions?.query) {
           const perm = await navigator.permissions.query({
@@ -309,49 +848,136 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
           });
           if (cancelled) return;
           if (perm.state === 'denied') {
-            setStatus('denied');
+            setErrorCode('permission_denied');
             return;
           }
+          // If permission is already granted and no Saved/Manual location exists, silently fetch accurate GPS
           if (perm.state === 'granted') {
-            requestCurrentLocation(false);
+            void requestCurrentLocation(false);
             return;
           }
         }
       } catch {
-        // Safari/iOS may not support permissions.query for geolocation — proceed safely
+        // Safari/iOS may not support permissions.query — proceed carefully
       }
 
-      if (!cancelled && !alreadyPromptedThisSession) {
-        requestCurrentLocation(false);
+      // Ask at most once if user has no saved address and hasn't been prompted before
+      if (!cancelled && !alreadyPrompted) {
+        void requestCurrentLocation(false);
       }
     };
 
-    void triggerIfAllowed();
-
+    void autoCheckIfAllowed();
     return () => {
       cancelled = true;
     };
-  }, [requestCurrentLocation]);
+  }, [
+    isAuthReady,
+    customerAccount,
+    isSavedAddressesLoading,
+    preferredSavedLocation,
+    gpsLocation,
+    manualLocation,
+    requestCurrentLocation,
+  ]);
 
-  const selectManualLocation = useCallback((label: string, explicitPincode?: string) => {
-    const cleaned = label.trim();
-    if (!cleaned) return;
-    const validPin =
-      extractValidSixDigitPin(explicitPincode) ?? extractValidSixDigitPin(cleaned);
-    setLocationLabel(cleaned);
-    setLocationPincode(validPin);
-    setStatus('manual');
-    try {
-      window.localStorage.setItem(MANUAL_CITY_STORAGE_KEY, cleaned);
-      if (validPin) {
-        window.localStorage.setItem(MANUAL_PIN_STORAGE_KEY, validPin);
-      } else {
-        window.localStorage.removeItem(MANUAL_PIN_STORAGE_KEY);
+  const selectSavedAddress = useCallback(
+    (address: SavedAddress) => {
+      const built = buildLocationFromSavedAddress(address);
+      if (!built) return false;
+      setErrorCode(null);
+      setSelectedSavedAddressId(address.id);
+      setActiveOverrideSource('');
+      try {
+        if (selectedSavedKey) {
+          window.localStorage.setItem(selectedSavedKey, address.id);
+        }
+        window.sessionStorage.removeItem(STORAGE_ACTIVE_OVERRIDE_KEY);
+      } catch {
+        // Ignore storage errors
       }
+      broadcastLocationSync();
+      return true;
+    },
+    [selectedSavedKey]
+  );
+
+  const confirmManualPincode = useCallback((info: PincodeLookupInfo) => {
+    if (!isValidIndianPincode(info.pincode)) return false;
+    const state = normalizeIndianStateName(info.state);
+    const data: DeliveryLocationData = {
+      locality: info.locality.trim(),
+      district: info.district?.trim() || undefined,
+      state,
+      pincode: info.pincode.trim(),
+      country: 'India',
+      source: 'manual_pin',
+      formattedAddress: formatDeliveryLocationDisplay({
+        locality: info.locality,
+        district: info.district,
+        state,
+        pincode: info.pincode,
+        country: 'India',
+      }),
+      updatedAt: new Date().toISOString(),
+    };
+    setErrorCode(null);
+    setManualLocation(data);
+    setActiveOverrideSource('manual_pin');
+    writeStoredLocation(window.localStorage, STORAGE_MANUAL_LOCATION_KEY, data);
+    try {
+      window.sessionStorage.setItem(STORAGE_ACTIVE_OVERRIDE_KEY, 'manual_pin');
     } catch {
       // Ignore storage errors
     }
+    broadcastLocationSync();
+    return true;
   }, []);
+
+  /**
+   * Backward-compatible manual selector that validates and resolves 6-digit Indian PIN codes
+   * into full "Locality, State PIN Code, India" format.
+   */
+  const selectManualLocation = useCallback(
+    async (label: string, explicitPincode?: string) => {
+      const pin =
+        extractValidSixDigitPin(explicitPincode) ?? extractValidSixDigitPin(label);
+      if (!pin || !isValidIndianPincode(pin)) {
+        setErrorCode('invalid_pin');
+        return {
+          ok: false,
+          errorCode: 'invalid_pin' as LocationErrorCode,
+          errorMessage: getLocationErrorMessage('invalid_pin'),
+        };
+      }
+
+      const lookup = await lookupIndianPincode(pin);
+      if (!lookup.ok || !lookup.data) {
+        setErrorCode(lookup.errorCode ?? 'pin_not_found');
+        return lookup;
+      }
+
+      confirmManualPincode(lookup.data);
+      return lookup;
+    },
+    [confirmManualPincode]
+  );
+
+  const clearError = useCallback(() => {
+    setErrorCode(null);
+  }, []);
+
+  const locationLabel = location?.formattedAddress ?? null;
+  const locationPincode = location?.pincode ?? null;
+  const errorMessage = useMemo(
+    () => getLocationErrorMessage(errorCode, lastGpsAccuracy),
+    [errorCode, lastGpsAccuracy]
+  );
+
+  const serviceability = useMemo(
+    () => evaluatePincodeServiceability(locationPincode, deliveryZones),
+    [locationPincode, deliveryZones]
+  );
 
   const activeZoneOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -368,8 +994,11 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
   }, [deliveryZones]);
 
   const matchedZone = useMemo(() => {
-    if (!locationLabel || !deliveryZones?.length) return null;
-    const normalized = locationLabel.toLowerCase();
+    if (!location || !deliveryZones?.length) return null;
+    if (serviceability.isExpressLocal) {
+      return deliveryZones.find((zone) => zone.isActive) ?? null;
+    }
+    const normalized = location.formattedAddress.toLowerCase();
     return (
       deliveryZones.find((zone) => {
         if (!zone.isActive) return false;
@@ -377,15 +1006,25 @@ export function useDeliveryLocation(deliveryZones?: DeliveryZone[]) {
         return Boolean(zoneName && normalized.includes(zoneName));
       }) ?? null
     );
-  }, [deliveryZones, locationLabel]);
+  }, [deliveryZones, location, serviceability.isExpressLocal]);
 
   return {
+    location,
     locationLabel,
     locationPincode,
     status,
+    errorCode,
+    errorMessage,
+    lastGpsAccuracy,
+    serviceability,
     matchedZone,
     activeZoneOptions,
+    savedAddressEntries: validSavedAddressEntries,
     requestCurrentLocation,
+    lookupManualPincode: lookupIndianPincode,
+    confirmManualPincode,
+    selectSavedAddress,
     selectManualLocation,
+    clearError,
   };
 }

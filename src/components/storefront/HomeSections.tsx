@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ChevronDown, Flame, LocateFixed, MapPin } from 'lucide-react';
+import { ArrowRight, ChevronDown, Flame, MapPin } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { ProductImage } from '../ui/ProductImage';
+import { DeliveryLocationEditorPanel } from './DeliveryLocationEditorPanel';
 import {
   useCategories,
   useProducts,
@@ -16,17 +17,22 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 
 /* ============================================================================
- * 0. DESKTOP DELIVERY LOCATION BAR (Automatic Official Browser Geolocation)
+ * 0. DESKTOP DELIVERY LOCATION BAR (Priority 1 Saved / 2 GPS / 3 Manual PIN)
  * ========================================================================== */
 export function DesktopDeliveryLocationBar() {
   const { data: settings } = useStoreSettings();
   const {
+    location: deliveryLocation,
     locationLabel,
     status,
-    matchedZone,
-    activeZoneOptions,
+    errorCode,
+    errorMessage,
+    serviceability,
+    savedAddressEntries,
     requestCurrentLocation,
-    selectManualLocation,
+    lookupManualPincode,
+    confirmManualPincode,
+    selectSavedAddress,
   } = useDeliveryLocation(settings?.deliveryZones);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -59,7 +65,7 @@ export function DesktopDeliveryLocationBar() {
                 ? 'Detecting location...'
                 : locationLabel || 'Select Location'}
             </span>
-            {matchedZone && (
+            {serviceability.serviceable && (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                 Delivery Available
               </span>
@@ -72,51 +78,20 @@ export function DesktopDeliveryLocationBar() {
           </button>
 
           {dropdownOpen && (
-            <div className="absolute left-0 top-full z-30 mt-1 w-64 rounded-xl border border-[#EBD8FF] bg-white p-2 shadow-lg shadow-[#2B0B4E]/10">
-              <button
-                type="button"
-                onClick={() => {
-                  requestCurrentLocation(true);
-                  setDropdownOpen(false);
-                }}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#6A11CB] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#550DA8]"
-              >
-                <LocateFixed className="h-3.5 w-3.5" />
-                <span>
-                  {status === 'detecting'
-                    ? 'Detecting...'
-                    : 'Use Current Location'}
-                </span>
-              </button>
-
-              {activeZoneOptions.length > 0 && (
-                <div className="mt-2 space-y-1 border-t border-[#F2E8FF] pt-2">
-                  {activeZoneOptions.map((zoneLabel) => {
-                    const active = zoneLabel === locationLabel;
-                    return (
-                      <button
-                        key={zoneLabel}
-                        type="button"
-                        onClick={() => {
-                          selectManualLocation(zoneLabel);
-                          setDropdownOpen(false);
-                        }}
-                        className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
-                          active
-                            ? 'bg-[#F5ECFF] text-[#6A11CB]'
-                            : 'text-[#2B0B4E] hover:bg-[#FAF5FF]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
-                          <span>{zoneLabel}</span>
-                        </span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#6A11CB]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            <div className="absolute left-0 top-full z-30 mt-1 w-80 rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-xl shadow-[#2B0B4E]/12">
+              <DeliveryLocationEditorPanel
+                compact
+                currentLocation={deliveryLocation}
+                status={status}
+                errorCode={errorCode}
+                errorMessage={errorMessage}
+                savedAddressEntries={savedAddressEntries}
+                onRequestGps={() => requestCurrentLocation(true)}
+                onLookupPincode={lookupManualPincode}
+                onConfirmPincode={confirmManualPincode}
+                onSelectSavedAddress={selectSavedAddress}
+                onApplied={() => setDropdownOpen(false)}
+              />
             </div>
           )}
         </div>

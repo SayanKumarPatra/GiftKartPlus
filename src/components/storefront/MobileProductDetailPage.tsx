@@ -9,7 +9,6 @@ import {
   ChevronRight,
   FileText,
   Heart,
-  LocateFixed,
   MapPin,
   MessageSquarePlus,
   Pencil,
@@ -28,21 +27,18 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   useCustomerOrders,
   useProductReviews,
-  useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { ProductImage } from '../ui/ProductImage';
 import { formatInr } from '../../utils/format';
 import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
-import {
-  calculateEstimatedDeliveryByPin,
-  extractValidSixDigitPin,
-} from '../../utils/deliveryEstimate';
+import { calculateEstimatedDeliveryByPin } from '../../utils/deliveryEstimate';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode } from '../../i18n/translations';
 import { openProductShare } from './ProductShareModal';
 import { ProductReviewModal, type ReviewModalTarget } from './ProductReviewModal';
+import { DeliveryLocationEditorPanel } from './DeliveryLocationEditorPanel';
 
 interface MobileProductDetailPageProps {
   product: Product;
@@ -122,15 +118,21 @@ export function MobileProductDetailPage({
     customerAccount?.id,
     customerAccount?.email
   );
-  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
 
-  // Existing delivery location hook
+  // Accurate 3-tier delivery location hook (Priority 1: Saved Address -> 2: GPS -> 3: Manual PIN)
   const {
+    location: deliveryLocation,
     locationLabel,
     locationPincode,
     status: locationStatus,
+    errorCode: locationErrorCode,
+    errorMessage: locationErrorMessage,
+    serviceability,
+    savedAddressEntries,
     requestCurrentLocation,
-    selectManualLocation,
+    lookupManualPincode,
+    confirmManualPincode,
+    selectSavedAddress,
   } = useDeliveryLocation(settings?.deliveryZones);
 
   const displayName = localizeEntity(product.name, 'name', product.translations);
@@ -157,8 +159,6 @@ export function MobileProductDetailPage({
 
   // Delivery location edit modal state
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
-  const [manualLocationInput, setManualLocationInput] = useState('');
-  const [manualLocationError, setManualLocationError] = useState('');
 
   // Review write modal & image lightbox state
   const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
@@ -282,36 +282,11 @@ export function MobileProductDetailPage({
     : 0;
 
   // Delivery PIN code & Estimated Delivery Date (strictly 6-digit PIN based; never guesses)
-  const defaultSavedAddress = useMemo(
-    () => savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null,
-    [savedAddresses]
-  );
-
-  const resolvedPincode = useMemo(
-    () =>
-      locationPincode ??
-      extractValidSixDigitPin(locationLabel) ??
-      extractValidSixDigitPin(defaultSavedAddress?.pincode) ??
-      null,
-    [locationPincode, locationLabel, defaultSavedAddress]
-  );
+  const resolvedPincode = locationPincode;
 
   const deliveryEstimate = useMemo(
     () => calculateEstimatedDeliveryByPin(resolvedPincode, getDateLocale(language)),
     [resolvedPincode, language]
-  );
-
-  const savedAddressesWithPin = useMemo(
-    () =>
-      savedAddresses
-        .map((addr) => ({
-          addr,
-          validPin: extractValidSixDigitPin(addr.pincode),
-        }))
-        .filter((entry): entry is { addr: (typeof savedAddresses)[number]; validPin: string } =>
-          Boolean(entry.validPin)
-        ),
-    [savedAddresses]
   );
 
   const isInCart = useMemo(() => {
@@ -456,26 +431,7 @@ export function MobileProductDetailPage({
   }
 
   function openDeliveryEditor() {
-    setManualLocationInput(resolvedPincode || '');
-    setManualLocationError('');
     setDeliveryModalOpen(true);
-  }
-
-  function handleSaveManualLocation(e: React.FormEvent) {
-    e.preventDefault();
-    const cleaned = manualLocationInput.replace(/\D/g, '').trim();
-    if (!/^\d{6}$/.test(cleaned)) {
-      setManualLocationError('Please enter a valid 6-digit PIN code.');
-      return;
-    }
-    setManualLocationError('');
-    selectManualLocation(cleaned, cleaned);
-    setDeliveryModalOpen(false);
-    pushToast({
-      title: `Delivery PIN updated to ${cleaned}`,
-      variant: 'success',
-      compact: true,
-    });
   }
 
   function handleOpenReviewsFromSummary() {
@@ -792,34 +748,42 @@ export function MobileProductDetailPage({
             </button>
           </div>
 
-          {/* Row 1: Delivery PIN Code */}
+          {/* Row 1: Delivery Location (Locality, State PIN Code, India) */}
           <button
             type="button"
             onClick={openDeliveryEditor}
             className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] py-2 text-left transition-colors active:bg-[#FAF7FE]"
           >
-            <span className="flex min-w-0 items-center gap-2.5 text-[13px]">
+            <span className="flex min-w-0 items-start gap-2.5 text-[13px]">
               <MapPin
-                className="h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2.1]"
+                className="mt-0.5 h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="min-w-0 flex-1">
                 {locationStatus === 'detecting' ? (
                   <span className="font-semibold text-[#6E5B85]">
-                    Detecting location...
+                    Detecting accurate location...
                   </span>
-                ) : resolvedPincode ? (
-                  <>
-                    <span className="font-extrabold text-[#111111] tabular-nums">
-                      PIN {resolvedPincode}
+                ) : locationLabel ? (
+                  <span className="block">
+                    <span className="font-extrabold leading-snug text-[#111111]">
+                      {locationLabel}
                     </span>
-                    <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
-                      Change PIN
+                    <span className="mt-0.5 block text-[11px] font-semibold text-[#6E5B85]">
+                      {deliveryLocation?.source === 'saved_address'
+                        ? `Saved Address${deliveryLocation.savedAddressLabel ? ` (${deliveryLocation.savedAddressLabel})` : ''}`
+                        : deliveryLocation?.source === 'gps'
+                          ? 'Current GPS Location'
+                          : 'Selected PIN Code'}
+                      {' · '}
+                      <span className="text-[#6A11CB] underline underline-offset-2">
+                        Change
+                      </span>
                     </span>
-                  </>
+                  </span>
                 ) : (
                   <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
-                    Enter 6-digit PIN code
+                    Enter 6-digit PIN code or detect location
                   </span>
                 )}
               </span>
@@ -830,30 +794,41 @@ export function MobileProductDetailPage({
             />
           </button>
 
-          {/* Row 2: Estimated Delivery Date (Strictly 6-digit PIN based — never guessed) */}
+          {/* Row 2: Estimated Delivery Date & Serviceability (Strictly 6-digit PIN based — never guessed) */}
           <button
             type="button"
             onClick={openDeliveryEditor}
             className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] pt-2 text-left transition-colors active:bg-[#FAF7FE]"
           >
-            <span className="flex min-w-0 items-center gap-2.5 text-[13px]">
+            <span className="flex min-w-0 items-start gap-2.5 text-[13px]">
               <Truck
-                className="h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2]"
+                className="mt-0.5 h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2]"
                 aria-hidden="true"
               />
               {deliveryEstimate ? (
-                <span className="min-w-0 text-[#222222]">
-                  Estimated delivery by{' '}
-                  <strong className="font-extrabold text-[#111111]">
-                    {deliveryEstimate.formattedDate}
-                  </strong>
-                  <span className="ml-1.5 inline-block rounded bg-[#F4ECFF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
-                    {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[#222222]">
+                    Estimated delivery by{' '}
+                    <strong className="font-extrabold text-[#111111]">
+                      {deliveryEstimate.formattedDate}
+                    </strong>
+                    <span className="ml-1.5 inline-block rounded bg-[#F4ECFF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+                      {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                    </span>
+                  </span>
+                  <span
+                    className={`mt-0.5 block text-[11px] font-semibold ${
+                      isOutOfStock ? 'text-rose-600' : 'text-emerald-700'
+                    }`}
+                  >
+                    {isOutOfStock
+                      ? 'Currently out of stock'
+                      : serviceability.label}
                   </span>
                 </span>
               ) : (
                 <span className="text-[12.5px] font-medium text-[#6E5B85]">
-                  Enter 6-digit PIN code to check estimated delivery
+                  Enter 6-digit PIN code to check estimated delivery & availability
                 </span>
               )}
             </span>
@@ -1343,7 +1318,7 @@ export function MobileProductDetailPage({
       </div>
 
       {/* =====================================================================
-          DELIVERY LOCATION EDIT BOTTOM SHEET (Wired to Existing useDeliveryLocation)
+          DELIVERY LOCATION EDIT BOTTOM SHEET (Priority 1/2/3 Accurate System)
          ===================================================================== */}
       {deliveryModalOpen && (
         <div
@@ -1356,17 +1331,17 @@ export function MobileProductDetailPage({
             className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
             onClick={() => setDeliveryModalOpen(false)}
           />
-          <div className="relative z-10 max-h-[82dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
+          <div className="relative z-10 max-h-[85dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DFCEF5]" />
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-[#6A11CB]" aria-hidden="true" />
                 <h3
                   id="pdp-delivery-sheet-title"
                   className="text-[16px] font-extrabold text-[#111111]"
                 >
-                  Delivery PIN Code
+                  Delivery Location & PIN Code
                 </h3>
               </div>
               <button
@@ -1379,77 +1354,30 @@ export function MobileProductDetailPage({
               </button>
             </div>
 
-            <form onSubmit={handleSaveManualLocation} className="mt-3 flex gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={manualLocationInput}
-                onChange={(e) => {
-                  setManualLocationInput(e.target.value.replace(/\D/g, '').slice(0, 6));
-                  if (manualLocationError) setManualLocationError('');
-                }}
-                placeholder="Enter 6-digit PIN code"
-                aria-label="6-digit delivery PIN code"
-                className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#E6D4FF] bg-[#FAF6FF] px-3 font-mono text-[14px] font-bold tracking-wider text-[#111111] placeholder:font-sans placeholder:text-[13px] placeholder:font-medium placeholder:tracking-normal placeholder:text-[#84729B] focus:border-[#6A11CB] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="h-[42px] shrink-0 whitespace-nowrap rounded-xl bg-[#6A11CB] px-4 text-[13px] font-extrabold text-white active:scale-95"
-              >
-                Check
-              </button>
-            </form>
-
-            {manualLocationError && (
-              <p className="mt-1.5 text-[11.5px] font-semibold text-[#C81E68]">
-                {manualLocationError}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
+            <DeliveryLocationEditorPanel
+              currentLocation={deliveryLocation}
+              status={locationStatus}
+              errorCode={locationErrorCode}
+              errorMessage={locationErrorMessage}
+              savedAddressEntries={savedAddressEntries}
+              onRequestGps={() => requestCurrentLocation(true)}
+              onLookupPincode={lookupManualPincode}
+              onConfirmPincode={confirmManualPincode}
+              onSelectSavedAddress={selectSavedAddress}
+              onApplied={(appliedLabel) => {
                 setDeliveryModalOpen(false);
-                requestCurrentLocation(true);
+                pushToast({
+                  title:
+                    appliedLabel === 'GPS Location'
+                      ? 'Delivery location updated from GPS'
+                      : `Delivery location updated`,
+                  description:
+                    appliedLabel === 'GPS Location' ? undefined : appliedLabel,
+                  variant: 'success',
+                  compact: true,
+                });
               }}
-              className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#DFC4FF] bg-[#FAF5FF] px-4 text-[12.5px] font-extrabold text-[#6A11CB] transition-colors active:bg-[#EFE3FF]"
-            >
-              <LocateFixed className="h-4 w-4 shrink-0" />
-              <span>
-                {locationStatus === 'detecting'
-                  ? 'Detecting Current Location...'
-                  : 'Use Current GPS Location'}
-              </span>
-            </button>
-
-            {savedAddressesWithPin.length > 0 && (
-              <div className="mt-4 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#76628E]">
-                  Saved Addresses
-                </p>
-                {savedAddressesWithPin.map(({ addr, validPin }) => {
-                  const formatted = [addr.city, addr.state].filter(Boolean).join(', ');
-                  const fullLabel = formatted ? `${formatted} - ${validPin}` : validPin;
-                  return (
-                    <button
-                      key={addr.id}
-                      type="button"
-                      onClick={() => {
-                        selectManualLocation(fullLabel, validPin);
-                        setDeliveryModalOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2 text-left text-[12px] transition-colors active:bg-[#EFE3FF]"
-                    >
-                      <span className="min-w-0 truncate font-bold text-[#111111]">
-                        {addr.label}: {fullLabel}
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            />
           </div>
         </div>
       )}
