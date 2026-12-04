@@ -188,9 +188,9 @@ export function CartPage() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-              {/* Left: Cart Items */}
-              <div className="space-y-5 lg:col-span-7">
-                <div className="divide-y divide-[#EFE3FF] rounded-2xl border border-[#EFE3FF] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)]">
+              {/* Left: Cart Items (Clean borderless rows with light dividers) */}
+              <div className="lg:col-span-7">
+                <div className="divide-y divide-[#EFE3FF] border-b border-[#EFE3FF]">
                   {items.map((item) => {
                     const matchedProduct = productById.get(item.productId);
                     const unitMrp =
@@ -201,7 +201,7 @@ export function CartPage() {
                     return (
                       <div
                         key={item.cartItemId}
-                        className="flex gap-4 py-4 first:pt-0 last:pb-0"
+                        className="flex gap-4 py-3.5 first:pt-1"
                       >
                         <Link
                           to={`/product/${item.productSlug}`}

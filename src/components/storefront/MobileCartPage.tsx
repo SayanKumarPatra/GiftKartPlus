@@ -283,9 +283,9 @@ export function MobileCartPage() {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-56px)] w-full overflow-x-clip bg-gradient-to-b from-[#FDF9FF] via-[#FAF5FF] to-[#F6EEFF] pb-[108px]">
+    <div className="min-h-[calc(100dvh-56px)] w-full overflow-x-clip bg-white pb-[108px]">
       {/* 1. MY CART HEADER ROW (No Step Indicator) */}
-      <div className="flex items-center gap-1 px-3 pb-2 pt-2.5">
+      <div className="flex items-center gap-1 px-3 pb-1.5 pt-2">
         <button
           type="button"
           onClick={handleBack}
@@ -302,10 +302,10 @@ export function MobileCartPage() {
         </h1>
       </div>
 
-      {/* DELIVERY ADDRESS STRIP */}
-      <section aria-label="Delivery address" className="px-3.5">
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E6D4FF] bg-[#F4ECFF] px-3.5 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
+      {/* DELIVERY ADDRESS ROW (Borderless, No Card Background, Light Divider Only) */}
+      <section aria-label="Delivery address" className="px-4">
+        <div className="flex items-center justify-between gap-2 border-b border-[#EFE3FF] py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <MapPin
               aria-hidden="true"
               className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
@@ -326,156 +326,158 @@ export function MobileCartPage() {
                 navigate('/addresses');
               }
             }}
-            className="shrink-0 whitespace-nowrap rounded-xl border border-[#DEC7FF] bg-white px-3.5 py-1.5 text-[12.5px] font-extrabold text-[#3B0764] shadow-[0_2px_6px_rgba(106,17,203,0.08)] transition-transform active:scale-95"
+            className="shrink-0 whitespace-nowrap rounded-xl border border-[#DEC7FF] bg-white px-3.5 py-1.5 text-[12.5px] font-extrabold text-[#3B0764] transition-transform active:scale-95"
           >
             {selectedAddress ? t('change') : t('add')}
           </button>
         </div>
       </section>
 
-      {/* 2. CART PRODUCT CARDS */}
-      <section aria-label="Cart items" className="mt-3 space-y-3 px-3.5">
-        {items.map((item) => {
-          const catalogProduct = productById.get(item.productId);
-          const displayProductName = localizeEntity(
-            item.productName,
-            'name',
-            catalogProduct?.translations
-          );
-          const categoryLabel =
-            (catalogProduct && categoryNameById.get(catalogProduct.categoryId)) ||
-            'GiftKart';
-          const CategoryIcon = getCategoryTagIcon(categoryLabel);
-          const saved = isWishlisted(item.productId);
-          const linePriceInr = item.unitPriceInr * item.quantity;
-          const lineMrpInr =
-            catalogProduct?.compareAtPriceInr &&
-            catalogProduct.compareAtPriceInr > item.unitPriceInr
-              ? catalogProduct.compareAtPriceInr * item.quantity
-              : undefined;
+      {/* 2. CART PRODUCT ROWS (No Card Border or Background, Light Dividers Only) */}
+      <section aria-label="Cart items" className="px-4">
+        <div className="divide-y divide-[#EFE3FF] border-b border-[#EFE3FF]">
+          {items.map((item) => {
+            const catalogProduct = productById.get(item.productId);
+            const displayProductName = localizeEntity(
+              item.productName,
+              'name',
+              catalogProduct?.translations
+            );
+            const categoryLabel =
+              (catalogProduct && categoryNameById.get(catalogProduct.categoryId)) ||
+              'GiftKart';
+            const CategoryIcon = getCategoryTagIcon(categoryLabel);
+            const saved = isWishlisted(item.productId);
+            const linePriceInr = item.unitPriceInr * item.quantity;
+            const lineMrpInr =
+              catalogProduct?.compareAtPriceInr &&
+              catalogProduct.compareAtPriceInr > item.unitPriceInr
+                ? catalogProduct.compareAtPriceInr * item.quantity
+                : undefined;
 
-          return (
-            <article
-              key={item.cartItemId}
-              className="flex items-stretch gap-3 rounded-[20px] border border-[#EBD8FF] bg-white p-3 shadow-[0_6px_18px_-10px_rgba(106,17,203,0.16)]"
-            >
-              {/* Product Image */}
-              <Link
-                to={`/product/${item.productSlug}`}
-                className="h-[92px] w-[92px] shrink-0 self-center overflow-hidden rounded-[16px] border border-[#F2E6FF] bg-[#FAF6FF]"
+            return (
+              <article
+                key={item.cartItemId}
+                className="flex items-stretch gap-3 py-3"
               >
-                <ProductImage
-                  src={item.image}
-                  alt={displayProductName}
-                  aspectClass="aspect-square"
-                />
-              </Link>
+                {/* Product Image */}
+                <Link
+                  to={`/product/${item.productSlug}`}
+                  className="h-[92px] w-[92px] shrink-0 self-center overflow-hidden rounded-[16px] border border-[#F2E6FF] bg-[#FAF6FF]"
+                >
+                  <ProductImage
+                    src={item.image}
+                    alt={displayProductName}
+                    aspectClass="aspect-square"
+                  />
+                </Link>
 
-              {/* Middle Details: Category Tag, Name, Price, Quantity Control */}
-              <div className="flex min-w-0 flex-1 flex-col justify-between">
-                <div>
-                  {/* Category Tag */}
-                  <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#F3E8FF] px-2.5 py-[3px] text-[11px] font-bold leading-none text-[#6A11CB]">
-                    <CategoryIcon
-                      aria-hidden="true"
-                      className="h-3 w-3 shrink-0 stroke-[2.2]"
-                    />
-                    <span className="truncate">{translateCategory(categoryLabel)}</span>
-                  </span>
+                {/* Middle Details: Category Tag, Name, Price, Quantity Control */}
+                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div>
+                    {/* Category Tag */}
+                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#F3E8FF] px-2.5 py-[3px] text-[11px] font-bold leading-none text-[#6A11CB]">
+                      <CategoryIcon
+                        aria-hidden="true"
+                        className="h-3 w-3 shrink-0 stroke-[2.2]"
+                      />
+                      <span className="truncate">{translateCategory(categoryLabel)}</span>
+                    </span>
 
-                  {/* Product Name */}
-                  <Link
-                    to={`/product/${item.productSlug}`}
-                    className="mt-1.5 block line-clamp-2 text-[14px] font-extrabold leading-[1.28] text-[#2B0B4E]"
-                  >
-                    {displayProductName}
-                  </Link>
+                    {/* Product Name */}
+                    <Link
+                      to={`/product/${item.productSlug}`}
+                      className="mt-1.5 block line-clamp-2 text-[14px] font-extrabold leading-[1.28] text-[#2B0B4E]"
+                    >
+                      {displayProductName}
+                    </Link>
 
-                  {/* Unified Product Price */}
-                  <div className="mt-1.5">
-                    <ProductPrice
-                      priceInr={linePriceInr}
-                      compareAtPriceInr={lineMrpInr}
-                      size="sm"
-                    />
+                    {/* Unified Product Price */}
+                    <div className="mt-1.5">
+                      <ProductPrice
+                        priceInr={linePriceInr}
+                        compareAtPriceInr={lineMrpInr}
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quantity Minus / Plus Pill */}
+                  <div className="mt-2 inline-flex h-[32px] w-fit items-center rounded-full border border-[#E5D3FF] bg-[#F6EEFF] px-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateQuantity(item.cartItemId, item.quantity - 1)
+                      }
+                      aria-label={`Decrease quantity of ${displayProductName}`}
+                      className="flex h-[30px] w-[32px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF]"
+                    >
+                      <Minus className="h-3.5 w-3.5 stroke-[2.4]" />
+                    </button>
+                    <span className="min-w-[26px] text-center text-[13.5px] font-extrabold tabular-nums text-[#2B0B4E]">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateQuantity(item.cartItemId, item.quantity + 1)
+                      }
+                      aria-label={`Increase quantity of ${displayProductName}`}
+                      className="flex h-[30px] w-[32px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF]"
+                    >
+                      <Plus className="h-3.5 w-3.5 stroke-[2.4]" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Quantity Minus / Plus Pill */}
-                <div className="mt-2.5 inline-flex h-[32px] w-fit items-center rounded-full border border-[#E5D3FF] bg-[#F6EEFF] px-0.5">
+                {/* Right Column: Wishlist Icon (Top) & Remove Icon (Bottom) */}
+                <div className="flex shrink-0 flex-col items-center justify-between py-0.5">
                   <button
                     type="button"
                     onClick={() =>
-                      updateQuantity(item.cartItemId, item.quantity - 1)
+                      handleWishlistToggle(item.productId, displayProductName)
                     }
-                    aria-label={`Decrease quantity of ${displayProductName}`}
-                    className="flex h-[30px] w-[32px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF]"
+                    aria-label={
+                      saved
+                        ? `${t('removeFromWishlist')} ${displayProductName}`
+                        : `${t('saveToWishlist')} ${displayProductName}`
+                    }
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE2FF] bg-white shadow-[0_2px_8px_rgba(106,17,203,0.08)] transition-transform active:scale-90"
                   >
-                    <Minus className="h-3.5 w-3.5 stroke-[2.4]" />
+                    <Heart
+                      className={`h-[18px] w-[18px] ${
+                        saved
+                          ? 'fill-[#FF4D8D] text-[#FF4D8D]'
+                          : 'stroke-[2] text-[#4C1D95]'
+                      }`}
+                    />
                   </button>
-                  <span className="min-w-[26px] text-center text-[13.5px] font-extrabold tabular-nums text-[#2B0B4E]">
-                    {item.quantity}
-                  </span>
+
                   <button
                     type="button"
                     onClick={() =>
-                      updateQuantity(item.cartItemId, item.quantity + 1)
+                      handleRemoveItem(item.cartItemId, displayProductName)
                     }
-                    aria-label={`Increase quantity of ${displayProductName}`}
-                    className="flex h-[30px] w-[32px] items-center justify-center rounded-full text-[#4C1D95] transition-colors active:bg-[#EBD8FF]"
+                    aria-label={`${t('remove')} ${displayProductName}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#5B4675] transition-colors active:scale-90 active:bg-[#FFF0F6] active:text-[#C81E68]"
                   >
-                    <Plus className="h-3.5 w-3.5 stroke-[2.4]" />
+                    <Trash2 className="h-[18px] w-[18px] stroke-[1.9]" />
                   </button>
                 </div>
-              </div>
-
-              {/* Right Column: Wishlist Icon (Top) & Remove Icon (Bottom) */}
-              <div className="flex shrink-0 flex-col items-center justify-between py-0.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleWishlistToggle(item.productId, displayProductName)
-                  }
-                  aria-label={
-                    saved
-                      ? `${t('removeFromWishlist')} ${displayProductName}`
-                      : `${t('saveToWishlist')} ${displayProductName}`
-                  }
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE2FF] bg-white shadow-[0_2px_8px_rgba(106,17,203,0.08)] transition-transform active:scale-90"
-                >
-                  <Heart
-                    className={`h-[18px] w-[18px] ${
-                      saved
-                        ? 'fill-[#FF4D8D] text-[#FF4D8D]'
-                        : 'stroke-[2] text-[#4C1D95]'
-                    }`}
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleRemoveItem(item.cartItemId, displayProductName)
-                  }
-                  aria-label={`${t('remove')} ${displayProductName}`}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#5B4675] transition-colors active:scale-90 active:bg-[#FFF0F6] active:text-[#C81E68]"
-                >
-                  <Trash2 className="h-[18px] w-[18px] stroke-[1.9]" />
-                </button>
-              </div>
-            </article>
-          );
-        })}
+              </article>
+            );
+          })}
+        </div>
       </section>
 
-      {/* 3. APPLY COUPON SECTION */}
-      <section aria-label="Apply coupon" className="mt-3 px-3.5">
-        <div className="overflow-hidden rounded-2xl border border-[#E6D4FF] bg-[#F4ECFF]">
+      {/* 3. APPLY COUPON ROW (Plain Row Layout, Light Divider Only) */}
+      <section aria-label="Apply coupon" className="px-4">
+        <div className="border-b border-[#EFE3FF]">
           <button
             type="button"
             onClick={() => setCouponPanelOpen((prev) => !prev)}
             aria-expanded={couponPanelOpen}
-            className="flex min-h-[48px] w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors active:bg-[#EDE0FF]"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 py-2.5 text-left transition-colors active:opacity-75"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Ticket
@@ -507,7 +509,7 @@ export function MobileCartPage() {
           </button>
 
           {couponPanelOpen && (
-            <div className="border-t border-[#E6D4FF] bg-white px-3.5 pb-3.5 pt-3">
+            <div className="border-t border-[#F4ECFC] pb-3 pt-2.5">
               <form onSubmit={handleCouponSubmit} className="flex gap-2">
                 <input
                   type="text"
