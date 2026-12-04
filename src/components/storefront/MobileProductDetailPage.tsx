@@ -13,11 +13,9 @@ import {
   MessageSquarePlus,
   Pencil,
   Share2,
-  ShoppingCart,
   Star,
   Truck,
   X,
-  Zap,
 } from 'lucide-react';
 import type { Category, Product, ProductReview } from '../../types';
 import { useCart } from '../../context/CartContext';
@@ -84,6 +82,45 @@ function WhatsAppIcon({ className }: { className?: string }) {
       className={className}
     >
       <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.32-1.66a11.84 11.84 0 0 0 5.74 1.46h.01c6.55 0 11.89-5.34 11.89-11.9 0-3.18-1.24-6.17-3.44-8.42ZM12.07 21.8h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.84 9.84 0 0 1-1.52-5.27c0-5.45 4.44-9.89 9.91-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.46-4.44 9.89-9.89 9.89Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z" />
+    </svg>
+  );
+}
+
+function ActionBarCartIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M6.4 6.2H20.6C21.25 6.2 21.72 6.81 21.56 7.44L19.86 13.7C19.67 14.41 19.03 14.9 18.29 14.9H8.35L6.4 6.2Z"
+        fill="#C93DA6"
+      />
+      <path
+        d="M2.5 4.2H5.05C5.62 4.2 6.11 4.6 6.23 5.15L8.45 15.35C8.58 15.96 9.12 16.4 9.75 16.4H18.4"
+        stroke="currentColor"
+        strokeWidth="1.95"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="10.2" cy="19.6" r="1.55" fill="currentColor" />
+      <circle cx="17.1" cy="19.6" r="1.55" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ActionBarDoubleArrowIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M4.2 5.45C4.2 4.78 4.99 4.43 5.49 4.88L11.75 10.67C12.39 11.27 12.39 12.27 11.75 12.87L5.49 18.66C4.99 19.12 4.2 18.76 4.2 18.09V5.45Z" />
+      <path d="M13.2 5.45C13.2 4.78 13.99 4.43 14.49 4.88L20.75 10.67C21.39 11.27 21.39 12.27 20.75 12.87L14.49 18.66C13.99 19.12 13.2 18.76 13.2 18.09V5.45Z" />
     </svg>
   );
 }
@@ -289,9 +326,9 @@ export function MobileProductDetailPage({
     [resolvedPincode, language]
   );
 
-  const isInCart = useMemo(() => {
+  const existingCartItem = useMemo(() => {
     const selectedSig = JSON.stringify(selectedVariants);
-    return items.some(
+    return items.find(
       (item) =>
         item.productId === product.id &&
         JSON.stringify(item.selectedVariants) === selectedSig
@@ -458,17 +495,27 @@ export function MobileProductDetailPage({
   }
 
   function handleAddToCart() {
-    if (isInCart) {
-      navigate('/cart');
+    if (isOutOfStock) return;
+    if (
+      existingCartItem &&
+      product.stockCount > 0 &&
+      existingCartItem.quantity >= product.stockCount
+    ) {
+      pushToast({
+        title: `Maximum available quantity (${product.stockCount}) already in cart`,
+        variant: 'info',
+        compact: true,
+      });
       return;
     }
-    if (isOutOfStock) return;
     addToCart(product, {
       quantity: 1,
       selectedVariants,
     });
     pushToast({
-      title: t('addedToCart'),
+      title: existingCartItem
+        ? `${t('addedToCart')} (${existingCartItem.quantity + 1})`
+        : t('addedToCart'),
       variant: 'success',
       compact: true,
     });
@@ -476,10 +523,12 @@ export function MobileProductDetailPage({
 
   function handleBuyNow() {
     if (isOutOfStock) return;
-    addToCart(product, {
-      quantity: 1,
-      selectedVariants,
-    });
+    if (!existingCartItem) {
+      addToCart(product, {
+        quantity: 1,
+        selectedVariants,
+      });
+    }
     if (!customerAccount) {
       pushToast({
         title: t('checkoutLoginNotice'),
@@ -513,7 +562,7 @@ export function MobileProductDetailPage({
   const productWishlisted = isWishlisted(product.id);
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[154px] text-[#111111]">
+    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[80px] text-[#111111]">
       {/* =====================================================================
           1. PRODUCT IMAGE GALLERY (Preserved Exactly As Before)
          ===================================================================== */}
@@ -1274,44 +1323,33 @@ export function MobileProductDetailPage({
       )}
 
       {/* =====================================================================
-          COMPACT FLOATING BOTTOM PURCHASE BAR (Unchanged Ergonomics + Coupon Pass-Through)
+          FIXED MOBILE BOTTOM ACTION BAR (Flush Directly Above MobileBottomNav)
          ===================================================================== */}
       <div
         role="region"
-        aria-label={t('buyNow')}
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-30 mx-auto max-w-[436px] lg:hidden"
+        aria-label="Product purchase actions"
+        className="fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[#ECE3F2] bg-white px-2.5 py-2 shadow-[0_-2px_10px_rgba(30,16,53,0.06)] min-[375px]:px-3 lg:hidden"
       >
-        <div className="pointer-events-auto grid grid-cols-2 gap-2 rounded-full border border-[#EBD8FF] bg-white/95 p-1.5 shadow-[0_8px_22px_-6px_rgba(106,17,203,0.22)] backdrop-blur-md">
+        <div className="grid w-full grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={handleAddToCart}
-            disabled={!isInCart && isOutOfStock}
-            className={`inline-flex h-[40px] items-center justify-center gap-1.5 rounded-full border px-2.5 text-[12px] font-bold whitespace-nowrap transition-all active:scale-[0.98] disabled:opacity-45 min-[380px]:text-[12.5px] ${
-              isInCart
-                ? 'border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB]'
-                : 'border-[#6A11CB] bg-white text-[#2B0B4E]'
-            }`}
+            disabled={isOutOfStock}
+            className="inline-flex h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-2 text-[13.5px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 disabled:cursor-not-allowed disabled:opacity-45 min-[360px]:gap-2 min-[360px]:text-[14.5px]"
           >
-            <ShoppingCart className="h-3.5 w-3.5 shrink-0 text-[#6A11CB] stroke-[2.2]" />
+            <ActionBarCartIcon className="h-[19px] w-[19px] shrink-0 text-[#9F2089]" />
             <span className="truncate">
-              {isInCart
-                ? t('goToCart')
-                : isOutOfStock
-                  ? t('outOfStock')
-                  : t('addToCart')}
+              {isOutOfStock ? t('outOfStock') : t('addToCart')}
             </span>
-            {isInCart && (
-              <ArrowRight className="h-3 w-3 shrink-0 text-[#6A11CB] stroke-[2.5]" />
-            )}
           </button>
 
           <button
             type="button"
             onClick={handleBuyNow}
             disabled={isOutOfStock}
-            className="inline-flex h-[40px] items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-2.5 text-[12px] font-bold text-white shadow-[0_4px_12px_-3px_rgba(255,77,141,0.48)] whitespace-nowrap transition-transform active:scale-[0.98] disabled:opacity-45 min-[380px]:text-[12.5px]"
+            className="inline-flex h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-2 text-[13.5px] font-bold leading-none tracking-[-0.01em] text-white whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#861973] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/45 disabled:cursor-not-allowed disabled:opacity-45 min-[360px]:gap-2 min-[360px]:text-[14.5px]"
           >
-            <Zap className="h-3.5 w-3.5 shrink-0 fill-white text-white" />
+            <ActionBarDoubleArrowIcon className="h-[17px] w-[17px] shrink-0 text-white" />
             <span className="truncate">{t('buyNow')}</span>
           </button>
         </div>
