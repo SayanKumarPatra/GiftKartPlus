@@ -185,8 +185,7 @@ export function ProductDetailPage() {
 
   const whatsappUrl = buildWhatsAppPersonalizationUrl(
     resolvedContact.supportPhone,
-    product.name,
-    product.sku,
+    product,
     selectedVariants
   );
 

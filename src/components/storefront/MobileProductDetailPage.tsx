@@ -30,8 +30,7 @@ import {
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
-import { formatInr } from '../../utils/format';
-import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
+import { buildWhatsAppPersonalizationUrl } from '../../utils/storefrontHelpers';
 import { calculateEstimatedDeliveryByPin } from '../../utils/deliveryEstimate';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode } from '../../i18n/translations';
@@ -354,31 +353,27 @@ export function MobileProductDetailPage({
     product.supportsPersonalization || product.supportsPhotoUpload
   );
 
-  const whatsappHref = useMemo(() => {
-    const variantParts = Object.entries(selectedVariants)
-      .filter(([, val]) => Boolean(val?.trim()))
-      .map(([key, val]) => `${key}: ${val}`);
-    const infoParts: string[] = [
-      `Product: ${product.name}`,
-      ...(product.sku?.trim() ? [`Code: ${product.sku.trim()}`] : []),
-      `Price: ${formatInr(product.priceInr)}`,
-      ...(variantParts.length > 0 ? [`Options: ${variantParts.join(', ')}`] : []),
-    ];
-    const intro = product.supportsPhotoUpload
-      ? 'Hello GiftKart! I would like to send my photo and customization details for this product:'
-      : 'Hello GiftKart! I would like to share customization details for this product:';
-    const prefilled = `${intro}\n${infoParts.join('\n')}`;
-    const encoded = encodeURIComponent(prefilled);
-    const digitsOnly = cleanWhatsAppDigits(supportPhone);
-    return `https://wa.me/${digitsOnly}?text=${encoded}`;
-  }, [
-    product.name,
-    product.sku,
-    product.priceInr,
-    product.supportsPhotoUpload,
-    selectedVariants,
-    supportPhone,
-  ]);
+  const whatsappHref = useMemo(
+    () =>
+      buildWhatsAppPersonalizationUrl(
+        supportPhone,
+        {
+          name: product.name,
+          sku: product.sku,
+          priceInr: product.priceInr,
+          slug: product.slug,
+        },
+        selectedVariants
+      ),
+    [
+      supportPhone,
+      product.name,
+      product.sku,
+      product.priceInr,
+      product.slug,
+      selectedVariants,
+    ]
+  );
 
   const isOutOfStock = product.availability === 'OUT_OF_STOCK' || product.stockCount <= 0;
 

@@ -14,6 +14,7 @@ import {
 import type { Category, OrderFulfillmentStatus, Product, SavedAddress } from '../types';
 import { STUDIO_MEDIA } from '../config/appConfig';
 import { ALL_GIFTS_CATEGORY_ID } from '../config/seedData';
+import { formatInr } from './format';
 
 /* ============================================================================
  * 1. CENTRALIZED STOREFRONT CATEGORY ENGINE (Single Source of Truth)
@@ -365,24 +366,42 @@ export function normalizeOfficialContactFields(input: {
   };
 }
 
+export function buildProductPageUrl(slug: string): string {
+  const safeSlug = encodeURIComponent(slug.trim());
+  if (typeof window !== 'undefined' && window.location.origin) {
+    return `${window.location.origin}/product/${safeSlug}`;
+  }
+  return `/product/${safeSlug}`;
+}
+
 export function buildWhatsAppPersonalizationUrl(
   rawPhone: string | undefined,
-  productName: string,
-  sku: string,
-  selectedVariants: Record<string, string>
+  product: Pick<Product, 'name' | 'sku' | 'priceInr' | 'slug'>,
+  selectedVariants?: Record<string, string>
 ): string {
   const digits = cleanWhatsAppDigits(rawPhone);
-  const variantSummary = Object.entries(selectedVariants)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(', ');
+  const variantSummary = selectedVariants
+    ? Object.entries(selectedVariants)
+        .filter(([, value]) => Boolean(value?.trim()))
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ')
+    : '';
+  const productUrl = buildProductPageUrl(product.slug);
+
+  const detailsLines = [
+    `Product: ${product.name}`,
+    product.sku?.trim() ? `Code: ${product.sku.trim()}` : '',
+    `Price: ${formatInr(product.priceInr)}`,
+    variantSummary ? `Options: ${variantSummary}` : '',
+    `Product Link: ${productUrl}`,
+  ].filter(Boolean);
+
   const message = [
-    'Hello GiftKart Team,',
-    `I would like to personalize "${productName}" (SKU: ${sku}).`,
-    variantSummary ? `Selected Options: ${variantSummary}` : '',
-    'Here are my customization details / photos:',
-  ]
-    .filter(Boolean)
-    .join('\n');
+    'Hello GiftKart! I would like to send my photo and customization details for this product:',
+    '',
+    ...detailsLines,
+  ].join('\n');
+
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
