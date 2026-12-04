@@ -9,6 +9,7 @@ import {
   ChevronRight,
   FileText,
   Heart,
+  Loader2,
   MapPin,
   MessageSquarePlus,
   Pencil,
@@ -197,6 +198,9 @@ export function MobileProductDetailPage({
   // Delivery location edit modal state
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
 
+  // Add-to-cart feedback state
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
+
   // Review write modal & image lightbox state
   const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
@@ -361,13 +365,30 @@ export function MobileProductDetailPage({
   );
 
   const whatsappHref = useMemo(() => {
-    const prefilled = product.supportsPhotoUpload
-      ? `Hello GiftKart! After placing my order, I would like to send my photo and custom message for "${product.name}".`
-      : `Hello GiftKart! After placing my order, I would like to send my custom text for "${product.name}".`;
+    const variantParts = Object.entries(selectedVariants)
+      .filter(([, val]) => Boolean(val?.trim()))
+      .map(([key, val]) => `${key}: ${val}`);
+    const infoParts: string[] = [
+      `Product: ${product.name}`,
+      ...(product.sku?.trim() ? [`Code: ${product.sku.trim()}`] : []),
+      `Price: ${formatInr(product.priceInr)}`,
+      ...(variantParts.length > 0 ? [`Options: ${variantParts.join(', ')}`] : []),
+    ];
+    const intro = product.supportsPhotoUpload
+      ? 'Hello GiftKart! I would like to send my photo and customization details for this product:'
+      : 'Hello GiftKart! I would like to share customization details for this product:';
+    const prefilled = `${intro}\n${infoParts.join('\n')}`;
     const encoded = encodeURIComponent(prefilled);
     const digitsOnly = cleanWhatsAppDigits(supportPhone);
     return `https://wa.me/${digitsOnly}?text=${encoded}`;
-  }, [product.name, product.supportsPhotoUpload, supportPhone]);
+  }, [
+    product.name,
+    product.sku,
+    product.priceInr,
+    product.supportsPhotoUpload,
+    selectedVariants,
+    supportPhone,
+  ]);
 
   const isOutOfStock = product.availability === 'OUT_OF_STOCK' || product.stockCount <= 0;
 
@@ -494,31 +515,35 @@ export function MobileProductDetailPage({
     });
   }
 
+  const isInCart = Boolean(existingCartItem);
+
   function handleAddToCart() {
-    if (isOutOfStock) return;
-    if (
-      existingCartItem &&
-      product.stockCount > 0 &&
-      existingCartItem.quantity >= product.stockCount
-    ) {
-      pushToast({
-        title: `Maximum available quantity (${product.stockCount}) already in cart`,
-        variant: 'info',
-        compact: true,
-      });
+    if (isAddingToCart) return;
+    if (isInCart) {
+      navigate('/cart');
       return;
     }
-    addToCart(product, {
-      quantity: 1,
-      selectedVariants,
-    });
-    pushToast({
-      title: existingCartItem
-        ? `${t('addedToCart')} (${existingCartItem.quantity + 1})`
-        : t('addedToCart'),
-      variant: 'success',
-      compact: true,
-    });
+    if (isOutOfStock) return;
+    setIsAddingToCart(true);
+    try {
+      addToCart(product, {
+        quantity: 1,
+        selectedVariants,
+      });
+      pushToast({
+        title: t('addedToCart'),
+        variant: 'success',
+        compact: true,
+      });
+    } catch {
+      pushToast({
+        title: 'Could not add item to cart. Please try again.',
+        variant: 'error',
+        compact: true,
+      });
+    } finally {
+      window.setTimeout(() => setIsAddingToCart(false), 180);
+    }
   }
 
   function handleBuyNow() {
@@ -562,7 +587,7 @@ export function MobileProductDetailPage({
   const productWishlisted = isWishlisted(product.id);
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[80px] text-[#111111]">
+    <div className="min-h-screen w-full overflow-x-clip bg-white pb-[76px] text-[#111111]">
       {/* =====================================================================
           1. PRODUCT IMAGE GALLERY (Preserved Exactly As Before)
          ===================================================================== */}
@@ -771,118 +796,90 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          4. DELIVERY DETAILS CARD (Exact White Bordered Card with Edit + Rows)
+          4. DELIVERY DETAILS COMPACT CARD
          ===================================================================== */}
-      <section aria-label="Delivery details" className="mt-3 px-3.5">
-        <div className="overflow-hidden rounded-[14px] border border-[#E8DCF4] bg-white px-3.5 py-2.5">
-          {/* Card Header */}
-          <div className="flex items-center justify-between gap-2 pb-2">
-            <div className="flex items-center gap-2">
-              <Truck
-                className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
-                aria-hidden="true"
-              />
-              <h2 className="text-[14px] font-extrabold text-[#111111]">
-                Delivery details
-              </h2>
-            </div>
-
+      <section aria-label="Delivery details" className="mt-2.5 px-3.5">
+        <div className="overflow-hidden rounded-[12px] border border-[#EAE0F4] bg-white px-3 py-2 shadow-[0_1px_3px_rgba(30,16,53,0.04)]">
+          {/* Compact Row 1: Delivery Location + PIN Code + Edit */}
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={openDeliveryEditor}
-              className="inline-flex min-h-[28px] items-center gap-1 px-1 text-[12.5px] font-extrabold text-[#6A11CB] transition-opacity active:opacity-70"
+              className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left transition-opacity active:opacity-75"
             >
-              <Pencil className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
-              <span>Edit</span>
-            </button>
-          </div>
-
-          {/* Row 1: Delivery Location (Locality, State PIN Code, India) */}
-          <button
-            type="button"
-            onClick={openDeliveryEditor}
-            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] py-2 text-left transition-colors active:bg-[#FAF7FE]"
-          >
-            <span className="flex min-w-0 items-start gap-2.5 text-[13px]">
               <MapPin
-                className="mt-0.5 h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2.1]"
+                className="h-[15px] w-[15px] shrink-0 text-[#6A11CB] stroke-[2.2]"
                 aria-hidden="true"
               />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 text-[12.5px] leading-[1.3]">
                 {locationStatus === 'detecting' ? (
                   <span className="font-semibold text-[#6E5B85]">
-                    Detecting accurate location...
+                    Detecting location...
                   </span>
                 ) : locationLabel ? (
-                  <span className="block">
-                    <span className="font-extrabold leading-snug text-[#111111]">
-                      {locationLabel}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] font-semibold text-[#6E5B85]">
-                      {deliveryLocation?.source === 'saved_address'
-                        ? `Saved Address${deliveryLocation.savedAddressLabel ? ` (${deliveryLocation.savedAddressLabel})` : ''}`
-                        : deliveryLocation?.source === 'gps'
-                          ? 'Current GPS Location'
-                          : 'Selected PIN Code'}
-                      {' · '}
-                      <span className="text-[#6A11CB] underline underline-offset-2">
-                        Change
-                      </span>
-                    </span>
+                  <span className="block break-words">
+                    <span className="font-medium text-[#6E5B85]">Deliver to </span>
+                    <strong className="font-extrabold text-[#111111]">
+                      {locationLabel.replace(/,\s*India$/i, '')}
+                    </strong>
                   </span>
                 ) : (
-                  <span className="font-medium text-[#2A2036] underline decoration-[#2A2036]/70 underline-offset-2">
+                  <span className="font-semibold text-[#2A2036] underline decoration-[#2A2036]/60 underline-offset-2">
                     Enter 6-digit PIN code or detect location
                   </span>
                 )}
               </span>
-            </span>
-            <ChevronRight
-              className="h-4 w-4 shrink-0 text-[#7A6F89] stroke-[2.1]"
-              aria-hidden="true"
-            />
-          </button>
+            </button>
 
-          {/* Row 2: Estimated Delivery Date & Serviceability (Strictly 6-digit PIN based — never guessed) */}
+            <button
+              type="button"
+              onClick={openDeliveryEditor}
+              className="inline-flex h-[26px] shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px] font-bold text-[#6A11CB] transition-colors active:bg-[#F5ECFF]"
+            >
+              <Pencil className="h-3 w-3 shrink-0 stroke-[2.2]" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          </div>
+
+          {/* Compact Row 2: Estimated Delivery Date & Availability */}
           <button
             type="button"
             onClick={openDeliveryEditor}
-            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-[#F2EBF8] pt-2 text-left transition-colors active:bg-[#FAF7FE]"
+            className="mt-1.5 flex w-full items-center justify-between gap-2 border-t border-[#F3ECF9] pt-1.5 text-left transition-opacity active:opacity-75"
           >
-            <span className="flex min-w-0 items-start gap-2.5 text-[13px]">
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-[12px] leading-[1.3]">
               <Truck
-                className="mt-0.5 h-[16px] w-[16px] shrink-0 text-[#111111] stroke-[2]"
+                className="h-[15px] w-[15px] shrink-0 text-[#6A11CB] stroke-[2.1]"
                 aria-hidden="true"
               />
               {deliveryEstimate ? (
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[#222222]">
-                    Estimated delivery by{' '}
+                  <span className="block truncate text-[#222222]">
+                    Delivery by{' '}
                     <strong className="font-extrabold text-[#111111]">
                       {deliveryEstimate.formattedDate}
                     </strong>
-                    <span className="ml-1.5 inline-block rounded bg-[#F4ECFF] px-1.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
-                      {deliveryEstimate.isNextDay ? 'Next-day estimate' : '7-day estimate'}
+                    <span className="text-[#6E5B85]">
+                      {' · '}
+                      {deliveryEstimate.isNextDay ? 'Next-day' : '7-day'}
                     </span>
                   </span>
                   <span
-                    className={`mt-0.5 block text-[11px] font-semibold ${
+                    className={`block truncate text-[11px] font-semibold ${
                       isOutOfStock ? 'text-rose-600' : 'text-emerald-700'
                     }`}
                   >
-                    {isOutOfStock
-                      ? 'Currently out of stock'
-                      : serviceability.label}
+                    {isOutOfStock ? 'Currently out of stock' : serviceability.label}
                   </span>
                 </span>
               ) : (
-                <span className="text-[12.5px] font-medium text-[#6E5B85]">
-                  Enter 6-digit PIN code to check estimated delivery & availability
+                <span className="truncate font-medium text-[#6E5B85]">
+                  Enter 6-digit PIN code for delivery estimate
                 </span>
               )}
             </span>
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-[#7A6F89] stroke-[2.1]"
+              className="h-3.5 w-3.5 shrink-0 text-[#8A7F99] stroke-[2.2]"
               aria-hidden="true"
             />
           </button>
@@ -890,22 +887,57 @@ export function MobileProductDetailPage({
       </section>
 
       {/* =====================================================================
-          5. PRODUCT DETAILS ACCORDION (Clean Row — Description + Specs + WhatsApp)
+          5. WHATSAPP PHOTO CUSTOMIZATION (Strictly Admin-Controlled Flag)
          ===================================================================== */}
-      <section aria-label="Product details" className="mt-2.5 px-3.5">
+      {showPersonalizationCard && (
+        <section aria-label="WhatsApp photo customization" className="mt-2 px-3.5">
+          <div className="flex items-center gap-2.5 rounded-[12px] border border-[#E7DAF4] bg-[#FAF7FF] px-3 py-2 shadow-[0_1px_3px_rgba(30,16,53,0.03)]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
+              <WhatsAppIcon className="h-4 w-4" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-extrabold leading-[1.25] text-[#2B0B4E]">
+                {t('photoAndCustomText')}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-[11px] leading-[1.3] text-[#5B4774]">
+                {t('sendPhotoWhatsappNote').replace(
+                  '{phone}',
+                  supportPhone?.trim() || '+91 9239505791'
+                )}
+              </p>
+            </div>
+
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[34px] shrink-0 items-center gap-1 rounded-[8px] border border-[#25D366] bg-white px-2.5 text-[11.5px] font-extrabold text-[#15803D] whitespace-nowrap transition-colors active:bg-[#ECFDF3]"
+            >
+              <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-[#25D366]" />
+              <span>{t('whatsappShort')}</span>
+            </a>
+          </div>
+        </section>
+      )}
+
+      {/* =====================================================================
+          6. PRODUCT DETAILS ACCORDION (Clean Description + Specs)
+         ===================================================================== */}
+      <section aria-label="Product details" className="mt-2 px-3.5">
         <div className="overflow-hidden rounded-[12px] border border-[#E8DCF4] bg-white">
           <button
             type="button"
             onClick={() => setProductDetailsOpen((prev) => !prev)}
             aria-expanded={productDetailsOpen}
-            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-[#FAF7FE]"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors active:bg-[#FAF7FE]"
           >
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2">
               <FileText
-                className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.1]"
+                className="h-[17px] w-[17px] shrink-0 text-[#6A11CB] stroke-[2.1]"
                 aria-hidden="true"
               />
-              <span className="text-[14.5px] font-extrabold text-[#111111]">
+              <span className="text-[14px] font-extrabold text-[#111111]">
                 Product Details
               </span>
             </span>
@@ -918,21 +950,21 @@ export function MobileProductDetailPage({
           </button>
 
           {productDetailsOpen && (
-            <div className="space-y-3 border-t border-[#F2EBF8] px-3.5 pb-3.5 pt-3">
+            <div className="space-y-2.5 border-t border-[#F2EBF8] px-3 pb-3 pt-2.5">
               {/* Verbatim Product Description from Database */}
               {displayDesc && (
-                <p className="whitespace-pre-line text-[13px] leading-[1.58] text-[#3B2654]">
+                <p className="whitespace-pre-line text-[13px] leading-[1.55] text-[#3B2654]">
                   {displayDesc}
                 </p>
               )}
 
               {/* Existing Product Specifications (Real DB Fields Only) */}
               {productSpecs.length > 0 && (
-                <dl className="divide-y divide-[#F5EEFF] rounded-xl border border-[#F2E6FF] bg-[#FDFBFF] px-3 py-1">
+                <dl className="divide-y divide-[#F5EEFF] rounded-lg border border-[#F2E6FF] bg-[#FDFBFF] px-3 py-0.5">
                   {productSpecs.map((spec) => (
                     <div
                       key={spec.label}
-                      className="flex items-start justify-between gap-3 py-2 text-[12px]"
+                      className="flex items-start justify-between gap-3 py-1.5 text-[12px]"
                     >
                       <dt className="shrink-0 font-semibold text-[#6E5B85]">
                         {spec.label}
@@ -943,37 +975,6 @@ export function MobileProductDetailPage({
                     </div>
                   ))}
                 </dl>
-              )}
-
-              {/* 8. WhatsApp Customization (Inside Product Details — Strictly Admin-Controlled Flag) */}
-              {showPersonalizationCard && (
-                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#EBD8FF] bg-[#F8F3FF] px-3 py-2.5 min-[360px]:flex-nowrap">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
-                    <WhatsAppIcon className="h-4 w-4" />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-extrabold leading-[1.25] text-[#4C1D95]">
-                      {t('photoAndCustomText')}
-                    </p>
-                    <p className="mt-0.5 break-words text-[11px] leading-[1.35] text-[#4B3568]">
-                      {t('sendPhotoWhatsappNote').replace(
-                        '{phone}',
-                        supportPhone?.trim() || '+91 9239505791'
-                      )}
-                    </p>
-                  </div>
-
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border border-[#25D366] bg-white px-3 py-1 text-[11.5px] font-extrabold text-[#16A34A] whitespace-nowrap transition-colors active:scale-95"
-                  >
-                    <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />
-                    <span>{t('whatsappShort')}</span>
-                  </a>
-                </div>
               )}
             </div>
           )}
@@ -1334,12 +1335,25 @@ export function MobileProductDetailPage({
           <button
             type="button"
             onClick={handleAddToCart}
-            disabled={isOutOfStock}
-            className="inline-flex h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-2 text-[13.5px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 disabled:cursor-not-allowed disabled:opacity-45 min-[360px]:gap-2 min-[360px]:text-[14.5px]"
+            disabled={isAddingToCart || (!isInCart && isOutOfStock)}
+            aria-busy={isAddingToCart}
+            className={`inline-flex h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] px-2 text-[13.5px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 disabled:cursor-not-allowed disabled:opacity-45 min-[360px]:gap-2 min-[360px]:text-[14.5px] ${
+              isInCart ? 'bg-[#FDF4FB]' : 'bg-white'
+            }`}
           >
-            <ActionBarCartIcon className="h-[19px] w-[19px] shrink-0 text-[#9F2089]" />
+            {isAddingToCart && !isInCart ? (
+              <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin text-[#9F2089]" />
+            ) : (
+              <ActionBarCartIcon className="h-[19px] w-[19px] shrink-0 text-[#9F2089]" />
+            )}
             <span className="truncate">
-              {isOutOfStock ? t('outOfStock') : t('addToCart')}
+              {isInCart
+                ? t('goToCart')
+                : isAddingToCart
+                  ? 'Adding...'
+                  : isOutOfStock
+                    ? t('outOfStock')
+                    : t('addToCart')}
             </span>
           </button>
 
