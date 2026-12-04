@@ -3,14 +3,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   ChevronRight,
   CreditCard,
   Download,
   Eye,
   FileText,
-  Gift,
   Headset,
   Info,
   Loader2,
@@ -38,6 +36,7 @@ import type { DemoOrder, OrderFulfillmentStatus, ProductReview, StoreSettings } 
 import { ProductImage } from '../ui/ProductImage';
 import { DeliveryVanTracker } from '../order/DeliveryVanTracker';
 import { OrderReceiptModal } from '../order/OrderReceiptModal';
+import { EmptyOrdersView } from './EmptyOrdersView';
 import { ProductReviewModal, type ReviewModalTarget } from './ProductReviewModal';
 import { formatInr } from '../../utils/format';
 import {
@@ -874,31 +873,6 @@ function MobileOrderDetailsView({
   );
 }
 
-function MobileEmptyOrdersState() {
-  const { t } = useLanguage();
-  return (
-    <div className="px-4 pb-8 pt-6 text-center">
-      <div className="mx-auto max-w-[340px] rounded-[26px] border border-[#EFE2FF] bg-white/90 px-5 py-7 shadow-[0_8px_24px_rgba(106,17,203,0.07)]">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#F4E6FF] to-[#FFE7F2] text-[#6A11CB] shadow-inner">
-          <Gift className="h-10 w-10 stroke-[1.8]" />
-        </div>
-        <h2 className="mt-4 text-[21px] font-extrabold tracking-[-0.015em] text-[#2B0B4E]">
-          {t('noOrdersYet')}
-        </h2>
-        <p className="mt-2 text-[13px] leading-[1.5] text-[#5C4875]">
-          {t('noOrdersDesc')}
-        </p>
-        <Link
-          to="/shop"
-          className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#9C1FC0] to-[#FF4D8D] px-6 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(106,17,203,0.26)] active:scale-[0.98]"
-        >
-          <span>{t('exploreGifts')}</span>
-          <ArrowRight className="h-4 w-4 stroke-[2.3]" />
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 export function MobileOrdersPage() {
   const { customerAccount } = useAuth();
@@ -1056,8 +1030,17 @@ export function MobileOrdersPage() {
         : []),
     ];
 
+  const isEmptyOrdersView =
+    isLoggedInView && !selectedOrder && ordersSource.length === 0;
+
   return (
-    <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] pt-1.5">
+    <div
+      className={
+        isEmptyOrdersView
+          ? 'flex min-h-[calc(100dvh-132px)] w-full flex-col justify-center overflow-x-clip bg-white'
+          : 'min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] pt-1.5'
+      }
+    >
       {/* STATE 1: LOGGED-OUT SCREEN */}
       {!isLoggedInView ? (
         <section
@@ -1139,7 +1122,7 @@ export function MobileOrdersPage() {
         />
       ) : ordersSource.length === 0 ? (
         /* EMPTY ORDERS SCREEN */
-        <MobileEmptyOrdersState />
+        <EmptyOrdersView />
       ) : (
         /* MY ORDERS DASHBOARD */
         <section

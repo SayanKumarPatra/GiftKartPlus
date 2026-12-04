@@ -51,6 +51,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { MobileOrdersPage } from '../../components/storefront/MobileOrdersPage';
+import { EmptyOrdersView } from '../../components/storefront/EmptyOrdersView';
 import { MobileAccountAuthPages } from '../../components/storefront/MobileAccountAuthPages';
 import { LanguageSelector } from '../../components/storefront/LanguageSelector';
 
@@ -1454,6 +1455,11 @@ export function MyOrdersPage() {
                 </div>
               </div>
             </div>
+          </div>
+        ) : customerOrders.length === 0 ? (
+          /* LOGGED-IN EMPTY ORDERS STATE */
+          <div className="mx-auto flex min-h-[480px] max-w-2xl items-center justify-center rounded-2xl bg-white px-6 py-8">
+            <EmptyOrdersView />
           </div>
         ) : (
           /* LOGGED-IN ORDERS DASHBOARD */
