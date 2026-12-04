@@ -622,9 +622,10 @@ export function CustomerAccountPage() {
                   <button
                     type="submit"
                     disabled={authSubmitting}
-                    className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(106,17,203,0.4)] transition-opacity hover:opacity-95 disabled:opacity-60"
+                    className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[14px]`}
                   >
-                    {authSubmitting ? t('loading') : t('signIn')}
+                    <AuthDoubleForwardIcon className="h-[16px] w-[18px]" />
+                    <span>{authSubmitting ? t('loading') : t('signIn')}</span>
                   </button>
 
                   <div className="relative my-4 flex items-center justify-center">

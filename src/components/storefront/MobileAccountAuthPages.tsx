@@ -12,7 +12,6 @@ import {
   Info,
   Languages,
   Lock,
-  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -1038,14 +1037,16 @@ export function MobileAccountAuthPages() {
               <button
                 type="submit"
                 disabled={authSubmitting}
-                className="flex min-h-[46px] w-full items-center justify-between rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-[14.5px] font-bold text-white shadow-[0_8px_22px_rgba(106,17,203,0.28)] transition-transform active:scale-[0.985] disabled:opacity-65"
+                className={`${AUTH_PRIMARY_BUTTON_CLASS} text-[14.5px]`}
               >
-                <span className="w-5 shrink-0" aria-hidden="true" />
-                <span className="flex items-center gap-2">
-                  <LogIn className="h-[18px] w-[18px] shrink-0 stroke-[2.1]" />
-                  <span>{authSubmitting ? (language === 'bn' ? 'সাইন-ইন হচ্ছে...' : 'Signing In...') : t('loginOrSignIn')}</span>
+                <AuthDoubleForwardIcon className="h-[15px] w-[17px]" />
+                <span>
+                  {authSubmitting
+                    ? language === 'bn'
+                      ? 'সাইন-ইন হচ্ছে...'
+                      : 'Signing In...'
+                    : t('loginOrSignIn')}
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.3]" />
               </button>
             </form>
 
