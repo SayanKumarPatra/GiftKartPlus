@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BadgePercent,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +14,6 @@ import {
   Minus,
   Package,
   Plus,
-  ReceiptText,
   Shirt,
   ShoppingBag,
   Tag,
@@ -38,6 +36,7 @@ import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
 import { EmptyCartView } from './EmptyCartView';
+import { PriceDetailsReceipt } from './PriceDetailsReceipt';
 import {
   CONTINUE_ACTION_BUTTON_CLASS,
   ContinueArrowIcon,
@@ -283,9 +282,9 @@ export function MobileCartPage() {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-56px)] w-full overflow-x-clip bg-white pb-[108px]">
+    <div className="min-h-[calc(100dvh-56px)] w-full overflow-x-clip bg-gradient-to-b from-white via-[#FDFBFF] to-[#F7F1FF] pb-[108px]">
       {/* 1. MY CART HEADER ROW (No Step Indicator) */}
-      <div className="flex items-center gap-1 px-3 pb-1.5 pt-2">
+      <div className="flex items-center gap-1 px-3 pb-1 pt-1.5">
         <button
           type="button"
           onClick={handleBack}
@@ -304,7 +303,7 @@ export function MobileCartPage() {
 
       {/* DELIVERY ADDRESS ROW (Borderless, No Card Background, Light Divider Only) */}
       <section aria-label="Delivery address" className="px-4">
-        <div className="flex items-center justify-between gap-2 border-b border-[#EFE3FF] py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-[#EFE3FF] py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <MapPin
               aria-hidden="true"
@@ -358,7 +357,7 @@ export function MobileCartPage() {
             return (
               <article
                 key={item.cartItemId}
-                className="flex items-stretch gap-3 py-3"
+                className="flex items-stretch gap-3 py-2.5"
               >
                 {/* Product Image */}
                 <Link
@@ -470,14 +469,14 @@ export function MobileCartPage() {
         </div>
       </section>
 
-      {/* 3. APPLY COUPON ROW (Plain Row Layout, Light Divider Only) */}
+      {/* 3. APPLY COUPON ROW (Plain Row Layout, Light Divider Only, Animated Right Arrow Only) */}
       <section aria-label="Apply coupon" className="px-4">
         <div className="border-b border-[#EFE3FF]">
           <button
             type="button"
             onClick={() => setCouponPanelOpen((prev) => !prev)}
             aria-expanded={couponPanelOpen}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 py-2.5 text-left transition-colors active:opacity-75"
+            className="flex min-h-[42px] w-full items-center justify-between gap-2 py-2 text-left transition-colors active:opacity-75"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Ticket
@@ -500,12 +499,14 @@ export function MobileCartPage() {
               )}
             </div>
 
-            <ChevronRight
+            <span
               aria-hidden="true"
-              className={`h-[18px] w-[18px] shrink-0 text-[#4C1D95] stroke-[2.3] transition-transform duration-200 ${
+              className={`inline-flex shrink-0 items-center justify-center transition-transform duration-200 ${
                 couponPanelOpen ? 'rotate-90' : ''
               }`}
-            />
+            >
+              <ChevronRight className="gk-coupon-arrow-zoom h-[19px] w-[19px] text-[#4C1D95] stroke-[2.3]" />
+            </span>
           </button>
 
           {couponPanelOpen && (
@@ -594,82 +595,17 @@ export function MobileCartPage() {
         </div>
       </section>
 
-      {/* 4. PRICE DETAILS CARD (Real Product Price & Real Discount Only) */}
-      <section aria-label="Price details" className="mt-3 px-3.5">
-        <div className="rounded-[20px] border border-[#EBD8FF] bg-white p-4 shadow-[0_6px_18px_-10px_rgba(106,17,203,0.14)]">
-          {/* Card Header */}
-          <div className="flex items-center gap-2">
-            <ReceiptText
-              aria-hidden="true"
-              className="h-[19px] w-[19px] shrink-0 text-[#3B0764] stroke-[2]"
-            />
-            <h2 className="text-[15.5px] font-extrabold text-[#2B0B4E]">
-              {t('priceDetails')}{' '}
-              <span className="font-semibold text-[#5E477A]">
-                ({itemCount} {itemCount === 1 ? t('item') : t('items')})
-              </span>
-            </h2>
-          </div>
-
-          {/* Breakdown Rows */}
-          <dl className="mt-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="border-b border-dotted border-[#5A4575]/60 pb-0.5 text-[14px] font-medium text-[#2B0B4E]">
-                {t('productPrice')}
-              </dt>
-              <dd className="text-[14.5px] font-bold tabular-nums text-[#2B0B4E]">
-                + {formatInr(pricing.totalProductPriceInr)}
-              </dd>
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <dt className="border-b border-dotted border-[#16A34A]/75 pb-0.5 text-[14px] font-semibold text-[#16A34A]">
-                {t('productDiscount')}
-              </dt>
-              <dd className="text-[14.5px] font-bold tabular-nums text-[#16A34A]">
-                - {formatInr(pricing.catalogDiscountInr)}
-              </dd>
-            </div>
-
-            {couponDiscount > 0 && appliedCouponCode && (
-              <div className="flex items-center justify-between gap-2">
-                <dt className="border-b border-dotted border-[#16A34A]/75 pb-0.5 text-[14px] font-semibold text-[#16A34A]">
-                  {t('couponDiscount')} ({appliedCouponCode})
-                </dt>
-                <dd className="text-[14.5px] font-bold tabular-nums text-[#16A34A]">
-                  - {formatInr(couponDiscount)}
-                </dd>
-              </div>
-            )}
-
-          </dl>
-
-          {/* Divider */}
-          <div className="my-3.5 border-t border-[#EFE3FF]" />
-
-          {/* Order Total */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[16px] font-extrabold text-[#2B0B4E]">
-              {t('grandTotal')}
-            </span>
-            <span className="text-[18px] font-extrabold tabular-nums text-[#2B0B4E]">
-              {formatInr(pricing.orderTotalInr)}
-            </span>
-          </div>
-
-          {/* Light Green Savings Banner (Only when real discount > ₹0) */}
-          {pricing.totalDiscountInr > 0 && (
-            <div className="mt-3.5 flex items-center justify-center gap-2 rounded-xl bg-[#DCFCE7] px-3.5 py-2.5 text-[13px] font-bold text-[#15803D]">
-              <BadgePercent
-                aria-hidden="true"
-                className="h-[19px] w-[19px] shrink-0 fill-[#16A34A] text-white"
-              />
-              <span>
-                {t('discount')}: {formatInr(pricing.totalDiscountInr)}
-              </span>
-            </div>
-          )}
-        </div>
+      {/* 4. PRICE DETAILS PAPER-CUTTING RECEIPT (Scalloped Top & Bottom Edges) */}
+      <section aria-label="Price details" className="mt-3 px-4">
+        <PriceDetailsReceipt
+          itemCount={itemCount}
+          productPriceInr={pricing.totalProductPriceInr}
+          productDiscountInr={pricing.catalogDiscountInr}
+          couponDiscountInr={couponDiscount}
+          appliedCouponCode={appliedCouponCode}
+          giftWrapChargeInr={giftWrapChargeInr}
+          grandTotalInr={pricing.orderTotalInr}
+        />
       </section>
 
       {/* 5. STICKY BOTTOM CHECKOUT BAR */}

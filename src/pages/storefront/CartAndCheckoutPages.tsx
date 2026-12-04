@@ -64,6 +64,7 @@ import { Button } from '../../components/ui/Button';
 import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
+import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
 
 function normalizePhoneDigits(raw?: string): string {
   if (!raw) return '';
@@ -294,12 +295,10 @@ export function CartPage() {
                 </div>
               </div>
 
-              {/* Right: Order Summary & Coupons */}
-              <div className="space-y-5 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)] lg:col-span-5 lg:sticky lg:top-28">
-                <h2 className="text-lg font-extrabold text-[#1E1035]">{t('priceDetails')}</h2>
-
-                {/* Coupon Input + Quick Chips */}
-                <div className="space-y-2.5">
+              {/* Right: Coupon Row + Scalloped Receipt Paper Price Details & Checkout Button */}
+              <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-28">
+                {/* Compact Borderless Coupon Section */}
+                <div className="space-y-2.5 border-b border-[#EFE3FF] pb-3.5">
                   <form onSubmit={(e) => void handleApplyCoupon(e)} className="flex gap-2">
                     <div className="relative flex-1">
                       <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A11CB]" />
@@ -360,57 +359,16 @@ export function CartPage() {
                   )}
                 </div>
 
-                <dl className="space-y-2.5 border-t border-[#EFE3FF] pt-4 text-sm">
-                  {pricing.productSavings > 0 && (
-                    <>
-                      <div className="flex justify-between text-[#594A6B]">
-                        <span>{t('productPrice')}</span>
-                        <span className="font-mono font-semibold tabular-nums text-[#2B0B4E]">
-                          {formatInr(pricing.totalMrp)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-emerald-700">
-                        <span>{t('productDiscount')}</span>
-                        <span className="font-mono font-bold tabular-nums">
-                          -{formatInr(pricing.productSavings)}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                  <div className="flex justify-between text-[#594A6B]">
-                    <span>{t('subtotal')}</span>
-                    <span className="font-mono font-bold tabular-nums text-[#2B0B4E]">
-                      {formatInr(subtotalInr)}
-                    </span>
-                  </div>
-                  {couponDiscount > 0 && (
-                    <div className="flex justify-between text-emerald-700">
-                      <span>{t('couponDiscount')} ({appliedCouponCode})</span>
-                      <span className="font-mono font-bold tabular-nums">
-                        -{formatInr(couponDiscount)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-[#594A6B]">
-                    <span>{t('deliveryCharge')}</span>
-                    <span className="font-bold text-emerald-700">{t('free')}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-[#EFE3FF] pt-3 text-base font-extrabold text-[#1E1035]">
-                    <span>{t('grandTotal')}</span>
-                    <span className="font-mono tabular-nums text-[#6A11CB]">
-                      {formatInr(pricing.totalPayable)}
-                    </span>
-                  </div>
-                </dl>
-
-                {pricing.totalSavings > 0 && (
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-bold text-emerald-800">
-                    <BadgePercent className="h-4 w-4 shrink-0" />
-                    <span>
-                      {t('discount')}: {formatInr(pricing.totalSavings)}
-                    </span>
-                  </div>
-                )}
+                {/* Shop Receipt Scalloped Price Details */}
+                <PriceDetailsReceipt
+                  itemCount={items.reduce((sum, i) => sum + i.quantity, 0)}
+                  productPriceInr={pricing.totalMrp}
+                  productDiscountInr={pricing.productSavings}
+                  couponDiscountInr={couponDiscount}
+                  appliedCouponCode={appliedCouponCode}
+                  showFreeDeliveryRow
+                  grandTotalInr={pricing.totalPayable}
+                />
 
                 <button
                   type="button"
