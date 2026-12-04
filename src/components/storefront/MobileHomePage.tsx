@@ -115,13 +115,52 @@ export function MobileHomePage() {
     status: locationStatus,
     errorCode: locationErrorCode,
     errorMessage: locationErrorMessage,
-    serviceability,
     savedAddressEntries,
     requestCurrentLocation,
     lookupManualPincode,
     confirmManualPincode,
     selectSavedAddress,
   } = useDeliveryLocation(settings?.deliveryZones);
+
+  const compactHomeLocationText = useMemo(() => {
+    if (!deliveryLocation) return locationLabel || null;
+    const shortStateMap: Record<string, string> = {
+      'west bengal': 'WB',
+      maharashtra: 'MH',
+      karnataka: 'KA',
+      'tamil nadu': 'TN',
+      'uttar pradesh': 'UP',
+      'madhya pradesh': 'MP',
+      'andhra pradesh': 'AP',
+      telangana: 'TS',
+      gujarat: 'GJ',
+      rajasthan: 'RJ',
+      kerala: 'KL',
+      odisha: 'OD',
+      bihar: 'BR',
+      jharkhand: 'JH',
+      assam: 'AS',
+      punjab: 'PB',
+      haryana: 'HR',
+      delhi: 'DL',
+      chhattisgarh: 'CG',
+      uttarakhand: 'UK',
+      'himachal pradesh': 'HP',
+      'jammu and kashmir': 'JK',
+      'arunachal pradesh': 'AR',
+    };
+    const locality = deliveryLocation.locality.trim();
+    const state = deliveryLocation.state.trim();
+    const shortState = shortStateMap[state.toLowerCase()] ?? state;
+    const pin = deliveryLocation.pincode.trim();
+    if (locality && shortState && pin) {
+      return `${locality}, ${shortState} ${pin}`;
+    }
+    if (locality && pin) {
+      return `${locality} ${pin}`;
+    }
+    return deliveryLocation.formattedAddress;
+  }, [deliveryLocation, locationLabel]);
 
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -528,20 +567,15 @@ export function MobileHomePage() {
                 type="button"
                 onClick={() => setLocationPopupOpen(true)}
                 aria-label="Select delivery location"
-                className="inline-flex min-h-[28px] max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-white/75 px-2.5 py-0.5 text-[12px] text-[#1E1B3A] shadow-[0_2px_10px_-4px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-opacity active:opacity-80"
+                className="inline-flex min-h-[28px] max-w-full cursor-pointer items-center gap-1 rounded-full bg-white/75 px-2.5 py-0.5 text-[11.5px] leading-tight text-[#1E1B3A] shadow-[0_2px_10px_-4px_rgba(18,3,42,0.22)] ring-1 ring-white/55 backdrop-blur-md transition-opacity active:opacity-80 min-[375px]:text-[12px]"
               >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
                 <span className="shrink-0 text-[#4F3E64]">Deliver to</span>
-                <span className="truncate font-bold">
-                  {locationStatus === 'detecting' && !locationLabel
+                <span className="text-left font-bold">
+                  {locationStatus === 'detecting' && !compactHomeLocationText
                     ? 'Detecting location...'
-                    : locationLabel || 'Select Location'}
+                    : compactHomeLocationText || 'Select Location'}
                 </span>
-                {serviceability.serviceable && (
-                  <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
-                    Available
-                  </span>
-                )}
               </button>
             </div>
 
@@ -608,20 +642,15 @@ export function MobileHomePage() {
               type="button"
               onClick={() => setLocationPopupOpen(true)}
               aria-label="Select delivery location"
-              className="inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-0.5 text-[12px] text-[#1E1B3A] transition-opacity active:opacity-80"
+              className="inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1 rounded-lg px-0.5 text-[11.5px] leading-tight text-[#1E1B3A] transition-opacity active:opacity-80 min-[375px]:text-[12px]"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
               <span className="shrink-0 text-[#594A6B]">Deliver to</span>
-              <span className="truncate font-bold">
-                {locationStatus === 'detecting' && !locationLabel
+              <span className="text-left font-bold">
+                {locationStatus === 'detecting' && !compactHomeLocationText
                   ? 'Detecting location...'
-                  : locationLabel || 'Select Location'}
+                  : compactHomeLocationText || 'Select Location'}
               </span>
-              {serviceability.serviceable && (
-                <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-[1px] text-[9.5px] font-bold text-emerald-700">
-                  Available
-                </span>
-              )}
             </button>
           </div>
 
