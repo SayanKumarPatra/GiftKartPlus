@@ -34,14 +34,23 @@ import {
 const SUPABASE_ADMIN_SECURITY_NOTE =
   'Protected by Supabase Auth (JWT) and PostgreSQL Row Level Security (admin_users).';
 
-function buildAccountFromAuthUser(user: {
+interface AuthUserLike {
   id: string;
   email?: string;
+  email_confirmed_at?: string | null;
+  confirmed_at?: string | null;
   user_metadata?: Record<string, unknown>;
   last_sign_in_at?: string;
-}): CustomerDemoAccount {
+}
+
+function getAuthEmailConfirmedAt(user: AuthUserLike): string | null {
+  return user.email_confirmed_at ?? user.confirmed_at ?? null;
+}
+
+function buildAccountFromAuthUser(user: AuthUserLike): CustomerDemoAccount {
   const meta = user.user_metadata ?? {};
   const email = (user.email ?? '').trim().toLowerCase();
+  const emailConfirmedAt = getAuthEmailConfirmedAt(user);
   const fullName =
     String(meta.full_name ?? meta.name ?? '').trim() ||
     email.split('@')[0] ||
@@ -51,6 +60,8 @@ function buildAccountFromAuthUser(user: {
     id: user.id,
     fullName,
     email,
+    emailVerified: Boolean(emailConfirmedAt),
+    emailConfirmedAt,
     phone: String(meta.phone ?? '').trim(),
     defaultCity: String(meta.default_city ?? 'Jalchak').trim() || 'Jalchak',
     avatarUrl:
@@ -207,19 +218,17 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
   readonly isDemoImplementation = false;
   readonly providerLabel = 'Supabase Auth (GiftKart Live)';
 
-  async getCurrentAccount(): Promise<CustomerDemoAccount | null> {
+  private async resolveAccountForAuthUser(
+    user: AuthUserLike
+  ): Promise<CustomerDemoAccount | null> {
     const client = getSupabaseClient();
-    const { data, error } = await client.auth.getSession();
-    if (error || !data.session?.user) {
-      return null;
-    }
-
-    const user = data.session.user;
     const email = (user.email ?? '').trim().toLowerCase();
     // Keep primary store admin session separated from customer storefront session
     if (email === AUTHORIZED_ADMIN_EMAIL) {
       return null;
     }
+
+    const emailConfirmedAt = getAuthEmailConfirmedAt(user);
 
     const { data: row, error: profileErr } = await client
       .from('customers')
@@ -242,11 +251,31 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
       }
       return mapCustomerRowToAccount(
         row as Record<string, unknown>,
-        user.last_sign_in_at ?? undefined
+        user.last_sign_in_at ?? undefined,
+        emailConfirmedAt
       );
     }
 
     return buildAccountFromAuthUser(user);
+  }
+
+  async getCurrentAccount(): Promise<CustomerDemoAccount | null> {
+    const client = getSupabaseClient();
+    const { data, error } = await client.auth.getSession();
+    if (error || !data.session?.user) {
+      return null;
+    }
+    return this.resolveAccountForAuthUser(data.session.user as AuthUserLike);
+  }
+
+  async refreshCurrentAccount(): Promise<CustomerDemoAccount | null> {
+    const client = getSupabaseClient();
+    // Server-authoritative check against Supabase Auth so email_confirmed_at is always fresh
+    const { data, error } = await client.auth.getUser();
+    if (error || !data.user) {
+      return this.getCurrentAccount();
+    }
+    return this.resolveAccountForAuthUser(data.user as AuthUserLike);
   }
 
   async signUp(input: CustomerSignUpInput): Promise<CustomerSignUpResult> {
@@ -410,14 +439,72 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
     }
   }
 
+  async sendEmailVerificationMagicLink(
+    redirectPath = '/account/edit-profile?verified=1'
+  ): Promise<void> {
+    const client = getSupabaseClient();
+    const { data: userData, error: userErr } = await client.auth.getUser();
+    const user = userData.user;
+    if (userErr || !user || !user.email) {
+      throw new Error('Please sign in to verify your email address.');
+    }
+
+    if (user.email_confirmed_at) {
+      storeEvents.emit('auth');
+      return;
+    }
+
+    const safePath =
+      redirectPath.startsWith('/') && !redirectPath.startsWith('//')
+        ? redirectPath
+        : '/account/edit-profile?verified=1';
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}${safePath}` : undefined;
+
+    const { error } = await client.auth.signInWithOtp({
+      email: user.email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo: redirectTo,
+        shouldCreateUser: false,
+      },
+    });
+
+    if (error) {
+      const msg = error.message || 'Unable to send verification link.';
+      if (/rate|seconds|too many/i.test(msg)) {
+        throw new Error(
+          'A verification link was just sent. Please wait a minute before requesting another.'
+        );
+      }
+      throw new Error(msg);
+    }
+  }
+
   async updateProfile(
     input: CustomerProfileUpdateInput
   ): Promise<CustomerDemoAccount> {
     const client = getSupabaseClient();
-    const { data: sessionData } = await client.auth.getSession();
-    const user = sessionData.session?.user;
-    if (!user) {
+    // Always verify live user identity against Supabase Auth before updating profile
+    const { data: userData, error: authCheckErr } = await client.auth.getUser();
+    const user = userData.user;
+    if (authCheckErr || !user) {
       throw new Error('Please sign in to update your profile.');
+    }
+
+    // Hard Auth-level guard: customer profile updates may never alter account email
+    if ('email' in (input as Record<string, unknown>)) {
+      throw new Error('Account email address cannot be modified from profile settings.');
+    }
+
+    if (input.fullName !== undefined && !input.fullName.trim()) {
+      throw new Error('Full name cannot be empty.');
+    }
+
+    if (
+      typeof input.avatarUrl === 'string' &&
+      input.avatarUrl.trim().toLowerCase().startsWith('data:')
+    ) {
+      throw new Error('Profile photo must be uploaded to Supabase Storage before saving.');
     }
 
     const currentMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -438,6 +525,7 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
       ...(input.offersOn !== undefined ? { offers_on: input.offersOn } : {}),
     };
 
+    // Intentionally pass ONLY `data` (never `email`) so verified email remains immutable
     const { error: authErr } = await client.auth.updateUser({ data: nextMeta });
     if (authErr) {
       throw new Error(authErr.message || 'Failed to update account details.');
@@ -467,7 +555,7 @@ export class SupabaseCustomerAuthService implements ICustomerAuthService {
 
     storeEvents.emit('auth');
     storeEvents.emit('customers');
-    const updated = await this.getCurrentAccount();
+    const updated = await this.refreshCurrentAccount();
     if (!updated) {
       throw new Error('Unable to refresh customer profile.');
     }

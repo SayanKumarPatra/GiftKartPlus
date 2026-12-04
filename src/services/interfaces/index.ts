@@ -158,10 +158,12 @@ export interface ICustomerAuthService {
   readonly isDemoImplementation: boolean;
   readonly providerLabel: string;
   getCurrentAccount(): Promise<CustomerDemoAccount | null>;
+  refreshCurrentAccount(): Promise<CustomerDemoAccount | null>;
   signUp(input: CustomerSignUpInput): Promise<CustomerSignUpResult>;
   signInWithPassword(input: CustomerPasswordSignInInput): Promise<CustomerDemoAccount>;
   signInWithGoogle(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  sendEmailVerificationMagicLink(redirectPath?: string): Promise<void>;
   updateProfile(input: CustomerProfileUpdateInput): Promise<CustomerDemoAccount>;
   signInDemo(input: CustomerSignInInput): Promise<CustomerDemoAccount>;
   signOut(): Promise<void>;

@@ -323,6 +323,10 @@ export class LocalCustomerAuthService implements ICustomerAuthService {
     return current;
   }
 
+  async refreshCurrentAccount(): Promise<CustomerDemoAccount | null> {
+    return this.getCurrentAccount();
+  }
+
   async signUp(_input: CustomerSignUpInput): Promise<CustomerSignUpResult> {
     throw new Error('Supabase Auth is required for customer sign-up. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.');
   }
@@ -337,6 +341,10 @@ export class LocalCustomerAuthService implements ICustomerAuthService {
 
   async sendPasswordReset(_email: string): Promise<void> {
     throw new Error('Supabase Auth is required for password reset.');
+  }
+
+  async sendEmailVerificationMagicLink(_redirectPath?: string): Promise<void> {
+    throw new Error('Supabase Auth is required for Magic Link email verification.');
   }
 
   async updateProfile(_input: CustomerProfileUpdateInput): Promise<CustomerDemoAccount> {

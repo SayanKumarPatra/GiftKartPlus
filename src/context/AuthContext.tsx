@@ -33,6 +33,8 @@ interface AuthContextValue {
   signInCustomer: (input: CustomerPasswordSignInInput) => Promise<CustomerDemoAccount>;
   signInCustomerWithGoogle: () => Promise<void>;
   sendCustomerPasswordReset: (email: string) => Promise<void>;
+  sendCustomerEmailVerification: (redirectPath?: string) => Promise<void>;
+  refreshCustomerAccount: () => Promise<CustomerDemoAccount | null>;
   updateCustomerProfile: (
     input: CustomerProfileUpdateInput
   ) => Promise<CustomerDemoAccount>;
@@ -192,6 +194,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await services.customerAuth.sendPasswordReset(email);
   }, []);
 
+  const sendCustomerEmailVerification = useCallback(async (redirectPath?: string) => {
+    await services.customerAuth.sendEmailVerificationMagicLink(redirectPath);
+  }, []);
+
+  const refreshCustomerAccount = useCallback(async () => {
+    const seq = ++hydrateSeqRef.current;
+    const fresh = await services.customerAuth.refreshCurrentAccount();
+    if (seq === hydrateSeqRef.current) {
+      setCustomerAccount(fresh);
+      setIsAuthReady(true);
+    }
+    return fresh;
+  }, []);
+
   const updateCustomerProfile = useCallback(
     async (input: CustomerProfileUpdateInput) => {
       const updated = await services.customerAuth.updateProfile(input);
@@ -268,6 +284,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInCustomer,
         signInCustomerWithGoogle,
         sendCustomerPasswordReset,
+        sendCustomerEmailVerification,
+        refreshCustomerAccount,
         updateCustomerProfile,
         signInCustomerDemo,
         signOutCustomer,

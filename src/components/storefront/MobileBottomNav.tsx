@@ -55,6 +55,7 @@ const MOBILE_NAV_ITEMS: MobileNavItem[] = [
     Icon: User,
     matches: (pathname) =>
       pathname === '/account' ||
+      pathname.startsWith('/account/') ||
       pathname === '/addresses' ||
       pathname === '/wishlist',
   },

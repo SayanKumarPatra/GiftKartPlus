@@ -2,6 +2,8 @@ export interface CustomerDemoAccount {
   id: string;
   fullName: string;
   email: string;
+  emailVerified?: boolean;
+  emailConfirmedAt?: string | null;
   phone: string;
   defaultCity: string;
   avatarUrl?: string;

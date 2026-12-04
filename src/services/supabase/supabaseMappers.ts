@@ -553,12 +553,15 @@ export function mapCustomerRow(row: Record<string, unknown>): RegisteredCustomer
 
 export function mapCustomerRowToAccount(
   row: Record<string, unknown>,
-  signedInAt?: string
+  signedInAt?: string,
+  emailConfirmedAt?: string | null
 ): CustomerDemoAccount {
   return {
     id: String(row.id ?? ''),
     fullName: String(row.full_name ?? 'GiftKart Customer'),
     email: String(row.email ?? ''),
+    emailVerified: Boolean(emailConfirmedAt),
+    emailConfirmedAt: emailConfirmedAt ?? null,
     phone: String(row.phone ?? ''),
     defaultCity: String(row.default_city ?? 'Jalchak'),
     avatarUrl:

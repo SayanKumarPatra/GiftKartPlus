@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Bell,
-  Camera,
-  CheckCircle2,
+  Check,
   ChevronRight,
   Eye,
   EyeOff,
@@ -28,7 +27,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { isSupabaseConfigured, uploadImageToSupabaseStorage } from '../../lib/supabase';
 import { BrandLogo } from '../ui/BrandLogo';
 import { LanguageSelector } from './LanguageSelector';
 import { canNavigateBackInApp } from '../../utils/storefrontHelpers';
@@ -43,7 +41,6 @@ const FORGOT_ILLUSTRATION =
 type AuthScreenMode = 'login' | 'signup' | 'forgot';
 type AccountSubView =
   | 'main'
-  | 'edit-profile'
   | 'settings'
   | 'notifications'
   | 'language';
@@ -125,11 +122,12 @@ export function MobileAccountAuthPages() {
     signInCustomer,
     signInCustomerWithGoogle,
     sendCustomerPasswordReset,
+    refreshCustomerAccount,
     updateCustomerProfile,
     signOutCustomer,
   } = useAuth();
   const { pushToast } = useToast();
-  const { language, languages, t, translatePlace } = useLanguage();
+  const { language, languages, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -191,17 +189,6 @@ export function MobileAccountAuthPages() {
   const [authStatusNotice, setAuthStatusNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  // Edit Profile form state (bound strictly to real authenticated account)
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(
-    customerAccount?.avatarUrl ?? null
-  );
-  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [editName, setEditName] = useState(customerAccount?.fullName ?? '');
-  const [editEmail, setEditEmail] = useState(customerAccount?.email ?? '');
-  const [editPhone, setEditPhone] = useState(customerAccount?.phone ?? '');
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   // Customer Notification & WhatsApp Preferences (persisted to Supabase customers table)
   const [orderUpdatesOn, setOrderUpdatesOn] = useState(
     customerAccount?.orderUpdatesOn !== false
@@ -222,15 +209,13 @@ export function MobileAccountAuthPages() {
   useEffect(() => {
     if (queryTab === 'language') {
       setAccountSubView('language');
+    } else if (queryTab === 'edit-profile') {
+      navigate('/account/edit-profile', { replace: true });
     }
-  }, [queryTab]);
+  }, [queryTab, navigate]);
 
   useEffect(() => {
     if (customerAccount) {
-      setEditName(customerAccount.fullName);
-      setEditEmail(customerAccount.email);
-      setEditPhone(customerAccount.phone);
-      setAvatarPreviewUrl(customerAccount.avatarUrl ?? null);
       setOrderUpdatesOn(customerAccount.orderUpdatesOn !== false);
       setOffersOn(customerAccount.offersOn !== false);
       setWhatsappUpdatesOn(customerAccount.whatsappUpdatesOn !== false);
@@ -249,6 +234,14 @@ export function MobileAccountAuthPages() {
       }
     }
   }, [customerAccount, navigate]);
+
+  // Refresh live Supabase Auth verification status when opening My Account while logged in
+  useEffect(() => {
+    if (isAuthReady && customerAccount) {
+      void refreshCustomerAccount();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthReady]);
 
   const isLoggedIn = Boolean(customerAccount);
   const activeProfile = customerAccount ?? {
@@ -496,61 +489,6 @@ export function MobileAccountAuthPages() {
     }
   }
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    const isBn = language === 'bn';
-    if (!editName.trim()) {
-      pushToast({
-        title: isBn ? 'অবৈধ প্রোফাইল তথ্য' : 'Invalid Profile Details',
-        description: isBn
-          ? 'অনুগ্রহ করে আপনার সম্পূর্ণ নাম লিখুন।'
-          : 'Please enter a valid full name.',
-        variant: 'error',
-      });
-      return;
-    }
-
-    setProfileSaving(true);
-    try {
-      let nextAvatarUrl: string | undefined = avatarPreviewUrl ?? undefined;
-      if (pendingAvatarFile && customerAccount?.id && isSupabaseConfigured()) {
-        try {
-          nextAvatarUrl = await uploadImageToSupabaseStorage(
-            'avatars',
-            pendingAvatarFile,
-            customerAccount.id
-          );
-        } catch {
-          // Keep preview fallback if storage bucket is not initialized yet
-        }
-      }
-
-      await updateCustomerProfile({
-        fullName: editName.trim(),
-        phone: editPhone.trim(),
-        defaultCity: customerAccount?.defaultCity ?? 'Jalchak',
-        avatarUrl: nextAvatarUrl,
-      });
-
-      setPendingAvatarFile(null);
-      pushToast({
-        title: t('profileUpdatedTitle'),
-        description: t('profileUpdatedDesc'),
-        variant: 'success',
-      });
-      setAccountSubView('main');
-    } catch (err) {
-      pushToast({
-        title: isBn ? 'প্রোফাইল আপডেট ব্যর্থ' : 'Profile Update Failed',
-        description:
-          err instanceof Error ? err.message : 'Unable to save profile changes.',
-        variant: 'error',
-      });
-    } finally {
-      setProfileSaving(false);
-    }
-  }
-
   async function handleTogglePreference(
     field: 'whatsappUpdatesOn' | 'orderUpdatesOn' | 'offersOn',
     nextValue: boolean
@@ -563,19 +501,6 @@ export function MobileAccountAuthPages() {
     } catch {
       // Revert silently if offline
     }
-  }
-
-  function handleAvatarFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPendingAvatarFile(file);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarPreviewUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   async function handleConfirmLogout() {
@@ -1192,135 +1117,6 @@ export function MobileAccountAuthPages() {
    * ======================================================================== */
   return (
     <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] px-3 pb-4 pt-2">
-      {/* SUB-VIEW: EDIT PROFILE */}
-      {accountSubView === 'edit-profile' && (
-        <section aria-label={t('editProfile')} className="mx-auto max-w-[420px]">
-          <button
-            type="button"
-            onClick={() => setAccountSubView('main')}
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-[#6A11CB] shadow-[0_2px_8px_rgba(106,17,203,0.08)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 stroke-[2.4]" />
-            <span>{t('backToMyAccount')}</span>
-          </button>
-
-          <div className="rounded-[24px] border border-[#EFE2FF] bg-white p-5 shadow-[0_8px_24px_rgba(106,17,203,0.08)]">
-            <h1 className="text-[19px] font-extrabold text-[#2B0B4E]">
-              {t('editProfile')}
-            </h1>
-            <p className="mt-0.5 text-[12px] text-[#6A5684]">
-              {t('editProfileSubtitle')}
-            </p>
-
-            {/* Profile Photo Editor */}
-            <div className="mt-4 flex flex-col items-center">
-              <div className="relative">
-                <div className="flex h-[84px] w-[84px] items-center justify-center overflow-hidden rounded-full border-[3px] border-[#EBD8FF] bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-[24px] font-extrabold text-white shadow-md">
-                  {avatarPreviewUrl ? (
-                    <img
-                      src={avatarPreviewUrl}
-                      alt={editName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span>{getInitials(editName)}</span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label={t('changeProfilePhoto')}
-                  className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#6A11CB] text-white shadow-sm active:scale-95"
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarFileChange}
-                  className="hidden"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-2 text-[12px] font-bold text-[#6A11CB]"
-              >
-                {t('changeProfilePhoto')}
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleSaveProfile(e)}
-              className="mt-4 space-y-3"
-            >
-              <div className="rounded-2xl border border-[#EDE0FF] bg-[#FCFAFF] px-3.5 py-2.5">
-                <label
-                  htmlFor="gk-edit-name"
-                  className="block text-[11px] font-bold text-[#2B0B4E]"
-                >
-                  {t('fullName')}
-                </label>
-                <input
-                  id="gk-edit-name"
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="mt-0.5 w-full bg-transparent text-[13.5px] font-semibold text-[#2B0B4E] focus:outline-none"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-[#EDE0FF] bg-[#FCFAFF] px-3.5 py-2.5">
-                <label
-                  htmlFor="gk-edit-email"
-                  className="block text-[11px] font-bold text-[#2B0B4E]"
-                >
-                  {t('emailAddress')}
-                </label>
-                <input
-                  id="gk-edit-email"
-                  type="email"
-                  required
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  className="mt-0.5 w-full bg-transparent text-[13.5px] font-semibold text-[#2B0B4E] focus:outline-none"
-                />
-                <p className="mt-1 text-[10.5px] text-[#7A6693]">
-                  {t('emailVerifyFutureNote')}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#EDE0FF] bg-[#FCFAFF] px-3.5 py-2.5">
-                <label
-                  htmlFor="gk-edit-phone"
-                  className="block text-[11px] font-bold text-[#2B0B4E]"
-                >
-                  {t('phoneNumber')}
-                </label>
-                <input
-                  id="gk-edit-phone"
-                  type="tel"
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder={t('enterMobileNumber')}
-                  className="mt-0.5 w-full bg-transparent text-[13.5px] font-semibold text-[#2B0B4E] placeholder:text-[#8E7AA6] focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={profileSaving}
-                className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] text-[14.5px] font-bold text-white shadow-[0_8px_20px_rgba(106,17,203,0.26)] active:scale-[0.985] disabled:opacity-65"
-              >
-                {profileSaving ? (language === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : t('saveChanges')}
-              </button>
-            </form>
-          </div>
-        </section>
-      )}
-
       {/* SUB-VIEW: ACCOUNT SETTINGS */}
       {accountSubView === 'settings' && (
         <section aria-label={t('accountSettings')} className="mx-auto max-w-[420px]">
@@ -1488,17 +1284,17 @@ export function MobileAccountAuthPages() {
           className="mx-auto max-w-[440px] space-y-2"
         >
           {/* Premium Purple-Pink Gradient Profile Header Card */}
-          <div className="relative overflow-hidden rounded-[20px] bg-gradient-to-r from-[#6A11CB] via-[#9D1FC4] to-[#FF4D8D] p-3 text-white shadow-[0_8px_22px_rgba(106,17,203,0.24)]">
+          <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#6A11CB] via-[#9D1FC4] to-[#FF4D8D] p-3.5 text-white shadow-[0_10px_26px_rgba(106,17,203,0.24)]">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/15 blur-xl"
+              className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-xl"
             />
-            <div className="relative z-10 flex items-center gap-3">
-              {/* Circular Profile Photo */}
-              <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-full border-[2.5px] border-white/95 bg-gradient-to-br from-[#F3E6FF] to-[#FFD6E8] text-[18px] font-extrabold text-[#6A11CB] shadow-md">
-                {avatarPreviewUrl ? (
+            <div className="relative z-10 flex items-start gap-3">
+              {/* 1. Compact Circular Profile Photo */}
+              <div className="flex h-[58px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border-[2.5px] border-white/95 bg-gradient-to-br from-[#F3E6FF] to-[#FFD6E8] text-[18px] font-extrabold text-[#6A11CB] shadow-md">
+                {customerAccount?.avatarUrl ? (
                   <img
-                    src={avatarPreviewUrl}
+                    src={customerAccount.avatarUrl}
                     alt={activeProfile.fullName}
                     className="h-full w-full object-cover"
                   />
@@ -1507,23 +1303,54 @@ export function MobileAccountAuthPages() {
                 )}
               </div>
 
-              {/* Name, Email & Edit Profile Button */}
+              {/* 2. Full Name, 3. Email Address, 4. Verification Status, 5. Phone (Optional), 6. Edit Profile */}
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[16.5px] font-extrabold leading-tight text-white min-[390px]:text-[17.5px]">
                   {activeProfile.fullName}
                 </h1>
-                <p className="mt-0.5 truncate text-[11.5px] font-medium text-white/90">
-                  {activeProfile.email}
-                </p>
 
-                <button
-                  type="button"
-                  onClick={() => setAccountSubView('edit-profile')}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#6A11CB] shadow-xs transition-transform active:scale-95"
+                <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <p className="min-w-0 break-all text-[11.5px] font-medium leading-tight text-white/92">
+                    {activeProfile.email}
+                  </p>
+                  {customerAccount?.emailVerified ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#16A34A] px-2 py-0.5 text-[10px] font-extrabold leading-none text-white ring-1 ring-white/40">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                      <span>Verified</span>
+                    </span>
+                  ) : (
+                    <Link
+                      to="/account/edit-profile"
+                      className="inline-flex shrink-0 items-center rounded-full bg-amber-300/95 px-2 py-0.5 text-[10px] font-extrabold leading-none text-[#3B1700] active:scale-95"
+                    >
+                      Verify Email
+                    </Link>
+                  )}
+                </div>
+
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-white/90">
+                  <Phone className="h-3 w-3 shrink-0 opacity-90" aria-hidden="true" />
+                  {activeProfile.phone?.trim() ? (
+                    <span className="truncate font-semibold tabular-nums">
+                      {activeProfile.phone.trim()}
+                    </span>
+                  ) : (
+                    <Link
+                      to="/account/edit-profile"
+                      className="font-semibold text-white/95 underline decoration-white/60 underline-offset-2 active:opacity-80"
+                    >
+                      Add phone number (Optional)
+                    </Link>
+                  )}
+                </div>
+
+                <Link
+                  to="/account/edit-profile"
+                  className="mt-2 inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[11.5px] font-extrabold text-[#6A11CB] shadow-xs transition-transform active:scale-95"
                 >
-                  <PencilLine className="h-3 w-3 stroke-[2.2]" />
+                  <PencilLine className="h-3 w-3 stroke-[2.3]" aria-hidden="true" />
                   <span>{t('editProfile')}</span>
-                </button>
+                </Link>
               </div>
             </div>
           </div>

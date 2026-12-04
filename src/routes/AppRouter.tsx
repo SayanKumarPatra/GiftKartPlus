@@ -84,6 +84,11 @@ const CustomerAccountPage = lazyWithRetry(() =>
     default: m.CustomerAccountPage,
   }))
 );
+const MobileEditProfilePage = lazyWithRetry(() =>
+  import('../components/storefront/MobileEditProfilePage').then((m) => ({
+    default: m.MobileEditProfilePage,
+  }))
+);
 const MyOrdersPage = lazyWithRetry(() =>
   import('../pages/storefront/AccountAndOrderPages').then((m) => ({
     default: m.MyOrdersPage,
@@ -270,6 +275,7 @@ export function AppRouter() {
             <Route path="order/:orderNumber" element={<OrderDetailsPage />} />
             <Route path="addresses" element={<SavedAddressesPage />} />
             <Route path="account" element={<CustomerAccountPage />} />
+            <Route path="account/edit-profile" element={<MobileEditProfilePage />} />
             <Route path="my-orders" element={<MyOrdersPage />} />
             <Route path="track-order" element={<Navigate to="/my-orders" replace />} />
             <Route path="customization-guide" element={<CustomizationGuidePage />} />

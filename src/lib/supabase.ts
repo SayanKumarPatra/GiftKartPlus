@@ -77,6 +77,70 @@ export function reportSchemaNotInitializedOnce(context: string): void {
   );
 }
 
+export const AVATAR_ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // 5 MB (matches giftkart-media bucket limit)
+
+export function validateAvatarImageFile(file: File): string | null {
+  const mime = (file.type || '').toLowerCase();
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const validExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
+
+  if (!AVATAR_ALLOWED_MIME_TYPES.has(mime) && !validExt) {
+    return 'Please choose a valid JPG, PNG, WebP, or GIF image.';
+  }
+  if (file.size <= 0) {
+    return 'The selected image file appears to be empty.';
+  }
+  if (file.size > AVATAR_MAX_BYTES) {
+    return 'Profile photo must be 5 MB or smaller.';
+  }
+  return null;
+}
+
+/**
+ * Extracts a safe relative storage object path inside giftkart-media/avatars/<userId>/...
+ * Returns null if the URL does not strictly belong to the given user's avatar folder.
+ */
+export function extractOwnedAvatarStoragePath(
+  publicUrl: string | null | undefined,
+  userId: string
+): string | null {
+  if (!publicUrl || !userId) return null;
+  const marker = `/storage/v1/object/public/${SUPABASE_MEDIA_BUCKET}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx < 0) return null;
+  const rawPath = decodeURIComponent(publicUrl.slice(idx + marker.length).split('?')[0] || '');
+  const expectedPrefix = `avatars/${userId}/`;
+  if (!rawPath.startsWith(expectedPrefix) || rawPath.includes('..')) {
+    return null;
+  }
+  return rawPath;
+}
+
+/**
+ * Best-effort removal of a customer's previous avatar in giftkart-media/avatars/<userId>/...
+ * Strictly scoped to the authenticated user's own avatar folder; never throws to callers.
+ */
+export async function removeOldCustomerAvatar(
+  previousUrl: string | null | undefined,
+  userId: string
+): Promise<void> {
+  try {
+    const ownedPath = extractOwnedAvatarStoragePath(previousUrl, userId);
+    if (!ownedPath) return;
+    const client = getSupabaseClient();
+    await client.storage.from(SUPABASE_MEDIA_BUCKET).remove([ownedPath]);
+  } catch {
+    // Non-blocking cleanup (safe even if storage DELETE policy is not applied yet)
+  }
+}
+
 /**
  * Uploads an image File or Blob to Supabase Storage (giftkart-media bucket)
  * and returns its public HTTPS URL.
@@ -86,6 +150,13 @@ export async function uploadImageToSupabaseStorage(
   file: File,
   ownerScope?: string
 ): Promise<string> {
+  if (folder === 'avatars') {
+    const validationError = validateAvatarImageFile(file);
+    if (validationError) {
+      throw new Error(validationError);
+    }
+  }
+
   const client = getSupabaseClient();
   const safeExt = (file.name.split('.').pop() || 'webp')
     .toLowerCase()
@@ -96,7 +167,7 @@ export async function uploadImageToSupabaseStorage(
 
   const { error } = await client.storage.from(SUPABASE_MEDIA_BUCKET).upload(path, file, {
     cacheControl: '31536000',
-    upsert: true,
+    upsert: folder !== 'avatars' && folder !== 'reviews',
     contentType: file.type || 'image/webp',
   });
   if (error) {
