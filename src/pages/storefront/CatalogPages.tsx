@@ -495,14 +495,24 @@ export function CategoryDetailPage() {
 }
 
 export function WishlistPage() {
-  const { wishlistIds } = useCart();
+  const { wishlistIds, isWishlistLoading, refreshWishlist } = useCart();
   const { customerAccount, isAuthReady } = useAuth();
-  const { data: products } = useProducts();
+  const { data: products, isLoading: productsLoading } = useProducts();
   const { data: categories } = useCategories();
   const { t } = useLanguage();
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
 
-  if (!isAuthReady) {
+  useEffect(() => {
+    if (customerAccount?.id) {
+      void refreshWishlist();
+    }
+  }, [customerAccount?.id, refreshWishlist]);
+
+  if (
+    !isAuthReady ||
+    (customerAccount &&
+      (isWishlistLoading || (wishlistIds.length > 0 && productsLoading)))
+  ) {
     return (
       <div className="mx-auto max-w-2xl py-6">
         <div className="h-56 animate-pulse rounded-2xl border border-[#EFE3FF] bg-[#FAF5FF]" />
@@ -510,8 +520,11 @@ export function WishlistPage() {
     );
   }
 
+  const productById = new Map(products.map((p) => [p.id, p]));
   const savedProducts = customerAccount
-    ? products.filter((p) => wishlistIds.includes(p.id))
+    ? wishlistIds
+        .map((id) => productById.get(id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p))
     : [];
 
   if (!customerAccount || savedProducts.length === 0) {

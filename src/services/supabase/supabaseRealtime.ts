@@ -20,6 +20,7 @@ const TABLE_TO_TOPIC: Record<string, StoreEventTopic> = {
   order_notifications: 'orders',
   customers: 'customers',
   customer_addresses: 'community',
+  customer_wishlists: 'wishlist',
   product_reviews: 'community',
   newsletter_subscribers: 'community',
   admin_activity_logs: 'activity',

@@ -8,6 +8,7 @@ export type StoreEventTopic =
   | 'customers'
   | 'activity'
   | 'community'
+  | 'wishlist'
   | 'all';
 
 type Listener = (topic: StoreEventTopic) => void;
