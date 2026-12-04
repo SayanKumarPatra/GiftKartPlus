@@ -38,6 +38,7 @@ import { services } from '../../services/registry';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { DemoOrder, SavedAddress } from '../../types';
+import { ProductPrice } from '../../components/ui/ProductPrice';
 import { formatDateTime, formatInr } from '../../utils/format';
 import {
   validateEmail,
@@ -280,16 +281,13 @@ export function CartPage() {
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
                             </div>
-                            <div className="flex items-baseline gap-2">
-                              {unitMrp && (
-                                <span className="font-mono text-xs tabular-nums text-[#8B7AA0] line-through">
-                                  {formatInr(unitMrp * item.quantity)}
-                                </span>
-                              )}
-                              <span className="font-mono text-sm font-extrabold tabular-nums text-[#6A11CB]">
-                                {formatInr(item.unitPriceInr * item.quantity)}
-                              </span>
-                            </div>
+                            <ProductPrice
+                              priceInr={item.unitPriceInr * item.quantity}
+                              compareAtPriceInr={
+                                unitMrp ? unitMrp * item.quantity : undefined
+                              }
+                              size="sm"
+                            />
                           </div>
                         </div>
                       </div>

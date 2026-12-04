@@ -3,11 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Heart, Share2, ShoppingCart } from 'lucide-react';
 import type { Product } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatInr } from '../../utils/format';
 import { openProductShare } from './ProductShareModal';
 
 interface ProductCardProps {
@@ -125,21 +125,12 @@ export const ProductCard = memo(function ProductCard({
           {displayName}
         </Link>
 
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-          <div className="flex items-baseline gap-1.5">
-            <span
-              className={`font-bold tabular-nums text-[#1E1035] ${
-                compact ? 'text-[13px] lg:text-[14px]' : 'text-[13px] lg:text-[15px]'
-              }`}
-            >
-              {formatInr(product.priceInr)}
-            </span>
-            {(product.compareAtPriceInr ?? 0) > product.priceInr && (
-              <span className="text-[10.5px] font-medium tabular-nums text-[#8B7AA0] line-through lg:text-[11px]">
-                {formatInr(product.compareAtPriceInr!)}
-              </span>
-            )}
-          </div>
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-1">
+          <ProductPrice
+            priceInr={product.priceInr}
+            compareAtPriceInr={product.compareAtPriceInr}
+            size={compact ? 'xs' : 'sm'}
+          />
           {product.stockCount <= 0 && (
             <span className="text-[10px] font-semibold text-[#C81E68] lg:text-[11px]">
               {t('outOfStock')}

@@ -37,6 +37,7 @@ import {
 } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 import { formatInr } from '../../utils/format';
 import { canNavigateBackInApp } from '../../utils/storefrontHelpers';
 
@@ -359,6 +360,11 @@ export function MobileCartPage() {
           const CategoryIcon = getCategoryTagIcon(categoryLabel);
           const saved = isWishlisted(item.productId);
           const linePriceInr = item.unitPriceInr * item.quantity;
+          const lineMrpInr =
+            catalogProduct?.compareAtPriceInr &&
+            catalogProduct.compareAtPriceInr > item.unitPriceInr
+              ? catalogProduct.compareAtPriceInr * item.quantity
+              : undefined;
 
           return (
             <article
@@ -397,10 +403,14 @@ export function MobileCartPage() {
                     {displayProductName}
                   </Link>
 
-                  {/* Current Product Price */}
-                  <p className="mt-1 text-[17.5px] font-extrabold leading-none tabular-nums text-[#FF1F7A]">
-                    {formatInr(linePriceInr)}
-                  </p>
+                  {/* Unified Product Price */}
+                  <div className="mt-1.5">
+                    <ProductPrice
+                      priceInr={linePriceInr}
+                      compareAtPriceInr={lineMrpInr}
+                      size="sm"
+                    />
+                  </div>
                 </div>
 
                 {/* Quantity Minus / Plus Pill */}

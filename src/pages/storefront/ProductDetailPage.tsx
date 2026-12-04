@@ -32,6 +32,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../../components/ui/ProductImage';
+import { ProductPrice } from '../../components/ui/ProductPrice';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { MobileProductDetailPage } from '../../components/storefront/MobileProductDetailPage';
 import { DeliveryLocationEditorPanel } from '../../components/storefront/DeliveryLocationEditorPanel';
@@ -174,13 +175,6 @@ export function ProductDetailPage() {
       item.productId === product.id &&
       JSON.stringify(item.selectedVariants) === JSON.stringify(selectedVariants)
   );
-
-  const discountPct =
-    product.compareAtPriceInr && product.compareAtPriceInr > product.priceInr
-      ? Math.round(
-          ((product.compareAtPriceInr - product.priceInr) / product.compareAtPriceInr) * 100
-        )
-      : 0;
 
   const resolvedContact = normalizeOfficialContactFields({
     supportEmail: settings?.supportEmail,
@@ -478,21 +472,12 @@ export function ProductDetailPage() {
               )}
 
               {/* Pricing Row */}
-              <div className="mt-3.5 flex flex-wrap items-baseline gap-3">
-                <span className="font-mono text-3xl font-extrabold tabular-nums text-[#6A11CB]">
-                  {formatInr(product.priceInr)}
-                </span>
-                {product.compareAtPriceInr &&
-                  product.compareAtPriceInr > product.priceInr && (
-                    <span className="font-mono text-base tabular-nums text-[#8B7AA0] line-through">
-                      {formatInr(product.compareAtPriceInr)}
-                    </span>
-                  )}
-                {discountPct > 0 && (
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                    {discountPct}% {t('off')}
-                  </span>
-                )}
+              <div className="mt-3.5">
+                <ProductPrice
+                  priceInr={product.priceInr}
+                  compareAtPriceInr={product.compareAtPriceInr}
+                  size="lg"
+                />
               </div>
               <p className="mt-1 text-xs text-[#6E5B85]">
                 {t('inclusiveOfTaxes')} · {t('codLabel')}

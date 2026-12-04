@@ -5,7 +5,7 @@ import { useCategories, useProducts } from '../../hooks/useStoreData';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatInr } from '../../utils/format';
+import { ProductPrice } from '../ui/ProductPrice';
 import {
   buildStorefrontCategoryGroups,
   resolveCategoryBySlug,
@@ -213,23 +213,13 @@ export function MobileCategoriesPage() {
                     'name',
                     product.translations
                   );
-                const hasDiscount =
-                  typeof product.compareAtPriceInr === 'number' &&
-                  product.compareAtPriceInr > product.priceInr;
-                const discountPercent = hasDiscount
-                  ? Math.round(
-                      ((product.compareAtPriceInr! - product.priceInr) /
-                        product.compareAtPriceInr!) *
-                        100
-                    )
-                  : 0;
 
                 return (
                   <article
                     key={product.id}
                     className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white shadow-[0_3px_12px_rgba(106,17,203,0.06)] transition-transform duration-150 active:scale-[0.985]"
                   >
-                    {/* Product Image + Discount Badge + Wishlist Heart */}
+                    {/* Product Image + Wishlist Heart */}
                     <Link
                       to={`/product/${product.slug}`}
                       className="relative block aspect-[5/4] w-full overflow-hidden bg-[#FAF6FF]"
@@ -242,12 +232,6 @@ export function MobileCategoriesPage() {
                         referrerPolicy="no-referrer"
                         className="h-full w-full max-h-full max-w-full object-contain object-center"
                       />
-
-                      {discountPercent > 0 && (
-                        <span className="absolute left-1.5 top-1.5 rounded-full bg-[#FF4D8D] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white shadow-xs">
-                          {discountPercent}% {t('off')}
-                        </span>
-                      )}
 
                       <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
                         <button
@@ -290,15 +274,12 @@ export function MobileCategoriesPage() {
                         {displayName}
                       </p>
 
-                      <div className="mt-1 flex items-baseline gap-1.5">
-                        <span className="truncate text-[12px] font-extrabold tabular-nums text-[#6A11CB] min-[390px]:text-[12.5px]">
-                          {formatInr(product.priceInr)}
-                        </span>
-                        {hasDiscount && (
-                          <span className="truncate text-[10px] font-medium tabular-nums text-[#8E7DA6] line-through">
-                            {formatInr(product.compareAtPriceInr!)}
-                          </span>
-                        )}
+                      <div className="mt-1.5">
+                        <ProductPrice
+                          priceInr={product.priceInr}
+                          compareAtPriceInr={product.compareAtPriceInr}
+                          size="xs"
+                        />
                       </div>
                     </Link>
                   </article>

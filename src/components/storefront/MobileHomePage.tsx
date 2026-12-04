@@ -21,7 +21,7 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../ui/ProductImage';
-import { formatInr } from '../../utils/format';
+import { ProductPrice } from '../ui/ProductPrice';
 import { buildStorefrontCategoryGroups } from '../../utils/storefrontHelpers';
 import {
   playRefreshSound,
@@ -926,11 +926,6 @@ export function MobileHomePage() {
               <div className="grid grid-cols-2 gap-2">
                 {dealProducts.slice(0, visibleCount).map((product, idx) => {
                   const saved = isWishlisted(product.id);
-                  const compareAt = product.compareAtPriceInr ?? 0;
-                  const hasDiscount = compareAt > product.priceInr;
-                  const discountPercent = hasDiscount
-                    ? Math.round(((compareAt - product.priceInr) / compareAt) * 100)
-                    : 0;
                   const displayName = localizeEntity(
                     product.name,
                     'name',
@@ -952,12 +947,6 @@ export function MobileHomePage() {
                             priority={idx < 2}
                           />
                         </Link>
-
-                        {discountPercent > 0 && (
-                          <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-[#FF4D8D] px-1.5 py-[2px] text-[9px] font-extrabold leading-none text-white shadow-xs">
-                            {discountPercent}% OFF
-                          </span>
-                        )}
 
                         <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
                           <button
@@ -999,15 +988,12 @@ export function MobileHomePage() {
                           {displayName}
                         </h3>
 
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span className="text-[13px] font-extrabold tabular-nums text-[#6A11CB]">
-                            {formatInr(product.priceInr)}
-                          </span>
-                          {hasDiscount && (
-                            <span className="text-[10.5px] font-medium tabular-nums text-[#8B7AA0] line-through">
-                              {formatInr(compareAt)}
-                            </span>
-                          )}
+                        <div className="mt-1.5">
+                          <ProductPrice
+                            priceInr={product.priceInr}
+                            compareAtPriceInr={product.compareAtPriceInr}
+                            size="sm"
+                          />
                         </div>
                       </Link>
                     </article>

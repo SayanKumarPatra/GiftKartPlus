@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowDown,
   ArrowRight,
   Box,
   CheckCircle2,
@@ -30,6 +29,7 @@ import {
 } from '../../hooks/useStoreData';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 import { formatInr } from '../../utils/format';
 import { cleanWhatsAppDigits } from '../../utils/storefrontHelpers';
 import { calculateEstimatedDeliveryByPin } from '../../utils/deliveryEstimate';
@@ -311,16 +311,6 @@ export function MobileProductDetailPage({
       (r) => r.orderId === eligibleDeliveredOrder.id && r.productId === product.id
     );
   }, [eligibleDeliveredOrder, liveReviews, product.id]);
-
-  // Price & genuine discount calculation
-  const originalPriceInr =
-    product.compareAtPriceInr && product.compareAtPriceInr > product.priceInr
-      ? product.compareAtPriceInr
-      : null;
-
-  const discountPct = originalPriceInr
-    ? Math.round(((originalPriceInr - product.priceInr) / originalPriceInr) * 100)
-    : 0;
 
   // Delivery PIN code & Estimated Delivery Date (strictly 6-digit PIN based; never guesses)
   const resolvedPincode = locationPincode;
@@ -721,32 +711,13 @@ export function MobileProductDetailPage({
           </button>
         )}
 
-        {/* Price Strip: [ ↓ XX% OFF ]  ₹MRP  ₹Price */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {discountPct > 0 && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E5F7E8] px-2.5 py-1 text-[#008C1E]">
-              <ArrowDown
-                className="h-3.5 w-3.5 shrink-0 stroke-[2.8]"
-                aria-hidden="true"
-              />
-              <span className="text-[15px] font-black leading-none tabular-nums">
-                {discountPct}%
-              </span>
-              <span className="ml-0.5 text-[10px] font-extrabold uppercase leading-none">
-                OFF
-              </span>
-            </span>
-          )}
-
-          {originalPriceInr && (
-            <span className="text-[15px] font-bold leading-none text-[#8E8899] line-through tabular-nums">
-              {formatInr(originalPriceInr)}
-            </span>
-          )}
-
-          <span className="text-[22px] font-black leading-none tracking-[-0.02em] text-[#FF0F7B] tabular-nums">
-            {formatInr(product.priceInr)}
-          </span>
+        {/* Unified Price Strip: ↓ XX%  ₹MRP  ₹Price */}
+        <div className="mt-2.5">
+          <ProductPrice
+            priceInr={product.priceInr}
+            compareAtPriceInr={product.compareAtPriceInr}
+            size="md"
+          />
         </div>
 
         {/* Availability Status Indicator when Unavailable */}
@@ -1234,13 +1205,6 @@ export function MobileProductDetailPage({
             {similarProducts.map((rel) => {
               const relWishlisted = isWishlisted(rel.id);
               const relDisplayName = localizeEntity(rel.name, 'name', rel.translations);
-              const relCompareAt =
-                rel.compareAtPriceInr && rel.compareAtPriceInr > rel.priceInr
-                  ? rel.compareAtPriceInr
-                  : null;
-              const relDiscountPct = relCompareAt
-                ? Math.round(((relCompareAt - rel.priceInr) / relCompareAt) * 100)
-                : 0;
               const relRating = ratingMapByProductId[rel.id];
 
               return (
@@ -1290,7 +1254,7 @@ export function MobileProductDetailPage({
                     )}
                   </div>
 
-                  {/* Clean Direct Text Info Below Image (Title -> Green % OFF -> MRP + Pink Price) */}
+                  {/* Clean Direct Text Info Below Image (Title -> Unified Price) */}
                   <Link
                     to={`/product/${rel.slug}`}
                     className="mt-1.5 flex flex-1 flex-col px-0.5"
@@ -1299,21 +1263,12 @@ export function MobileProductDetailPage({
                       {relDisplayName}
                     </h3>
 
-                    {relDiscountPct > 0 && (
-                      <p className="mt-0.5 text-[11.5px] font-extrabold leading-tight text-[#008C1E] tabular-nums">
-                        {relDiscountPct}% OFF
-                      </p>
-                    )}
-
-                    <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
-                      {relCompareAt && (
-                        <span className="text-[12px] font-semibold leading-none text-[#8E8899] line-through tabular-nums">
-                          {formatInr(relCompareAt)}
-                        </span>
-                      )}
-                      <span className="text-[14.5px] font-black leading-none text-[#FF0F7B] tabular-nums">
-                        {formatInr(rel.priceInr)}
-                      </span>
+                    <div className="mt-1">
+                      <ProductPrice
+                        priceInr={rel.priceInr}
+                        compareAtPriceInr={rel.compareAtPriceInr}
+                        size="xs"
+                      />
                     </div>
                   </Link>
                 </article>

@@ -4,9 +4,11 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useProducts } from '../../hooks/useStoreData';
 import { formatInr } from '../../utils/format';
 import { Button } from '../ui/Button';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 
 export function CartDrawer() {
   const navigate = useNavigate();
@@ -22,6 +24,9 @@ export function CartDrawer() {
     updateQuantity,
     removeItem,
   } = useCart();
+
+  const { data: products } = useProducts();
+  const productById = new Map(products.map((p) => [p.id, p]));
 
   if (!isCartDrawerOpen) {
     return null;
@@ -171,9 +176,21 @@ export function CartDrawer() {
                       </button>
                     </div>
 
-                    <span className="font-mono text-sm font-bold tabular-nums text-[#6A11CB]">
-                      {formatInr(item.unitPriceInr * item.quantity)}
-                    </span>
+                    {(() => {
+                      const matched = productById.get(item.productId);
+                      const lineMrp =
+                        matched?.compareAtPriceInr &&
+                        matched.compareAtPriceInr > item.unitPriceInr
+                          ? matched.compareAtPriceInr * item.quantity
+                          : undefined;
+                      return (
+                        <ProductPrice
+                          priceInr={item.unitPriceInr * item.quantity}
+                          compareAtPriceInr={lineMrp}
+                          size="xs"
+                        />
+                      );
+                    })()}
                   </div>
                 </div>
               ))}

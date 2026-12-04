@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { services } from '../../services/registry';
 import type { Product } from '../../types';
-import { formatInr } from '../../utils/format';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 import { useLanguage } from '../../context/LanguageContext';
 
 interface SearchOverlayProps {
@@ -131,9 +131,11 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
-                        <span className="font-mono text-sm font-bold tabular-nums text-[#6A11CB]">
-                          {formatInr(product.priceInr)}
-                        </span>
+                        <ProductPrice
+                          priceInr={product.priceInr}
+                          compareAtPriceInr={product.compareAtPriceInr}
+                          size="xs"
+                        />
                         <ArrowRight className="h-4 w-4 text-[#FF4D8D]" />
                       </div>
                     </Link>
