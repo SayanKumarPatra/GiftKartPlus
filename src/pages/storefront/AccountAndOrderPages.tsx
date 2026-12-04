@@ -20,6 +20,7 @@ import {
   PencilLine,
   Phone,
   RotateCcw,
+  Save,
   Settings,
   ShoppingBag,
   Truck,
@@ -1211,9 +1212,13 @@ export function CustomerAccountPage() {
                   )}
 
                   <div className="pt-1">
-                    <Button type="submit" variant="primary" size="md">
-                      {t('saveChanges')}
-                    </Button>
+                    <button
+                      type="submit"
+                      className={`${AUTH_PRIMARY_BUTTON_CLASS} sm:w-auto sm:px-6 text-[14px]`}
+                    >
+                      <Save className="h-[17px] w-[17px] shrink-0 stroke-[2.2]" aria-hidden="true" />
+                      <span>{t('saveChanges')}</span>
+                    </button>
                   </div>
                 </form>
               )}

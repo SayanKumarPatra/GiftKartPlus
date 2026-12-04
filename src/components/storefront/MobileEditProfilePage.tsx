@@ -11,11 +11,13 @@ import {
   Pencil,
   Phone,
   RefreshCw,
+  Save,
   Send,
   User,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { AUTH_PRIMARY_BUTTON_CLASS } from '../ui/AuthActionButtons';
 import {
   isSupabaseConfigured,
   removeOldCustomerAvatar,
@@ -724,9 +726,13 @@ export function MobileEditProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="mt-4 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF4D8D] px-5 text-[15px] font-extrabold text-white shadow-[0_10px_24px_-6px_rgba(106,17,203,0.4)] transition-transform active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-65"
+              className={`mt-4 ${AUTH_PRIMARY_BUTTON_CLASS} min-h-[48px] px-5 text-[15px]`}
             >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {saving ? (
+                <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-[18px] w-[18px] shrink-0 stroke-[2.2]" aria-hidden="true" />
+              )}
               <span>
                 {saving
                   ? savingStage === 'uploading'
