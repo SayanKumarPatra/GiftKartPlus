@@ -11,6 +11,8 @@ import {
   resolveCategoryBySlug,
 } from '../../utils/storefrontHelpers';
 import { openProductShare } from './ProductShareModal';
+import { CategoryArtworkIcon } from './CategoryArtworkIcon';
+import { CategoryVerticalSidebar } from './CategoryVerticalSidebar';
 
 export function MobileCategoriesPage() {
   const { data: categories } = useCategories();
@@ -93,12 +95,12 @@ export function MobileCategoriesPage() {
   }
 
   return (
-    <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-[#FAF7FF]">
+    <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-white">
       {/* Search Bar Directly Below Existing Mobile Header */}
-      <div className="border-b border-[#EFE3FF] bg-gradient-to-b from-[#FAF5FF] to-white px-3 py-2.5">
+      <div className="border-b border-[#EFE5FA] bg-white px-3 py-2.5">
         <form
           onSubmit={handleSearchSubmit}
-          className="flex h-[42px] w-full items-center gap-2.5 rounded-full border border-[#EBD8FF] bg-white px-3.5 shadow-[0_3px_12px_rgba(106,17,203,0.08)] focus-within:border-[#6A11CB]/50 focus-within:ring-2 focus-within:ring-[#6A11CB]/15"
+          className="flex h-[42px] w-full items-center gap-2.5 rounded-full border border-[#EBD8FF] bg-[#FAF7FF]/60 px-3.5 focus-within:border-[#6A11CB]/50 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6A11CB]/15"
         >
           <Search className="h-[18px] w-[18px] shrink-0 text-[#6A11CB] stroke-[2.2]" />
           <input
@@ -113,98 +115,80 @@ export function MobileCategoriesPage() {
       </div>
 
       {/* Main Split Layout: LEFT Vertical Category Sidebar + RIGHT Direct 2-Column Product Grid */}
-      <div className="flex w-full items-start">
-        {/* LEFT SIDEBAR: Vertical Category List */}
-        <aside
-          aria-label="Gift Categories"
-          className="sticky top-[56px] max-h-[calc(100dvh-134px)] w-[92px] shrink-0 self-start overflow-y-auto border-r border-[#EAE0F8] bg-[#F6EEFF] px-1.5 pb-6 pt-2 no-scrollbar min-[360px]:w-[102px] min-[390px]:w-[114px] min-[412px]:w-[122px]"
-        >
-          <ul className="space-y-1.5">
-            {visibleSidebarCategories.map(({ id, label, Icon }) => {
-              const isSelected = id === activeCategoryDef?.id;
-              return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectCategory(id)}
-                    aria-current={isSelected ? 'true' : undefined}
-                    className={`flex w-full items-center gap-1.5 rounded-xl px-2 py-2.5 text-left transition-all duration-150 ${
-                      isSelected
-                        ? 'bg-[#6A11CB] text-white shadow-[0_4px_12px_rgba(106,17,203,0.28)]'
-                        : 'border border-[#EFE3FF] bg-white text-[#2B0B4E] shadow-[0_1px_4px_rgba(106,17,203,0.04)] active:bg-[#F3E8FF]'
-                    }`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={`h-[15px] w-[15px] shrink-0 stroke-[2.1] ${
-                        isSelected ? 'text-white' : 'text-[#6A11CB]'
-                      }`}
-                    />
-                      <span
-                        className={`min-w-0 flex-1 break-words text-[10.5px] leading-[1.2] tracking-[-0.01em] min-[390px]:text-[11px] ${
-                          isSelected ? 'font-bold text-white' : 'font-semibold text-[#2B0B4E]'
-                        }`}
-                      >
-                        {translateCategory(label)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
+      <div className="flex w-full items-start bg-white">
+        {/* LEFT SIDEBAR: Clean Borderless Vertical Category List */}
+        <CategoryVerticalSidebar
+          variant="mobile"
+          categories={visibleSidebarCategories}
+          activeCategoryId={activeCategoryDef?.id ?? activeCategoryId}
+          onSelectCategory={handleSelectCategory}
+          translateCategory={translateCategory}
+        />
 
-          {/* RIGHT SECTION: Direct 2-Column Product Grid (No Subcategories, No Extra Banners, No See All/View All) */}
-          <section
-            ref={rightPanelRef}
-            aria-live="polite"
-            aria-label={translateCategory(activeCategoryDef?.label ?? 'All Gifts')}
-            className="min-w-0 flex-1 px-2 pb-6 pt-2.5 min-[390px]:px-2.5"
-          >
-            {/* Minimal Active Category Title & Count */}
-            <div className="mb-2.5 flex items-baseline justify-between gap-2 px-0.5">
-              <h1 className="truncate text-[14px] font-extrabold tracking-[-0.01em] text-[#2B0B4E] min-[390px]:text-[15px]">
+        {/* RIGHT SECTION: Direct 2-Column Product Grid */}
+        <section
+          ref={rightPanelRef}
+          aria-live="polite"
+          aria-label={translateCategory(activeCategoryDef?.label ?? 'All Gifts')}
+          className="min-w-0 flex-1 bg-white px-2.5 pb-6 pt-3 min-[390px]:px-3"
+        >
+          {/* Active Category Title & Product Count */}
+          <div className="mb-3 flex items-center justify-between gap-2 px-0.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {activeCategoryDef && (
+                <CategoryArtworkIcon
+                  slug={activeCategoryDef.slug}
+                  categoryId={activeCategoryDef.categoryId}
+                  className="h-5 w-5 shrink-0"
+                />
+              )}
+              <h1 className="truncate text-[14.5px] font-extrabold tracking-[-0.01em] text-[#2B0B4E] min-[390px]:text-[15.5px]">
                 {translateCategory(activeCategoryDef?.label ?? 'All Gifts')}
               </h1>
-              <span className="shrink-0 text-[11px] font-semibold text-[#75628E]">
-                {isLoading
-                  ? '...'
-                  : `${displayedProducts.length} ${displayedProducts.length === 1 ? t('item') : t('items')}`}
-              </span>
             </div>
+            <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[#75628E]">
+              {isLoading
+                ? '...'
+                : `${displayedProducts.length} ${displayedProducts.length === 1 ? t('item') : t('items')}`}
+            </span>
+          </div>
 
-            {/* 2-Column Product Grid */}
-            {isLoading ? (
-              <div className="grid grid-cols-2 gap-2 min-[390px]:gap-2.5">
-                {Array.from({ length: 6 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-[200px] animate-pulse rounded-2xl border border-[#EFE3FF] bg-white"
+          {/* 2-Column Product Grid */}
+          {isLoading ? (
+            <div className="grid grid-cols-2 gap-2 min-[390px]:gap-2.5">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-[200px] animate-pulse rounded-2xl border border-[#EFE3FF] bg-[#FAF7FF]"
+                />
+              ))}
+            </div>
+          ) : displayedProducts.length === 0 ? (
+            <div className="mt-2 rounded-2xl border border-[#EFE5FA] bg-white px-4 py-8 text-center">
+              {activeCategoryDef && (
+                <div className="mx-auto flex h-14 w-14 items-center justify-center">
+                  <CategoryArtworkIcon
+                    slug={activeCategoryDef.slug}
+                    categoryId={activeCategoryDef.categoryId}
+                    className="h-12 w-12"
                   />
-                ))}
-              </div>
-            ) : displayedProducts.length === 0 ? (
-              <div className="mt-2 rounded-2xl border border-[#EFE3FF] bg-white px-4 py-8 text-center shadow-[0_4px_14px_rgba(106,17,203,0.05)]">
-                {activeCategoryDef && (
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5ECFF] text-[#6A11CB]">
-                    <activeCategoryDef.Icon className="h-6 w-6 stroke-[1.9]" />
-                  </div>
-                )}
-                <p className="mt-3 text-[13.5px] font-extrabold text-[#2B0B4E]">
-                  {translateCategory(activeCategoryDef?.label ?? 'All Gifts')}
-                </p>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E5B85]">
-                  {t('catalogEmptyDesc')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleSelectCategory('all-gifts')}
-                  className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] px-4 text-[12px] font-bold text-white shadow-[0_4px_12px_rgba(106,17,203,0.24)] active:scale-95"
-                >
-                  {t('exploreGifts')}
-                </button>
-              </div>
-            ) : (
+                </div>
+              )}
+              <p className="mt-3 text-[13.5px] font-extrabold text-[#2B0B4E]">
+                {translateCategory(activeCategoryDef?.label ?? 'All Gifts')}
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E5B85]">
+                {t('catalogEmptyDesc')}
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('all-gifts')}
+                className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] px-4 text-[12px] font-bold text-white shadow-[0_4px_12px_rgba(106,17,203,0.24)] active:scale-95"
+              >
+                {t('exploreGifts')}
+              </button>
+            </div>
+          ) : (
               <div className="grid grid-cols-2 gap-2 min-[390px]:gap-2.5">
                 {displayedProducts.map((product) => {
                   const wishlisted = isWishlisted(product.id);

@@ -6,7 +6,8 @@ import { useIsDesktop } from '../../hooks/useMediaQuery';
 import type { OccasionTag } from '../../types';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { MobileCategoriesPage } from '../../components/storefront/MobileCategoriesPage';
-import { ProductImage } from '../../components/ui/ProductImage';
+import { CategoryArtworkIcon } from '../../components/storefront/CategoryArtworkIcon';
+import { CategoryVerticalSidebar } from '../../components/storefront/CategoryVerticalSidebar';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { useCart } from '../../context/CartContext';
@@ -194,7 +195,6 @@ export function AllCategoriesPage() {
   const { t, translateCategory } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
-  const [visibleCount, setVisibleCount] = useState(16);
 
   const categoryGroups = useMemo(
     () => buildStorefrontCategoryGroups(categories, products),
@@ -202,9 +202,6 @@ export function AllCategoriesPage() {
   );
 
   const rawCatParam = searchParams.get('cat') ?? 'all-gifts';
-  useEffect(() => {
-    setVisibleCount(16);
-  }, [rawCatParam, sortBy]);
 
   const resolvedCat = useMemo(
     () => resolveCategoryBySlug(rawCatParam, categories),
@@ -239,167 +236,131 @@ export function AllCategoriesPage() {
   }
 
   return (
-    <div>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE3FF] pb-4">
-          <div>
-            <nav
-              aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 text-xs font-medium text-[#7A6894]"
-            >
-              <Link to="/" className="hover:text-[#6A11CB]">
-                {t('home')}
-              </Link>
-              <span>/</span>
-              <span className="font-semibold text-[#2B0B4E]">{t('categories')}</span>
-              {activeGroup && activeGroup.id !== 'all-gifts' && (
-                <>
-                  <span>/</span>
-                  <span className="font-semibold text-[#6A11CB]">
-                    {translateCategory(activeGroup.label)}
-                  </span>
-                </>
-              )}
-            </nav>
-            <h1 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#1E1035]">
-              {activeGroup ? translateCategory(activeGroup.label) : t('categories')}
-            </h1>
-            <p className="mt-0.5 text-[13px] text-[#685782]">
-              {isLoading
-                ? t('loading')
-                : `${sortedProducts.length} ${t('giftsFound')}`}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <label
-              htmlFor="desktop-cat-sort"
-              className="text-xs font-semibold text-[#685782]"
-            >
-              {t('sortBy')}
-            </label>
-            <select
-              id="desktop-cat-sort"
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as 'featured' | 'price-asc' | 'price-desc')
-              }
-              className="h-9 rounded-lg border border-[#DFD2F2] bg-white px-3 text-xs font-semibold text-[#2B0B4E] focus:border-[#6A11CB] focus:outline-none"
-            >
-              <option value="featured">{t('sortFeatured')}</option>
-              <option value="price-asc">{t('sortPriceLowHigh')}</option>
-              <option value="price-desc">{t('sortPriceHighLow')}</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-12 items-start gap-6">
-          {/* Left Sticky Category Sidebar */}
-          <aside className="col-span-3 sticky top-28 rounded-2xl border border-[#EFE3FF] bg-[#FCFAFF] p-2.5">
-            <p className="px-2.5 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-[#7A6894]">
-              {t('shopByCategory')}
-            </p>
-            <nav aria-label="Category filter" className="space-y-1">
-              {categoryGroups.map((group) => {
-                const isSelected = activeGroup?.id === group.id;
-                const localizedLabel = translateCategory(group.label);
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() =>
-                      setSearchParams(
-                        group.id === 'all-gifts' ? {} : { cat: group.id }
-                      )
-                    }
-                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all ${
-                      isSelected
-                        ? 'bg-white font-bold text-[#6A11CB] shadow-[0_4px_14px_-6px_rgba(106,17,203,0.22)] ring-1 ring-[#DFC4FF]'
-                        : 'font-semibold text-[#2B0B4E] hover:bg-white/80 hover:text-[#6A11CB]'
-                    }`}
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#FAF5FF] p-1">
-                      {group.isPngArtwork ? (
-                        <img
-                          src={group.artworkUrl}
-                          alt={localizedLabel}
-                          loading="lazy"
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <ProductImage
-                          src={group.artworkUrl}
-                          alt={localizedLabel}
-                          aspectClass="h-full w-full rounded-md"
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] leading-snug">
-                        {localizedLabel}
-                      </p>
-                      <p className="text-[11px] font-medium tabular-nums text-[#7C6997]">
-                        {group.products.length}{' '}
-                        {group.products.length === 1 ? t('item') : t('items')}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          {/* Right Product Grid */}
-          <div className="col-span-9">
-            {isLoading ? (
-              <div className="grid grid-cols-3 gap-4 xl:grid-cols-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-72 animate-pulse rounded-2xl border border-[#EBD8FF] bg-[#F8F2FF]"
-                  />
-                ))}
-              </div>
-            ) : sortedProducts.length === 0 ? (
-              <EmptyState
-                title={t('noProductsMatch')}
-                description={t('catalogEmptyDesc')}
-                icon={<Package className="h-5 w-5" />}
-                action={
-                  <Button size="sm" onClick={() => setSearchParams({})}>
-                    {t('allGifts')}
-                  </Button>
-                }
-              />
-            ) : (
+    <div className="bg-white">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE5FA] pb-4">
+        <div>
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#7A6894]"
+          >
+            <Link to="/" className="hover:text-[#6A11CB]">
+              {t('home')}
+            </Link>
+            <span>/</span>
+            <span className="font-semibold text-[#2B0B4E]">{t('categories')}</span>
+            {activeGroup && activeGroup.id !== 'all-gifts' && (
               <>
-                <div className="grid grid-cols-3 gap-4 xl:grid-cols-4">
-                  {sortedProducts.slice(0, visibleCount).map((product, idx) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      categoryLabel={catNameById.get(product.categoryId)}
-                      priority={idx < 4}
-                    />
-                  ))}
-                </div>
-                {sortedProducts.length > visibleCount && (
-                  <div className="mt-6 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleCount((prev) => prev + 16)}
-                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#DFC4FF] bg-[#FCFAFF] px-6 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB] hover:bg-white"
-                    >
-                      <span>
-                        {t('viewAll')} ({sortedProducts.length - visibleCount}+)
-                      </span>
-                    </button>
-                  </div>
-                )}
+                <span>/</span>
+                <span className="font-semibold text-[#6A11CB]">
+                  {translateCategory(activeGroup.label)}
+                </span>
               </>
             )}
+          </nav>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            {activeGroup && (
+              <CategoryArtworkIcon
+                slug={activeGroup.slug}
+                categoryId={activeGroup.categoryId}
+                className="h-7 w-7 shrink-0"
+              />
+            )}
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#1E1035]">
+              {activeGroup ? translateCategory(activeGroup.label) : t('categories')}
+            </h1>
           </div>
+          <p className="mt-0.5 text-[13px] tabular-nums text-[#685782]">
+            {isLoading
+              ? t('loading')
+              : `${sortedProducts.length} ${t('giftsFound')}`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <label
+            htmlFor="desktop-cat-sort"
+            className="text-xs font-semibold text-[#685782]"
+          >
+            {t('sortBy')}
+          </label>
+          <select
+            id="desktop-cat-sort"
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as 'featured' | 'price-asc' | 'price-desc')
+            }
+            className="h-9 rounded-lg border border-[#DFD2F2] bg-white px-3 text-xs font-semibold text-[#2B0B4E] focus:border-[#6A11CB] focus:outline-none"
+          >
+            <option value="featured">{t('sortFeatured')}</option>
+            <option value="price-asc">{t('sortPriceLowHigh')}</option>
+            <option value="price-desc">{t('sortPriceHighLow')}</option>
+          </select>
         </div>
       </div>
+
+      <div className="flex items-start bg-white">
+        {/* Left Sticky Borderless Vertical Category Sidebar */}
+        <CategoryVerticalSidebar
+          variant="desktop"
+          categories={categoryGroups}
+          activeCategoryId={activeGroup?.id ?? 'all-gifts'}
+          onSelectCategory={(id) =>
+            setSearchParams(id === 'all-gifts' ? {} : { cat: id })
+          }
+          translateCategory={translateCategory}
+        />
+
+        {/* Right Product Grid (All products of selected category) */}
+        <section
+          aria-live="polite"
+          aria-label={activeGroup ? translateCategory(activeGroup.label) : t('categories')}
+          className="min-w-0 flex-1 pl-6"
+        >
+          {isLoading ? (
+            <div className="grid grid-cols-3 gap-4 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-72 animate-pulse rounded-2xl border border-[#EBD8FF] bg-[#FAF7FF]"
+                />
+              ))}
+            </div>
+          ) : sortedProducts.length === 0 ? (
+            <EmptyState
+              title={t('noProductsMatch')}
+              description={t('catalogEmptyDesc')}
+              icon={
+                activeGroup ? (
+                  <CategoryArtworkIcon
+                    slug={activeGroup.slug}
+                    categoryId={activeGroup.categoryId}
+                    className="h-9 w-9"
+                  />
+                ) : (
+                  <Package className="h-5 w-5" />
+                )
+              }
+              action={
+                <Button size="sm" onClick={() => setSearchParams({})}>
+                  {t('allGifts')}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-3 gap-4 xl:grid-cols-4">
+              {sortedProducts.map((product, idx) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  categoryLabel={catNameById.get(product.categoryId)}
+                  priority={idx < 4}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }
 
