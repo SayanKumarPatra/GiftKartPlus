@@ -567,8 +567,14 @@ function triggerPdfBlobDownload(doc: JsPdfDocument, filename: string): void {
  */
 export async function downloadOrderReceiptPdf(
   order: DemoOrder,
-  storeSettings?: StoreSettings | null
+  storeSettings?: StoreSettings | null,
+  options?: { requireDelivered?: boolean }
 ): Promise<void> {
+  if (options?.requireDelivered && !isOrderReceiptAvailable(order)) {
+    throw new Error(
+      'Invoice download is only available after your order has been delivered.'
+    );
+  }
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm

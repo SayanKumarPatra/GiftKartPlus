@@ -10,6 +10,7 @@ import {
   Headset,
   Home,
   Loader2,
+  Lock,
   MapPin,
   Package,
   Pencil,
@@ -23,6 +24,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { services } from '../../services/registry';
+import { storeEvents } from '../../storage/storeEvents';
 import type { DemoOrder, OrderFulfillmentStatus, StoreSettings } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
 import {
@@ -42,6 +44,7 @@ import {
 } from '../../utils/storefrontHelpers';
 import {
   downloadOrderReceiptPdf,
+  isOrderReceiptAvailable,
   resolveOrderDeliveredAt,
 } from '../../utils/orderReceiptPdf';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
@@ -243,8 +246,29 @@ export function MobileOrderDetailsView({
     setCurrentOrder(order);
   }, [order]);
 
+  // Keep order status synced automatically if updated in real time (e.g. Shipped -> Delivered)
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = storeEvents.subscribe((topic) => {
+      if (topic !== 'all' && topic !== 'orders') return;
+      void services.orders.getOrderByNumber(order.orderNumber).then((fresh) => {
+        if (active && fresh) {
+          setCurrentOrder(fresh);
+          onOrderUpdated?.(fresh);
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [order.orderNumber, onOrderUpdated]);
+
   const stage = mapCanonicalToStage(currentOrder.fulfillmentStatus);
   const statusMeta = getStatusPillMeta(stage, t);
+
+  // Strict delivery gate: Invoice download is allowed ONLY when actual status is Delivered
+  const isInvoiceDownloadAllowed = isOrderReceiptAvailable(currentOrder);
 
   // Strict cancellation rule: ONLY when status is "Order Placed" (New Order)
   const canCancelOrder =
@@ -441,10 +465,33 @@ export function MobileOrderDetailsView({
     : localizedPaymentMethod;
 
   async function handleDownloadInvoice() {
-    if (downloadingInvoice) return;
+    if (!isInvoiceDownloadAllowed || downloadingInvoice) return;
     setDownloadingInvoice(true);
     try {
-      await downloadOrderReceiptPdf(currentOrder, storeSettings);
+      // Authoritative backend/database delivery status verification before PDF generation
+      const liveOrder = await services.orders.getOrderByNumber(
+        currentOrder.orderNumber
+      );
+      if (liveOrder) {
+        setCurrentOrder(liveOrder);
+        if (liveOrder.fulfillmentStatus !== currentOrder.fulfillmentStatus) {
+          onOrderUpdated?.(liveOrder);
+        }
+      }
+      const verifiedOrder = liveOrder ?? currentOrder;
+      if (!isOrderReceiptAvailable(verifiedOrder)) {
+        pushToast({
+          title: 'Invoice Download Unavailable',
+          description:
+            'Your order has not been delivered yet. You can download the invoice after delivery.',
+          variant: 'error',
+        });
+        return;
+      }
+
+      await downloadOrderReceiptPdf(verifiedOrder, storeSettings, {
+        requireDelivered: true,
+      });
       pushToast({
         title:
           language === 'bn'
@@ -452,7 +499,7 @@ export function MobileOrderDetailsView({
             : language === 'hi'
               ? 'इनवॉइस डाउनलोड हो गया'
               : 'Invoice Downloaded',
-        description: `${currentOrder.orderNumber} PDF saved.`,
+        description: `${verifiedOrder.orderNumber} PDF saved.`,
         variant: 'success',
       });
     } catch {
@@ -936,7 +983,8 @@ export function MobileOrderDetailsView({
 
           <button
             type="button"
-            disabled={downloadingInvoice}
+            disabled={!isInvoiceDownloadAllowed || downloadingInvoice}
+            aria-disabled={!isInvoiceDownloadAllowed}
             onClick={() => void handleDownloadInvoice()}
             className="inline-flex h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-2 text-[13px] font-bold leading-none tracking-[-0.01em] text-white whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#861973] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/45 disabled:cursor-not-allowed disabled:opacity-45 min-[390px]:gap-2 min-[390px]:text-[13.5px]"
           >
@@ -946,10 +994,18 @@ export function MobileOrderDetailsView({
                 aria-hidden="true"
               />
             ) : (
-              <Download
-                className="h-[17px] w-[17px] shrink-0 stroke-[2.1] text-white"
-                aria-hidden="true"
-              />
+              <span className="inline-flex shrink-0 items-center gap-1">
+                <Download
+                  className="h-[17px] w-[17px] shrink-0 stroke-[2.1] text-white"
+                  aria-hidden="true"
+                />
+                {!isInvoiceDownloadAllowed && (
+                  <Lock
+                    className="h-[12.5px] w-[12.5px] shrink-0 stroke-[2.3] text-white"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
             )}
             <span className="truncate">
               {downloadingInvoice
@@ -964,6 +1020,49 @@ export function MobileOrderDetailsView({
             </span>
           </button>
         </div>
+
+        {/* 5B. Delivery-Based Invoice Availability Notice */}
+        {isInvoiceDownloadAllowed ? (
+          <div
+            role="status"
+            className="mt-2.5 flex items-center gap-3 rounded-[12px] border border-[#CEEFDA] bg-[#E7FAEE] px-3 py-2.5"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0E9448]">
+              <CheckCircle2
+                className="h-[19px] w-[19px] stroke-[2.1]"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-extrabold leading-snug text-[#0D7A3B] min-[390px]:text-[13px]">
+                Invoice Ready!
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium leading-[1.4] text-[#22543D] min-[390px]:text-[11.5px]">
+                Your order has been delivered. You can now download the invoice.
+              </p>
+            </div>
+          </div>
+        ) : stage !== 'Cancelled' ? (
+          <div
+            role="status"
+            className="mt-2.5 flex items-center gap-3 rounded-[12px] border border-[#FCD9E6] bg-[#FFF0F5] px-3 py-2.5"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#D81B60]">
+              <Lock
+                className="h-[18px] w-[18px] stroke-[2.1]"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-extrabold leading-snug text-[#230B44] min-[390px]:text-[13px]">
+                Invoice Download Unavailable
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium leading-[1.4] text-[#4E3E66] min-[390px]:text-[11.5px]">
+                Your order has not been delivered yet. You can download the invoice after delivery.
+              </p>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Delivery Address Edit -> Help Page & Helpline Contact Popup Modal */}
