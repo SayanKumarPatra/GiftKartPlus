@@ -30,8 +30,8 @@ export function AnnouncementBar() {
       aria-label="Store announcements"
       className="hidden w-full rounded-none bg-gradient-to-r from-[#6A11CB] via-[#8A2BE2] to-[#FF4D8D] text-white lg:block"
     >
-      <div className="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-6 text-xs font-semibold">
-        <div className="flex items-center gap-2 truncate">
+      <div className="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-5 text-xs font-semibold xl:px-6">
+        <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FFE1EF]" />
           <span className="truncate">{desktopText}</span>
         </div>
@@ -40,9 +40,9 @@ export function AnnouncementBar() {
           {showSupport && (
             <Link
               to="/contact"
-              className="inline-flex items-center gap-1.5 text-white/95 transition-opacity hover:opacity-80"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-white/95 transition-opacity hover:opacity-80"
             >
-              <Headphones className="h-3.5 w-3.5" />
+              <Headphones className="h-3.5 w-3.5 shrink-0" />
               <span>{t('footerSupport')}</span>
             </Link>
           )}

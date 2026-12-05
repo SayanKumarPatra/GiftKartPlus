@@ -29,6 +29,9 @@ import type {
 const DEFAULT_SUPPORT_EMAIL = 'hello.giftkart@gmail.com';
 const DEFAULT_SUPPORT_PHONE = '+91 9239505791';
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/919239505791';
+const DEFAULT_INSTAGRAM_URL = 'https://www.instagram.com/giftkart.online';
+const DEFAULT_FACEBOOK_URL = 'https://www.facebook.com/share/18v7Ev2crP/';
+const DEFAULT_GOOGLE_REVIEW_URL = 'https://g.page/r/CcQff11HnPMHEAE/review';
 
 export const SCHEMA_MIGRATION_HINT =
   'Supabase database tables are not initialized yet. Please open Supabase Dashboard → SQL Editor and run supabase/migrations/001_giftkart_complete_schema.sql once.';
@@ -275,14 +278,27 @@ export function mapStoreSettingsRows(
       ...pageContentRaw,
     } as StoreSettings['pageContent'],
     socialLinks: {
-      ...(fallback.socialLinks ?? {
-        instagram: '',
-        facebook: '',
-        whatsapp: DEFAULT_WHATSAPP_URL,
-        youtube: '',
-      }),
-      ...socialLinksRaw,
-    } as StoreSettings['socialLinks'],
+      instagram:
+        (typeof socialLinksRaw.instagram === 'string' && socialLinksRaw.instagram.trim()) ||
+        fallback.socialLinks?.instagram ||
+        DEFAULT_INSTAGRAM_URL,
+      facebook:
+        (typeof socialLinksRaw.facebook === 'string' && socialLinksRaw.facebook.trim()) ||
+        fallback.socialLinks?.facebook ||
+        DEFAULT_FACEBOOK_URL,
+      whatsapp:
+        (typeof socialLinksRaw.whatsapp === 'string' && socialLinksRaw.whatsapp.trim()) ||
+        fallback.socialLinks?.whatsapp ||
+        DEFAULT_WHATSAPP_URL,
+      googleReview:
+        (typeof socialLinksRaw.googleReview === 'string' && socialLinksRaw.googleReview.trim()) ||
+        fallback.socialLinks?.googleReview ||
+        DEFAULT_GOOGLE_REVIEW_URL,
+      youtube:
+        (typeof socialLinksRaw.youtube === 'string' ? socialLinksRaw.youtube.trim() : '') ||
+        fallback.socialLinks?.youtube ||
+        '',
+    },
     seo: {
       ...(fallback.seo ?? { title: 'GiftKart', description: '' }),
       ...seoRaw,

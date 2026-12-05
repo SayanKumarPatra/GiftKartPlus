@@ -78,7 +78,7 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
       className="sticky top-0 z-40 hidden shrink-0 border-b border-[#EBD8FF] bg-white lg:block"
     >
       {/* Primary Brand + Search + Utility Row */}
-      <div className="mx-auto flex h-[66px] max-w-[1400px] items-center justify-between gap-6 px-6 xl:px-8">
+      <div className="mx-auto flex h-[66px] max-w-[1400px] items-center justify-between gap-4 px-5 xl:gap-6 xl:px-8">
         {/* Left: GiftKart Brand Logo */}
         <Link
           to="/"
@@ -92,7 +92,7 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
         <form
           onSubmit={handleSearchSubmit}
           role="search"
-          className="flex h-[42px] max-w-2xl flex-1 items-stretch overflow-hidden rounded-lg border border-[#DCD0EF] bg-[#FAF8FC] transition-colors focus-within:border-[#6A11CB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6A11CB]/12"
+          className="flex h-[42px] min-w-0 max-w-2xl flex-1 items-stretch overflow-hidden rounded-lg border border-[#DCD0EF] bg-[#FAF8FC] transition-colors focus-within:border-[#6A11CB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6A11CB]/12"
         >
           <label htmlFor="desktop-header-search" className="sr-only">
             {t('search')}
@@ -103,12 +103,12 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchDesktopPlaceholder')}
-            className="w-full bg-transparent px-4 text-[13px] font-medium text-[#1E1035] placeholder:text-[#7E7094] focus:outline-none"
+            className="w-full min-w-0 bg-transparent px-3.5 text-[13px] font-medium text-[#1E1035] placeholder:text-[#7E7094] focus:outline-none xl:px-4"
           />
           <button
             type="submit"
             aria-label={t('search')}
-            className="inline-flex h-full shrink-0 cursor-pointer items-center justify-center gap-1.5 bg-[#6A11CB] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#560DA8] active:bg-[#46098C]"
+            className="inline-flex h-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap bg-[#6A11CB] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#560DA8] active:bg-[#46098C] xl:px-5"
           >
             <Search className="h-4 w-4 stroke-[2.2]" />
             <span>{t('search')}</span>
@@ -116,11 +116,11 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
         </form>
 
         {/* Right: Wishlist | Notification Bell | Account Dropdown | Help */}
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex shrink-0 items-center gap-3 xl:gap-4">
           <Link
             to="/wishlist"
             aria-label={`${t('wishlist')} (${wishlistIds.length})`}
-            className="group relative inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1E1035] transition-colors hover:text-[#6A11CB]"
+            className="group relative inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[#1E1035] transition-colors hover:text-[#6A11CB]"
           >
             <span className="relative flex items-center justify-center">
               <Heart className="h-[19px] w-[19px] text-[#6A11CB] transition-colors group-hover:text-[#FF4D8D]" />
@@ -246,10 +246,10 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
           <Link
             to="/contact"
             aria-label="Help and Support"
-            className="group relative inline-flex items-center gap-1.5 rounded-lg bg-[#FAF5FF] px-3.5 py-2 text-[13px] font-bold text-[#6A11CB] transition-colors hover:bg-[#F1E4FF]"
+            className="group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FAF5FF] px-3 py-2 text-[13px] font-bold text-[#6A11CB] transition-colors hover:bg-[#F1E4FF] xl:px-3.5"
           >
             <HelpCircle className="h-[18px] w-[18px] shrink-0" />
-            <span>Help</span>
+            <span>{language === 'bn' ? 'সাহায্য' : 'Help'}</span>
           </Link>
         </div>
       </div>
@@ -259,15 +259,15 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
         aria-label="Primary desktop navigation"
         className="border-t border-[#F3EAFF] bg-[#FCFAFF]"
       >
-        <div className="mx-auto flex h-10 max-w-[1400px] items-center justify-between px-6 xl:px-8">
-          <div className="flex items-center gap-7">
+        <div className="mx-auto flex h-10 max-w-[1400px] items-center justify-between gap-4 px-5 xl:px-8">
+          <div className="flex items-center gap-5 xl:gap-7">
             {DESKTOP_NAV_LINKS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative flex h-10 items-center text-[13px] font-semibold transition-colors ${
+                  `relative flex h-10 shrink-0 items-center whitespace-nowrap text-[13px] font-semibold transition-colors ${
                     isActive
                       ? 'text-[#6A11CB] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#6A11CB]'
                       : 'text-[#4B3963] hover:text-[#6A11CB]'
@@ -279,8 +279,8 @@ export function DesktopHeader({ onOpenSearch }: DesktopHeaderProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-4">
-            <p className="text-[12px] font-medium text-[#6C5987]">
+          <div className="flex min-w-0 items-center gap-3 xl:gap-4">
+            <p className="truncate text-[12px] font-medium text-[#6C5987]">
               {t('brandTagline')}
             </p>
             <div

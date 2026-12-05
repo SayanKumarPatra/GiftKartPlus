@@ -23,6 +23,10 @@ import {
 } from '../../components/admin/AdminSharedUI';
 import {
   cleanWhatsAppDigits,
+  normalizeOfficialContactFields,
+  OFFICIAL_GIFTKART_FACEBOOK_URL,
+  OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL,
+  OFFICIAL_GIFTKART_INSTAGRAM_URL,
   STORE_CONTACT_MIGRATION_VERSION,
 } from '../../utils/storefrontHelpers';
 
@@ -56,7 +60,7 @@ const SETTINGS_GROUPS: {
   {
     id: 'social',
     title: 'Social Media Links',
-    subtitle: 'Instagram, Facebook, WhatsApp & YouTube',
+    subtitle: 'Instagram, Facebook, Google Review & WhatsApp',
     Icon: Share2,
   },
   {
@@ -110,13 +114,20 @@ export function AdminSettingsPage() {
 
   async function openSection(id: SettingsSectionId) {
     const base = settings ?? (await services.settings.getSettings());
+    const resolved = normalizeOfficialContactFields({
+      supportEmail: base.supportEmail,
+      supportPhone: base.supportPhone,
+      contactVersion: base.contactVersion,
+      socialLinks: base.socialLinks,
+    });
     setDraft({
       ...base,
       socialLinks: {
-        instagram: base.socialLinks?.instagram ?? '',
-        facebook: base.socialLinks?.facebook ?? '',
-        whatsapp: base.socialLinks?.whatsapp ?? '',
-        youtube: base.socialLinks?.youtube ?? '',
+        instagram: resolved.instagramUrl,
+        facebook: resolved.facebookUrl,
+        whatsapp: resolved.whatsappUrl,
+        googleReview: resolved.googleReviewUrl,
+        youtube: resolved.youtubeUrl,
       },
       seo: {
         title: base.seo?.title ?? '',
@@ -180,15 +191,23 @@ export function AdminSettingsPage() {
         contactVersion: STORE_CONTACT_MIGRATION_VERSION,
         socialLinks: draft.socialLinks
           ? {
-              instagram: normalizeOptionalUrl(draft.socialLinks.instagram),
-              facebook: normalizeOptionalUrl(draft.socialLinks.facebook),
+              instagram:
+                normalizeOptionalUrl(draft.socialLinks.instagram) ||
+                OFFICIAL_GIFTKART_INSTAGRAM_URL,
+              facebook:
+                normalizeOptionalUrl(draft.socialLinks.facebook) ||
+                OFFICIAL_GIFTKART_FACEBOOK_URL,
               whatsapp: nextWhatsapp,
+              googleReview:
+                normalizeOptionalUrl(draft.socialLinks.googleReview ?? '') ||
+                OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL,
               youtube: normalizeOptionalUrl(draft.socialLinks.youtube),
             }
           : {
-              instagram: 'https://www.instagram.com/giftkart.online',
-              facebook: 'https://www.facebook.com/share/18v7Ev2crP/',
+              instagram: OFFICIAL_GIFTKART_INSTAGRAM_URL,
+              facebook: OFFICIAL_GIFTKART_FACEBOOK_URL,
               whatsapp: nextWhatsapp,
+              googleReview: OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL,
               youtube: '',
             },
       };
@@ -384,8 +403,9 @@ export function AdminSettingsPage() {
             <>
               {(
                 [
-                  { key: 'instagram', label: 'Instagram Link', placeholder: 'https://www.instagram.com/giftkart.online' },
-                  { key: 'facebook', label: 'Facebook Link', placeholder: 'https://www.facebook.com/share/18v7Ev2crP/' },
+                  { key: 'instagram', label: 'Instagram Link', placeholder: OFFICIAL_GIFTKART_INSTAGRAM_URL },
+                  { key: 'facebook', label: 'Facebook Link', placeholder: OFFICIAL_GIFTKART_FACEBOOK_URL },
+                  { key: 'googleReview', label: 'Google Review Link', placeholder: OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL },
                   { key: 'whatsapp', label: 'WhatsApp Link', placeholder: 'https://wa.me/919239505791' },
                   { key: 'youtube', label: 'YouTube Link', placeholder: 'youtube.com/@yourchannel' },
                 ] as const
@@ -404,6 +424,7 @@ export function AdminSettingsPage() {
                           instagram: draft.socialLinks?.instagram ?? '',
                           facebook: draft.socialLinks?.facebook ?? '',
                           whatsapp: draft.socialLinks?.whatsapp ?? '',
+                          googleReview: draft.socialLinks?.googleReview ?? '',
                           youtube: draft.socialLinks?.youtube ?? '',
                           [key]: e.target.value,
                         },

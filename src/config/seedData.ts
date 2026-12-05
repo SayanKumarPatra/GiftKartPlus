@@ -197,8 +197,11 @@ export const OFFICIAL_SUPPORT_EMAIL = 'hello.giftkart@gmail.com';
 export const OFFICIAL_SUPPORT_PHONE = '+91 9239505791';
 export const OFFICIAL_WHATSAPP_DIGITS = '919239505791';
 export const OFFICIAL_WHATSAPP_URL = 'https://wa.me/919239505791';
+export const OFFICIAL_INSTAGRAM_URL = 'https://www.instagram.com/giftkart.online';
+export const OFFICIAL_FACEBOOK_URL = 'https://www.facebook.com/share/18v7Ev2crP/';
+export const OFFICIAL_GOOGLE_REVIEW_URL = 'https://g.page/r/CcQff11HnPMHEAE/review';
 export const OFFICIAL_STORE_DELIVERY_ADDRESS = 'Jalchak, West Bengal, India';
-export const CONTACT_MIGRATION_VERSION = 2;
+export const CONTACT_MIGRATION_VERSION = 3;
 
 export const SEED_STORE_SETTINGS: StoreSettings = {
   storeName: 'GiftKart',
@@ -254,9 +257,10 @@ export const SEED_STORE_SETTINGS: StoreSettings = {
       'Select your preferred product variant, add your custom name, date, or dedication note, and attach a clear photo preview before placing your order.',
   },
   socialLinks: {
-    instagram: 'https://www.instagram.com/giftkart.online',
-    facebook: 'https://www.facebook.com/share/18v7Ev2crP/',
-    whatsapp: 'https://wa.me/919239505791',
+    instagram: OFFICIAL_INSTAGRAM_URL,
+    facebook: OFFICIAL_FACEBOOK_URL,
+    whatsapp: OFFICIAL_WHATSAPP_URL,
+    googleReview: OFFICIAL_GOOGLE_REVIEW_URL,
     youtube: '',
   },
   seo: {

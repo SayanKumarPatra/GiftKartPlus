@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { GoogleReviewIcon } from '../ui/SocialBrandIcons';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { TranslationKey } from '../../i18n/translations';
@@ -110,13 +111,12 @@ export function MobileHelpSupportPage() {
   const whatsappHref = `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
   const supportPhoneDisplay = resolvedContact.supportPhone;
   const supportEmail = resolvedContact.supportEmail;
-  const instagramUrl =
-    settings?.socialLinks?.instagram?.trim() || 'https://www.instagram.com/giftkart.online';
-  const facebookUrl =
-    settings?.socialLinks?.facebook?.trim() || 'https://www.facebook.com/share/18v7Ev2crP/';
+  const instagramUrl = resolvedContact.instagramUrl;
+  const facebookUrl = resolvedContact.facebookUrl;
+  const googleReviewUrl = resolvedContact.googleReviewUrl;
 
   return (
-    <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] pt-1.5">
+    <div className="min-h-[calc(100dvh-132px)] w-full overflow-x-clip bg-gradient-to-b from-[#FCE9F6] via-[#FAF0FF] to-[#F6EEFF] pt-1.5 sm:py-4">
 
       {/* Prevent flashing Logged-out screen while persisted auth session hydrates */}
       {!isAuthReady && !previewParam ? (
@@ -127,7 +127,7 @@ export function MobileHelpSupportPage() {
         /* STATE A — USER NOT LOGGED IN (Strictly NO WhatsApp button, NO form, NO personal info) */
         <section
           aria-label="Login Required for Help and Support"
-          className="flex flex-col items-center px-4 pb-4 pt-2 text-center"
+          className="mx-auto flex w-full max-w-xl flex-col items-center px-4 pb-5 pt-2 text-center sm:px-6"
         >
           {/* Uploaded PNG #1: Help & Support Illustration (Original Ratio, Centered) */}
           <div className="flex w-full items-center justify-center py-1">
@@ -174,7 +174,7 @@ export function MobileHelpSupportPage() {
         /* STATE B — USER ALREADY LOGGED IN (Support Girl + WhatsApp Card + 6 Help Categories) */
         <section
           aria-label="GiftKart Customer Help and WhatsApp Support"
-          className="px-3.5 pb-4 pt-1"
+          className="mx-auto w-full max-w-xl px-3.5 pb-5 pt-1 sm:px-6"
         >
           {/* Top Heading + Support Girl Illustration Blended Seamlessly */}
           <div className="relative flex items-end justify-between gap-1">
@@ -273,24 +273,33 @@ export function MobileHelpSupportPage() {
                 <span className="truncate">{supportEmail}</span>
               </a>
             </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <a
                 href={instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#F58529] via-[#DD2A7B] to-[#8134AF] px-3 text-[11.5px] font-bold text-white shadow-xs active:scale-95"
+                className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#F58529] via-[#DD2A7B] to-[#8134AF] px-3 text-[11.5px] font-bold text-white shadow-xs transition-transform active:scale-95"
               >
-                <Instagram className="h-3.5 w-3.5" />
+                <Instagram className="h-3.5 w-3.5 shrink-0" />
                 <span>Instagram</span>
               </a>
               <a
                 href={facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#1877F2] px-3 text-[11.5px] font-bold text-white shadow-xs active:scale-95"
+                className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#1877F2] px-3 text-[11.5px] font-bold text-white shadow-xs transition-transform active:scale-95"
               >
-                <Facebook className="h-3.5 w-3.5 fill-white" />
+                <Facebook className="h-3.5 w-3.5 shrink-0 fill-white" />
                 <span>Facebook</span>
+              </a>
+              <a
+                href={googleReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="col-span-2 flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E2D2F8] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#2B0B4E] shadow-xs transition-transform active:scale-95 sm:col-span-1"
+              >
+                <GoogleReviewIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>Google Review</span>
               </a>
             </div>
           </div>

@@ -27,6 +27,7 @@ import {
 } from '../../utils/storefrontHelpers';
 import { OFFICIAL_STORE_DELIVERY_ADDRESS } from '../../config/seedData';
 import { MobileHelpSupportPage } from '../../components/storefront/MobileHelpSupportPage';
+import { GoogleReviewIcon } from '../../components/ui/SocialBrandIcons';
 
 export function AboutUsPage() {
   const { data: settings } = useStoreSettings();
@@ -150,7 +151,7 @@ export function AboutUsPage() {
             : 'Store & Customer Support Information'}
         </h2>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-          <div>
+          <div className="min-w-0">
             <dt className="text-[11.5px] text-neutral-500">
               {isBn ? 'নিবন্ধিত এলাকা' : 'Registered Area'}
             </dt>
@@ -158,24 +159,24 @@ export function AboutUsPage() {
               {OFFICIAL_STORE_DELIVERY_ADDRESS}
             </dd>
           </div>
-          <div>
+          <div className="min-w-0">
             <dt className="text-[11.5px] text-neutral-500">
               {isBn ? 'সাপোর্ট ফোন ও হোয়াটসঅ্যাপ' : 'Support Phone & WhatsApp'}
             </dt>
             <dd className="mt-0.5 text-[13px] font-medium text-neutral-900 tabular-nums">
               <a
                 href={`tel:+${cleanWhatsAppDigits(resolvedContact.supportPhone)}`}
-                className="hover:text-[#6A11CB] hover:underline"
+                className="whitespace-nowrap hover:text-[#6A11CB] hover:underline"
               >
                 {resolvedContact.supportPhone}
               </a>
             </dd>
           </div>
-          <div>
+          <div className="min-w-0">
             <dt className="text-[11.5px] text-neutral-500">
               {isBn ? 'সাপোর্ট ইমেইল' : 'Support Email'}
             </dt>
-            <dd className="mt-0.5 truncate text-[13px] font-medium text-neutral-900">
+            <dd className="mt-0.5 break-all text-[13px] font-medium text-neutral-900">
               <a
                 href={`mailto:${resolvedContact.supportEmail}`}
                 className="hover:text-[#6A11CB] hover:underline"
@@ -185,33 +186,42 @@ export function AboutUsPage() {
             </dd>
           </div>
         </dl>
-        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 sm:gap-2.5">
           <a
-            href={settings?.socialLinks?.instagram?.trim() || 'https://www.instagram.com/giftkart.online'}
+            href={resolvedContact.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-1 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-1.5 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF]"
           >
-            <Instagram className="h-3.5 w-3.5" />
+            <Instagram className="h-3.5 w-3.5 shrink-0" />
             <span>Instagram</span>
           </a>
           <a
-            href={settings?.socialLinks?.facebook?.trim() || 'https://www.facebook.com/share/18v7Ev2crP/'}
+            href={resolvedContact.facebookUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-1 text-xs font-bold text-[#1877F2] transition-colors hover:bg-[#EFF6FF]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-1.5 text-xs font-bold text-[#1877F2] transition-colors hover:bg-[#EFF6FF]"
           >
-            <Facebook className="h-3.5 w-3.5" />
+            <Facebook className="h-3.5 w-3.5 shrink-0" />
             <span>Facebook</span>
           </a>
           <a
             href={resolvedContact.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
           >
-            <MessageCircle className="h-3.5 w-3.5" />
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{t('whatsappShort')}</span>
+          </a>
+          <a
+            href={resolvedContact.googleReviewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E2D2F8] bg-white px-3 py-1.5 text-xs font-bold text-[#2B0B4E] transition-colors hover:bg-[#FAF5FF]"
+          >
+            <GoogleReviewIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Google Review</span>
           </a>
         </div>
       </section>
@@ -338,8 +348,8 @@ export function ContactUsPage() {
         ) : (
           /* Logged-In State — Support Agent Illustration + WhatsApp Hub + 6 Topics */
           <div className="space-y-6">
-            <div className="flex items-center justify-between gap-6 rounded-2xl border border-[#EFE3FF] bg-gradient-to-r from-[#FAF5FF] via-white to-[#FFF4FA] px-8 py-6">
-              <div className="max-w-xl">
+            <div className="flex items-center justify-between gap-6 rounded-2xl border border-[#EFE3FF] bg-gradient-to-r from-[#FAF5FF] via-white to-[#FFF4FA] px-6 py-6 xl:px-8">
+              <div className="min-w-0 max-w-xl flex-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#6A11CB]">
                   {t('footerSupport')}
                 </p>
@@ -359,23 +369,23 @@ export function ContactUsPage() {
                     </>
                   )}
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-5 text-xs font-semibold text-[#594A6B]">
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#594A6B]">
                   <a
                     href={`tel:+${cleanWhatsAppDigits(resolvedContact.supportPhone)}`}
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-[#6A11CB]"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums transition-colors hover:text-[#6A11CB]"
                   >
-                    <Phone className="h-3.5 w-3.5 text-[#6A11CB]" />
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
                     {resolvedContact.supportPhone}
                   </a>
                   <a
                     href={`mailto:${resolvedContact.supportEmail}`}
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-[#6A11CB]"
+                    className="inline-flex items-center gap-1.5 break-all transition-colors hover:text-[#6A11CB]"
                   >
-                    <Mail className="h-3.5 w-3.5 text-[#6A11CB]" />
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
                     {resolvedContact.supportEmail}
                   </a>
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#FF4D8D]" />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
                     {OFFICIAL_STORE_DELIVERY_ADDRESS}
                   </span>
                 </div>
@@ -497,22 +507,31 @@ export function ContactUsPage() {
 
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <a
-                      href={settings?.socialLinks?.instagram?.trim() || 'https://www.instagram.com/giftkart.online'}
+                      href={resolvedContact.instagramUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#EBD8FF] bg-[#FAF6FF] text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF]"
+                      className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#EBD8FF] bg-[#FAF6FF] px-3 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF]"
                     >
-                      <Instagram className="h-3.5 w-3.5" />
+                      <Instagram className="h-3.5 w-3.5 shrink-0" />
                       <span>Instagram</span>
                     </a>
                     <a
-                      href={settings?.socialLinks?.facebook?.trim() || 'https://www.facebook.com/share/18v7Ev2crP/'}
+                      href={resolvedContact.facebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/60 text-xs font-bold text-[#1877F2] transition-colors hover:bg-blue-50"
+                      className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50/60 px-3 text-xs font-bold text-[#1877F2] transition-colors hover:bg-blue-50"
                     >
-                      <Facebook className="h-3.5 w-3.5" />
+                      <Facebook className="h-3.5 w-3.5 shrink-0" />
                       <span>Facebook</span>
+                    </a>
+                    <a
+                      href={resolvedContact.googleReviewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="col-span-2 flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2D2F8] bg-white px-3 text-xs font-bold text-[#2B0B4E] transition-colors hover:bg-[#FAF5FF]"
+                    >
+                      <GoogleReviewIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{isBn ? 'গুগলে রিভিউ দিন (Google Review)' : 'Review GiftKart on Google'}</span>
                     </a>
                   </div>
                 </div>
@@ -1180,6 +1199,13 @@ export function PolicyPage({ type }: { type: PolicyType }) {
           ? settings?.policies?.refundPolicy?.trim()
           : '';
 
+  const resolvedPolicyContact = normalizeOfficialContactFields({
+    supportEmail: settings?.supportEmail,
+    supportPhone: settings?.supportPhone,
+    contactVersion: settings?.contactVersion,
+    socialLinks: settings?.socialLinks,
+  });
+
   return (
     <div className="mx-auto max-w-5xl pb-2">
       {/* Breadcrumb */}
@@ -1383,44 +1409,40 @@ export function PolicyPage({ type }: { type: PolicyType }) {
           </div>
 
           {/* Minimal Support & Grievance Contact Footer */}
-          <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-4 text-[12.5px] text-neutral-600">
-            <div className="min-w-0">
+          <footer className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4 text-[12.5px] text-neutral-600">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
               <span className="font-semibold text-neutral-900">
                 {t('footerSupport')}:
-              </span>{' '}
-              <span>
-                {normalizeOfficialContactFields({
-                  supportEmail: settings?.supportEmail,
-                  supportPhone: settings?.supportPhone,
-                  contactVersion: settings?.contactVersion,
-                  socialLinks: settings?.socialLinks,
-                }).supportEmail}
               </span>
-              <span className="mx-1.5 text-neutral-400" aria-hidden="true">
+              <a
+                href={`mailto:${resolvedPolicyContact.supportEmail}`}
+                className="break-all text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
+              >
+                {resolvedPolicyContact.supportEmail}
+              </a>
+              <span className="text-neutral-400" aria-hidden="true">
                 ·
               </span>
-              <span className="tabular-nums">
-                {normalizeOfficialContactFields({
-                  supportEmail: settings?.supportEmail,
-                  supportPhone: settings?.supportPhone,
-                  contactVersion: settings?.contactVersion,
-                  socialLinks: settings?.socialLinks,
-                }).supportPhone}
-              </span>
+              <a
+                href={`tel:+${cleanWhatsAppDigits(resolvedPolicyContact.supportPhone)}`}
+                className="whitespace-nowrap tabular-nums text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
+              >
+                {resolvedPolicyContact.supportPhone}
+              </a>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <Link
                 to="/my-orders"
-                className="text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
+                className="whitespace-nowrap text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
               >
                 {t('myOrders')}
               </Link>
               <Link
                 to="/contact"
-                className="inline-flex items-center gap-0.5 font-semibold text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
+                className="inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#6A11CB] hover:decoration-[#6A11CB]"
               >
                 <span>{t('helpSupport')}</span>
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
           </footer>

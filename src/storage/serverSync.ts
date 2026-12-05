@@ -344,12 +344,11 @@ function mergePublicData(
       supportPhone: normalizedContact.supportPhone,
       contactVersion: normalizedContact.contactVersion,
       socialLinks: {
-        instagram:
-          incomingSocial?.instagram?.trim() || SEED_STORE_SETTINGS.socialLinks!.instagram,
-        facebook:
-          incomingSocial?.facebook?.trim() || SEED_STORE_SETTINGS.socialLinks!.facebook,
+        instagram: normalizedContact.instagramUrl,
+        facebook: normalizedContact.facebookUrl,
         whatsapp: normalizedContact.whatsappUrl,
-        youtube: incomingSocial?.youtube?.trim() || '',
+        googleReview: normalizedContact.googleReviewUrl,
+        youtube: normalizedContact.youtubeUrl,
       },
       seo: {
         ...SEED_STORE_SETTINGS.seo!,

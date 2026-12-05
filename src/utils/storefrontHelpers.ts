@@ -287,7 +287,39 @@ export const OFFICIAL_GIFTKART_EMAIL = 'hello.giftkart@gmail.com';
 export const OFFICIAL_GIFTKART_PHONE = '+91 9239505791';
 export const OFFICIAL_GIFTKART_WHATSAPP_DIGITS = '919239505791';
 export const OFFICIAL_GIFTKART_WHATSAPP_URL = 'https://wa.me/919239505791';
-export const STORE_CONTACT_MIGRATION_VERSION = 2;
+export const OFFICIAL_GIFTKART_FACEBOOK_URL =
+  'https://www.facebook.com/share/18v7Ev2crP/';
+export const OFFICIAL_GIFTKART_INSTAGRAM_URL =
+  'https://www.instagram.com/giftkart.online';
+export const OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL =
+  'https://g.page/r/CcQff11HnPMHEAE/review';
+export const STORE_CONTACT_MIGRATION_VERSION = 3;
+
+function sanitizeExternalSocialUrl(
+  rawValue: string | undefined,
+  fallbackUrl: string
+): string {
+  const trimmed = (rawValue ?? '').trim();
+  if (!trimmed || trimmed === '#' || /^javascript:/i.test(trimmed)) {
+    return fallbackUrl;
+  }
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProtocol);
+    if (
+      !parsed.hostname ||
+      parsed.hostname === 'example.com' ||
+      parsed.hostname.endsWith('.example.com')
+    ) {
+      return fallbackUrl;
+    }
+    return parsed.toString();
+  } catch {
+    return fallbackUrl;
+  }
+}
 
 export function cleanWhatsAppDigits(rawPhone?: string): string {
   const digits = (rawPhone ?? OFFICIAL_GIFTKART_WHATSAPP_DIGITS).replace(/\D/g, '');
@@ -305,12 +337,17 @@ export function normalizeOfficialContactFields(input: {
     instagram?: string;
     facebook?: string;
     whatsapp?: string;
+    googleReview?: string;
     youtube?: string;
   };
 }): {
   supportEmail: string;
   supportPhone: string;
   whatsappUrl: string;
+  instagramUrl: string;
+  facebookUrl: string;
+  googleReviewUrl: string;
+  youtubeUrl: string;
   contactVersion: number;
   migrated: boolean;
 } {
@@ -318,19 +355,10 @@ export function normalizeOfficialContactFields(input: {
     typeof input.contactVersion === 'number' ? input.contactVersion : 0;
   const needsVersionMigration = currentVersion < STORE_CONTACT_MIGRATION_VERSION;
 
-  if (needsVersionMigration) {
-    return {
-      supportEmail: OFFICIAL_GIFTKART_EMAIL,
-      supportPhone: OFFICIAL_GIFTKART_PHONE,
-      whatsappUrl: OFFICIAL_GIFTKART_WHATSAPP_URL,
-      contactVersion: STORE_CONTACT_MIGRATION_VERSION,
-      migrated: true,
-    };
-  }
-
   const rawEmail = (input.supportEmail ?? '').trim();
   const isLegacyEmail = !rawEmail || LEGACY_EMAIL_PATTERN.test(rawEmail);
-  const supportEmail = isLegacyEmail ? OFFICIAL_GIFTKART_EMAIL : rawEmail;
+  const supportEmail =
+    currentVersion < 2 || isLegacyEmail ? OFFICIAL_GIFTKART_EMAIL : rawEmail;
 
   const rawPhone = (input.supportPhone ?? '').trim();
   const rawPhoneDigits = rawPhone.replace(/\D/g, '');
@@ -338,7 +366,8 @@ export function normalizeOfficialContactFields(input: {
     !rawPhone ||
     rawPhoneDigits.length < 10 ||
     LEGACY_PLACEHOLDER_PHONE_DIGITS.has(rawPhoneDigits);
-  const supportPhone = isLegacyPhone ? OFFICIAL_GIFTKART_PHONE : rawPhone;
+  const supportPhone =
+    currentVersion < 2 || isLegacyPhone ? OFFICIAL_GIFTKART_PHONE : rawPhone;
 
   const normalizedDigits = cleanWhatsAppDigits(supportPhone);
   const rawWhatsapp = (input.socialLinks?.whatsapp ?? '').trim();
@@ -348,19 +377,54 @@ export function normalizeOfficialContactFields(input: {
     !rawWaDigits ||
     rawWaDigits.length < 10 ||
     LEGACY_PLACEHOLDER_PHONE_DIGITS.has(rawWaDigits);
-  const whatsappUrl = isLegacyWa
-    ? `https://wa.me/${normalizedDigits}`
-    : rawWhatsapp;
+  const whatsappUrl =
+    currentVersion < 2 || isLegacyWa
+      ? `https://wa.me/${normalizedDigits}`
+      : sanitizeExternalSocialUrl(rawWhatsapp, OFFICIAL_GIFTKART_WHATSAPP_URL);
+
+  const instagramUrl = needsVersionMigration
+    ? OFFICIAL_GIFTKART_INSTAGRAM_URL
+    : sanitizeExternalSocialUrl(
+        input.socialLinks?.instagram,
+        OFFICIAL_GIFTKART_INSTAGRAM_URL
+      );
+
+  const facebookUrl = needsVersionMigration
+    ? OFFICIAL_GIFTKART_FACEBOOK_URL
+    : sanitizeExternalSocialUrl(
+        input.socialLinks?.facebook,
+        OFFICIAL_GIFTKART_FACEBOOK_URL
+      );
+
+  const googleReviewUrl = needsVersionMigration
+    ? OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL
+    : sanitizeExternalSocialUrl(
+        input.socialLinks?.googleReview,
+        OFFICIAL_GIFTKART_GOOGLE_REVIEW_URL
+      );
+
+  const rawYoutube = (input.socialLinks?.youtube ?? '').trim();
+  const youtubeUrl = rawYoutube
+    ? sanitizeExternalSocialUrl(rawYoutube, '')
+    : '';
 
   const migrated =
+    needsVersionMigration ||
     supportEmail !== rawEmail ||
     supportPhone !== rawPhone ||
-    whatsappUrl !== rawWhatsapp;
+    whatsappUrl !== rawWhatsapp ||
+    instagramUrl !== (input.socialLinks?.instagram ?? '').trim() ||
+    facebookUrl !== (input.socialLinks?.facebook ?? '').trim() ||
+    googleReviewUrl !== (input.socialLinks?.googleReview ?? '').trim();
 
   return {
     supportEmail,
     supportPhone,
     whatsappUrl,
+    instagramUrl,
+    facebookUrl,
+    googleReviewUrl,
+    youtubeUrl,
     contactVersion: STORE_CONTACT_MIGRATION_VERSION,
     migrated,
   };

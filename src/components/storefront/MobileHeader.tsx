@@ -2,13 +2,16 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ChevronRight,
+  Facebook,
   Globe,
   Heart,
   HelpCircle,
   Home,
   Info,
+  Instagram,
   MapPin,
   Menu,
+  MessageCircle,
   Package,
   Phone,
   ShoppingCart,
@@ -16,11 +19,13 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
+import { GoogleReviewIcon } from '../ui/SocialBrandIcons';
 import { NotificationBell } from './NotificationBell';
 import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import type { TranslationKey } from '../../i18n/translations';
+import { normalizeOfficialContactFields } from '../../utils/storefrontHelpers';
 
 interface MobileHeaderProps {
   onOpenSearch?: () => void;
@@ -80,18 +85,24 @@ export function MobileHeader(_props: MobileHeaderProps) {
   }, [isAnimatedHeroHome]);
 
   const showFloatingOverlay = isAnimatedHeroHome && !isScrolled;
+  const resolvedContact = normalizeOfficialContactFields({
+    supportEmail: settings?.supportEmail,
+    supportPhone: settings?.supportPhone,
+    contactVersion: settings?.contactVersion,
+    socialLinks: settings?.socialLinks,
+  });
 
   return (
     <>
       <header
         className={
           isAnimatedHeroHome
-            ? `fixed inset-x-0 top-0 z-40 flex min-h-[54px] w-full shrink-0 items-center justify-between px-2.5 pt-[env(safe-area-inset-top,0px)] transition-colors duration-200 lg:hidden ${
+            ? `fixed inset-x-0 top-0 z-40 flex min-h-[54px] w-full shrink-0 items-center justify-between px-2.5 pt-[env(safe-area-inset-top,0px)] transition-colors duration-200 sm:px-4 lg:hidden ${
                 showFloatingOverlay
                   ? 'border-b border-transparent bg-transparent'
                   : 'border-b border-[#EFE3FF]/85 bg-white/92 shadow-xs backdrop-blur-md'
               }`
-            : `sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 lg:hidden ${
+            : `sticky top-0 z-40 flex h-[54px] w-full shrink-0 items-center justify-between px-2.5 transition-colors duration-200 sm:px-4 lg:hidden ${
                 isHome
                   ? 'border-b border-transparent bg-white'
                   : 'border-b border-[#EFE3FF]/90 bg-white'
@@ -244,6 +255,55 @@ export function MobileHeader(_props: MobileHeaderProps) {
                     );
                   })}
                 </nav>
+              </div>
+            </div>
+
+            {/* Pinned Official Social Links Footer inside Mobile/Tablet Drawer */}
+            <div className="shrink-0 rounded-br-2xl border-t border-[#EFE3FF] bg-[#FCFAFF] px-3.5 py-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))]">
+              <p className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-[#7E6A96]">
+                {t('connectWithGiftKart')}
+              </p>
+              <div className="flex items-center gap-2.5">
+                <a
+                  href={resolvedContact.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="GiftKart on Instagram"
+                  aria-label="GiftKart on Instagram"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-xs transition-transform active:scale-95"
+                >
+                  <Instagram className="h-4 w-4 stroke-[2.1]" />
+                </a>
+                <a
+                  href={resolvedContact.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="GiftKart on Facebook"
+                  aria-label="GiftKart on Facebook"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1877F2] text-white shadow-xs transition-transform active:scale-95"
+                >
+                  <Facebook className="h-4 w-4 fill-white stroke-white stroke-[1.5]" />
+                </a>
+                <a
+                  href={resolvedContact.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="GiftKart on WhatsApp"
+                  aria-label="GiftKart on WhatsApp"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366] text-white shadow-xs transition-transform active:scale-95"
+                >
+                  <MessageCircle className="h-4 w-4 stroke-[2.1]" />
+                </a>
+                <a
+                  href={resolvedContact.googleReviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Review GiftKart on Google"
+                  aria-label="Review GiftKart on Google"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-[#E2D2F8] transition-transform active:scale-95"
+                >
+                  <GoogleReviewIcon className="h-4 w-4" />
+                </a>
               </div>
             </div>
           </div>

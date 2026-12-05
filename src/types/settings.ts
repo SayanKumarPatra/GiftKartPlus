@@ -120,6 +120,7 @@ export interface StoreSocialLinks {
   instagram: string;
   facebook: string;
   whatsapp: string;
+  googleReview?: string;
   youtube: string;
 }
 
