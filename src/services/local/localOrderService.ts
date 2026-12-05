@@ -9,6 +9,8 @@ import type {
   CreateDemoOrderInput,
   CustomerDemoAccount,
   DemoOrder,
+  OrderAddressChangeRequest,
+  OrderCustomerDetails,
   OrderFulfillmentStatus,
   OrderNotificationRecord,
   OrderPaymentHistoryEntry,
@@ -16,6 +18,7 @@ import type {
   OrderStatusHistoryEntry,
   PaymentRecordStatus,
   RegisteredCustomer,
+  RequestOrderAddressChangeInput,
   UpdateOrderStatusInput,
 } from '../../types';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
@@ -779,5 +782,149 @@ export class LocalOrderService implements IOrderService {
       savePublicLocalCollection('orders', next, 'orders');
       return updated;
     }
+  }
+
+  async requestOrderAddressChange(
+    orderId: string,
+    input: RequestOrderAddressChangeInput
+  ): Promise<DemoOrder> {
+    await ensureServerHydrated();
+    const existing = getLiveStore().orders;
+    const idx = existing.findIndex((o) => o.id === orderId && !o.deletedAt);
+    if (idx < 0) {
+      throw new Error('Order not found.');
+    }
+    const target = existing[idx];
+    const canonical = normalizeOrderStatus(target.fulfillmentStatus);
+    if (
+      canonical === 'Delivered' ||
+      canonical === 'Cancelled' ||
+      canonical === 'Returned' ||
+      canonical === 'Delivery Failed'
+    ) {
+      throw new Error('Address change requests are not available for this order status.');
+    }
+
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    const addressLine1 = input.addressLine1.trim();
+    const addressLine2 = input.addressLine2?.trim() || undefined;
+    const city = input.city.trim();
+    const state = input.state.trim();
+    const pincode = input.pincode.replace(/\D/g, '').slice(0, 6);
+    const reason = input.reason?.trim() || undefined;
+
+    if (!fullName || !addressLine1 || !city || !state || !/^\d{6}$/.test(pincode)) {
+      throw new Error('Please fill in all required address details.');
+    }
+
+    const now = new Date().toISOString();
+    const nextReq: OrderAddressChangeRequest = {
+      status: 'PENDING',
+      requestedAt: now,
+      requestedAddress: {
+        fullName,
+        phone,
+        addressLine1,
+        addressLine2,
+        city,
+        state,
+        pincode,
+      },
+      reason,
+    };
+
+    const updated: DemoOrder = {
+      ...target,
+      shippingDetails: {
+        ...(target.shippingDetails || {}),
+        addressChangeRequest: nextReq,
+      },
+      updatedAt: now,
+    };
+
+    const next = [...existing];
+    next[idx] = updated;
+    savePublicLocalCollection('orders', next, 'orders');
+    return updated;
+  }
+
+  async resolveOrderAddressChange(
+    orderId: string,
+    decision: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<DemoOrder> {
+    if (!getAdminBearerToken()) {
+      throw new Error('Admin sign-in required.');
+    }
+    const existing = await this.readAdminOrders();
+    const idx = existing.findIndex((o) => o.id === orderId);
+    if (idx < 0) {
+      throw new Error(`Order not found: ${orderId}`);
+    }
+    const target = existing[idx];
+    const pendingReq = target.shippingDetails?.addressChangeRequest;
+    if (!pendingReq || pendingReq.status !== 'PENDING') {
+      throw new Error('There is no pending address change request for this order.');
+    }
+
+    const admin = getCurrentLocalAdminMeta();
+    const now = new Date().toISOString();
+    const isApproved = decision === 'APPROVE';
+    const cleanNote = note?.trim() || '';
+
+    const resolvedReq: OrderAddressChangeRequest = {
+      ...pendingReq,
+      status: isApproved ? 'APPROVED' : 'REJECTED',
+      resolvedAt: now,
+      resolvedBy: admin.name,
+      rejectionNote: isApproved
+        ? undefined
+        : cleanNote || 'Address change request was declined by admin.',
+    };
+
+    const nextCustomer: OrderCustomerDetails = isApproved
+      ? {
+          ...target.customer,
+          fullName: pendingReq.requestedAddress.fullName || target.customer.fullName,
+          phone: pendingReq.requestedAddress.phone || target.customer.phone,
+          addressLine1:
+            pendingReq.requestedAddress.addressLine1 || target.customer.addressLine1,
+          addressLine2: pendingReq.requestedAddress.addressLine2 || undefined,
+          city: pendingReq.requestedAddress.city || target.customer.city,
+          state: pendingReq.requestedAddress.state || target.customer.state,
+          pincode: pendingReq.requestedAddress.pincode || target.customer.pincode,
+        }
+      : target.customer;
+
+    const updated: DemoOrder = {
+      ...target,
+      customer: nextCustomer,
+      shippingDetails: {
+        ...(target.shippingDetails || {}),
+        addressChangeRequest: resolvedReq,
+      },
+      statusHistory: [
+        ...target.statusHistory,
+        {
+          id: `hist-${Date.now()}-addr`,
+          type: 'CUSTOMER_ACTION',
+          status: target.fulfillmentStatus,
+          timestamp: now,
+          note: isApproved
+            ? `Address change request approved by ${admin.name}.`
+            : `Address change request declined by ${admin.name}.${cleanNote ? ` ${cleanNote}` : ''}`,
+          updatedBy: 'Admin',
+          adminName: admin.name,
+          adminEmail: admin.email,
+        },
+      ],
+      updatedAt: now,
+    };
+
+    const nextAll = [...existing];
+    nextAll[idx] = updated;
+    await saveAdminCollection('orders', nextAll, 'orders');
+    return updated;
   }
 }

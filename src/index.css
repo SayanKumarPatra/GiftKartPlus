@@ -480,6 +480,70 @@ html[lang="bn"] .tabular-nums {
   animation: gk-wind-streak 0.8s ease-out 0.25s infinite;
 }
 
+/* Mobile Order Details: Smooth Forward-Cruising Scooter Animation (Processing & Shipped) */
+@keyframes gk-scooter-cruise {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(1.6px, -1.4px, 0) rotate(0.9deg);
+  }
+  50% {
+    transform: translate3d(2.6px, -0.4px, 0) rotate(0.4deg);
+  }
+  75% {
+    transform: translate3d(0.9px, -1.8px, 0) rotate(-0.5deg);
+  }
+}
+
+@keyframes gk-scooter-speed-streak {
+  0% {
+    transform: translate3d(4px, 0, 0) scaleX(0.45);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-16px, 0, 0) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes gk-track-forward-sheen {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+.gk-scooter-cruising {
+  animation: gk-scooter-cruise 1.05s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  will-change: transform;
+}
+
+.gk-scooter-streak-1 {
+  animation: gk-scooter-speed-streak 0.72s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.gk-scooter-streak-2 {
+  animation: gk-scooter-speed-streak 0.72s ease-out 0.24s infinite;
+  will-change: transform, opacity;
+}
+
+.gk-scooter-streak-3 {
+  animation: gk-scooter-speed-streak 0.72s ease-out 0.46s infinite;
+  will-change: transform, opacity;
+}
+
+.gk-track-sheen {
+  animation: gk-track-forward-sheen 1.75s linear infinite;
+  will-change: transform;
+}
+
 /* Mobile Premium 3D Animated Hero (GPU Compositor-Only Animations) */
 @keyframes gk-hero-float-main {
   0%, 100% {

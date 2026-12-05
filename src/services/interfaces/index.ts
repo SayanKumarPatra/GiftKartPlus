@@ -25,6 +25,7 @@ import type {
   ProductFilterParams,
   RecentlyDeletedBundle,
   RegisteredCustomer,
+  RequestOrderAddressChangeInput,
   StoreNotification,
   StoreSettings,
   Subcategory,
@@ -97,6 +98,15 @@ export interface IOrderService {
     input: ConfirmOrderPaymentInput
   ): Promise<OrderPaymentUpdateResult>;
   cancelOrderByCustomer(orderId: string, reason?: string): Promise<DemoOrder>;
+  requestOrderAddressChange(
+    orderId: string,
+    input: RequestOrderAddressChangeInput
+  ): Promise<DemoOrder>;
+  resolveOrderAddressChange(
+    orderId: string,
+    decision: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<DemoOrder>;
 }
 
 export interface CouponValidationResult {

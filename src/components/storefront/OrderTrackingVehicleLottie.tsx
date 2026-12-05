@@ -79,11 +79,29 @@ export async function loadOrderTrackingVehicleLottie(): Promise<LottieJson | nul
   return raw ? prepareCompactVehicleLottie(raw) : null;
 }
 
+export type VehicleMotionMode = 'idle' | 'cruising' | 'arrived';
+
 interface OrderTrackingVehicleLottieProps {
-  /** Whether the order is still actively moving toward delivery */
-  isMoving?: boolean;
+  /**
+   * Motion state tied to order status:
+   * - 'idle': Order Placed (calm standby at start)
+   * - 'cruising': Processing / Shipped (smooth active forward-moving animation)
+   * - 'arrived': Delivered (calm settled state at destination)
+   */
+  motionMode?: VehicleMotionMode;
   /** Accessible label describing current vehicle progress */
   label: string;
+}
+
+function getSpeedForMode(mode: VehicleMotionMode): number {
+  switch (mode) {
+    case 'cruising':
+      return 1.45;
+    case 'idle':
+      return 0.35;
+    case 'arrived':
+      return 0.3;
+  }
 }
 
 /**
@@ -91,12 +109,15 @@ interface OrderTrackingVehicleLottieProps {
  * mobile 4-step order tracking timeline.
  */
 export function OrderTrackingVehicleLottie({
-  isMoving = true,
+  motionMode = 'cruising',
   label,
 }: OrderTrackingVehicleLottieProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<AnimationItem | null>(null);
+  const motionModeRef = useRef<VehicleMotionMode>(motionMode);
   const [failed, setFailed] = useState(false);
+
+  motionModeRef.current = motionMode;
 
   useEffect(() => {
     let active = true;
@@ -123,7 +144,8 @@ export function OrderTrackingVehicleLottie({
           },
         });
         animRef.current = anim;
-        anim.setSpeed(isMoving ? 1 : 0.45);
+        anim.setSubframe(true);
+        anim.setSpeed(getSpeedForMode(motionModeRef.current));
         anim.addEventListener('data_failed', () => {
           console.error(
             '[GiftKart OrderTracking] Lottie vehicle data_failed event triggered.'
@@ -153,29 +175,52 @@ export function OrderTrackingVehicleLottie({
 
   useEffect(() => {
     if (animRef.current) {
-      animRef.current.setSpeed(isMoving ? 1 : 0.45);
+      animRef.current.setSpeed(getSpeedForMode(motionMode));
+      if (animRef.current.isPaused) {
+        animRef.current.play();
+      }
     }
-  }, [isMoving]);
+  }, [motionMode]);
 
   if (failed) {
     return (
       <div
         role="img"
         aria-label={label}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F3E8FF] text-[#7A18D6]"
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F3E8FF] text-[#7A18D6]"
       >
-        <Truck className="h-5 w-5 stroke-[2.2]" aria-hidden="true" />
+        <Truck className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
       </div>
     );
   }
+
+  const isCruising = motionMode === 'cruising';
 
   return (
     <div
       role="img"
       aria-label={label}
-      className="pointer-events-none h-[56px] w-[62px] select-none will-change-transform min-[390px]:h-[60px] min-[390px]:w-[66px]"
+      className="pointer-events-none relative flex items-end justify-center select-none"
     >
-      <div ref={containerRef} className="h-full w-full" />
+      {/* Subtle forward-motion speed lines behind rear wheel starting at Processing */}
+      {isCruising && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[10px] -left-[13px] flex flex-col items-end gap-[3.5px]"
+        >
+          <span className="gk-scooter-streak-1 block h-[2px] w-[14px] rounded-full bg-gradient-to-l from-[#EB1B80] to-transparent" />
+          <span className="gk-scooter-streak-2 block h-[2px] w-[10px] rounded-full bg-gradient-to-l from-[#8E1CE2] to-transparent" />
+          <span className="gk-scooter-streak-3 block h-[1.5px] w-[12px] rounded-full bg-gradient-to-l from-[#D946EF] to-transparent" />
+        </div>
+      )}
+
+      <div
+        className={`h-[48px] w-[54px] will-change-transform min-[390px]:h-[52px] min-[390px]:w-[58px] ${
+          isCruising ? 'gk-scooter-cruising' : ''
+        }`}
+      >
+        <div ref={containerRef} className="h-full w-full" />
+      </div>
     </div>
   );
 }

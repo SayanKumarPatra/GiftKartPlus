@@ -204,6 +204,10 @@ export function AdminOrdersPage() {
   const [deleteOrderTarget, setDeleteOrderTarget] = useState<DemoOrder | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
 
+  // Address Change Request Review State
+  const [resolvingAddressChange, setResolvingAddressChange] = useState(false);
+  const [addressRejectNote, setAddressRejectNote] = useState('');
+
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
     [orders, selectedOrderId]
@@ -250,6 +254,7 @@ export function AdminOrdersPage() {
     );
     setPaymentNoteDraft(existingPay?.note || '');
     setPaymentEditorOpen(false);
+    setAddressRejectNote('');
   }, [selectedOrder?.id, selectedOrder?.updatedAt]);
 
   const tabCounts = useMemo(() => {
@@ -450,6 +455,31 @@ export function AdminOrdersPage() {
       );
     } finally {
       setDeletingOrder(false);
+    }
+  }
+
+  async function handleResolveAddressChange(decision: 'APPROVE' | 'REJECT') {
+    if (!selectedOrder || resolvingAddressChange) return;
+    setResolvingAddressChange(true);
+    try {
+      await services.orders.resolveOrderAddressChange(
+        selectedOrder.id,
+        decision,
+        decision === 'REJECT' ? addressRejectNote.trim() || undefined : undefined
+      );
+      setAddressRejectNote('');
+      showNotice(
+        decision === 'APPROVE'
+          ? `Address change approved & updated for #${selectedOrder.orderNumber}.`
+          : `Address change request declined for #${selectedOrder.orderNumber}.`
+      );
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Unable to update address change request.',
+        'error'
+      );
+    } finally {
+      setResolvingAddressChange(false);
     }
   }
 
@@ -1247,6 +1277,111 @@ export function AdminOrdersPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Customer Delivery Address Change Request (Admin Approval Gate) */}
+              {selectedOrder.shippingDetails?.addressChangeRequest && (() => {
+                const req = selectedOrder.shippingDetails.addressChangeRequest;
+                const reqAddr = req.requestedAddress;
+                if (req.status === 'PENDING') {
+                  return (
+                    <div className="mt-3.5 rounded-2xl border border-amber-300/90 bg-amber-50/85 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                            <AlertTriangle className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <h4 className="text-xs font-extrabold text-amber-950">
+                              Pending Address Change Request
+                            </h4>
+                            <p className="text-[11px] font-medium text-amber-800">
+                              Requested {formatDateTime(req.requestedAt)} · Review before approving
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-950">
+                          Action Required
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-xs text-[#2B0B4E]">
+                        <p className="text-[10.5px] font-extrabold uppercase tracking-wide text-amber-800">
+                          Requested New Delivery Address
+                        </p>
+                        <p className="mt-1 font-extrabold">
+                          {reqAddr.fullName} · {reqAddr.phone}
+                        </p>
+                        <p className="mt-0.5 font-semibold text-[#3E2A56]">
+                          {reqAddr.addressLine1}
+                          {reqAddr.addressLine2 ? `, ${reqAddr.addressLine2}` : ''}, {reqAddr.city},{' '}
+                          {reqAddr.state} — <span className="font-extrabold">{reqAddr.pincode}</span>
+                        </p>
+                        {req.reason && (
+                          <p className="mt-1 text-[11px] font-medium text-[#6E5B85]">
+                            Customer Note: &ldquo;{req.reason}&rdquo;
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          value={addressRejectNote}
+                          onChange={(e) => setAddressRejectNote(e.target.value)}
+                          placeholder="Optional decline reason (only used if rejecting)"
+                          className="h-9 flex-1 rounded-xl border border-amber-200 bg-white px-3 text-xs font-medium text-[#2B0B4E] placeholder:text-[#8E7AA8] focus:border-[#6A11CB] focus:outline-none"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={resolvingAddressChange}
+                            onClick={() => void handleResolveAddressChange('REJECT')}
+                            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-rose-300 bg-white px-3.5 text-[11.5px] font-extrabold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>Reject</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resolvingAddressChange}
+                            onClick={() => void handleResolveAddressChange('APPROVE')}
+                            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 text-[11.5px] font-extrabold text-white shadow-xs transition-opacity hover:opacity-95 disabled:opacity-50"
+                          >
+                            <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                            <span>
+                              {resolvingAddressChange
+                                ? 'Updating...'
+                                : 'Approve & Update Address'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (req.status === 'APPROVED') {
+                  return (
+                    <div className="mt-3 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11.5px] font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>
+                        Address change request approved by {req.resolvedBy || 'Admin'}
+                        {req.resolvedAt ? ` on ${formatDateTime(req.resolvedAt)}` : ''}.
+                      </span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="mt-3 flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 px-3 py-2 text-[11.5px] font-semibold text-rose-800">
+                    <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                    <span>
+                      Address change request declined by {req.resolvedBy || 'Admin'}
+                      {req.rejectionNote ? ` · ${req.rejectionNote}` : ''}.
+                    </span>
+                  </div>
+                );
+              })()}
             </section>
 
             {/* 6. PURCHASED PRODUCTS CARD (Matches Mockup) */}
@@ -1693,6 +1828,12 @@ export function AdminOrdersPage() {
                             >
                               {canonicalPayment}
                             </span>
+                            {order.shippingDetails?.addressChangeRequest?.status ===
+                              'PENDING' && (
+                              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                Address Change Req
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
@@ -1760,6 +1901,12 @@ export function AdminOrdersPage() {
                         >
                           {canonicalPayment}
                         </span>
+                        {order.shippingDetails?.addressChangeRequest?.status ===
+                          'PENDING' && (
+                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                            Address Change Req
+                          </span>
+                        )}
                       </div>
 
                       <p className="mt-1 truncate text-xs font-bold text-[#3E2A56]">

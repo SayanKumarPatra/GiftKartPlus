@@ -13,10 +13,12 @@ import {
   saveAdminCollection,
   savePublicLocalCollection,
 } from '../../storage/serverSync';
-import type {
-  NewsletterSubscriber,
-  ProductReview,
-  SavedAddress,
+import {
+  ORDER_ADDRESS_CHANGE_ROW_LABEL,
+  ORDER_ADDRESS_CHANGE_ROW_PREFIX,
+  type NewsletterSubscriber,
+  type ProductReview,
+  type SavedAddress,
 } from '../../types';
 
 export interface ICommunityDataService {
@@ -36,7 +38,11 @@ export interface ICommunityDataService {
 export class LocalCommunityDataService implements ICommunityDataService {
   // Saved delivery addresses stay private per customer's own browser
   async listSavedAddresses(): Promise<SavedAddress[]> {
-    return readStorage<SavedAddress[]>(STORAGE_KEYS.SAVED_ADDRESSES, []);
+    return readStorage<SavedAddress[]>(STORAGE_KEYS.SAVED_ADDRESSES, []).filter(
+      (a) =>
+        a.label !== ORDER_ADDRESS_CHANGE_ROW_LABEL &&
+        !a.id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)
+    );
   }
 
   async saveAddress(address: SavedAddress): Promise<SavedAddress[]> {

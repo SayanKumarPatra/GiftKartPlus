@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BadgePercent,
   Ban,
+  Banknote,
   Building2,
   Check,
   ChevronDown,
@@ -21,13 +22,10 @@ import {
   Mail,
   MapPin,
   Minus,
-  Navigation,
   Package,
-  PackageCheck,
   Phone,
   Plus,
   ReceiptText,
-  ShieldCheck,
   Shirt,
   ShoppingBag,
   Tag,
@@ -48,8 +46,6 @@ import {
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { usePincodeSuggestions } from '../../hooks/usePincodeSuggestions';
-import { PincodeSuggestionsBox } from './PincodeSuggestionsBox';
-import type { PincodeSuggestion } from '../../utils/locationHelpers';
 import { services } from '../../services/registry';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
@@ -209,14 +205,12 @@ export function MobileCheckoutPage() {
   const [addressPrefilled, setAddressPrefilled] = useState(() =>
     Boolean(initialSavedAddress)
   );
-  const [pinDropdownOpen, setPinDropdownOpen] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressSaveError, setAddressSaveError] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const {
     loading: pinLoading,
     error: pinLookupError,
-    suggestions: pinSuggestions,
     triggerLookup: triggerPinLookup,
     resetLookup: resetPinLookup,
   } = usePincodeSuggestions();
@@ -276,7 +270,6 @@ export function MobileCheckoutPage() {
       setPincode('');
       setResolvedCity('');
       setResolvedState('');
-      setPinDropdownOpen(false);
       setAddressSaveError('');
       setOrderError('');
       resetPinLookup();
@@ -318,7 +311,6 @@ export function MobileCheckoutPage() {
     setPincode(preferred.pincode || '');
     setResolvedCity(preferred.city || '');
     setResolvedState(preferred.state || '');
-    setPinDropdownOpen(false);
     setAddressPrefilled(true);
     setStep(2);
   }, [savedAddresses, addressPrefilled, routeState?.selectedAddressId, customerAccount]);
@@ -454,7 +446,6 @@ export function MobileCheckoutPage() {
     setResolvedState(addr.state || '');
     setFormErrors({});
     setAddressSaveError('');
-    setPinDropdownOpen(false);
     resetPinLookup();
   }
 
@@ -471,7 +462,6 @@ export function MobileCheckoutPage() {
     setResolvedState('');
     setFormErrors({});
     setAddressSaveError('');
-    setPinDropdownOpen(false);
     resetPinLookup();
   }
 
@@ -482,11 +472,8 @@ export function MobileCheckoutPage() {
     if (formErrors.pincode) {
       setFormErrors((prev) => ({ ...prev, pincode: '' }));
     }
-    if (digits.length < 6) {
-      setPinDropdownOpen(false);
-    }
-    void triggerPinLookup(digits, (info, list) => {
-      // NEVER auto-fill Landmark; only fill District, State, and single-match Post Office
+    void triggerPinLookup(digits, (info) => {
+      // Silently auto-fill District & State from PIN — NEVER auto-fill Landmark
       if (info.district) {
         setResolvedCity(info.district);
         setFormErrors((prev) => (prev.resolvedCity ? { ...prev, resolvedCity: '' } : prev));
@@ -495,39 +482,7 @@ export function MobileCheckoutPage() {
         setResolvedState(info.state);
         setFormErrors((prev) => (prev.resolvedState ? { ...prev, resolvedState: '' } : prev));
       }
-      if (list.length === 1) {
-        setLocality(list[0].postOffice || list[0].locality);
-        setFormErrors((prev) => (prev.locality ? { ...prev, locality: '' } : prev));
-        setPinDropdownOpen(false);
-      } else if (list.length > 1) {
-        setLocality((prev) => {
-          const prevLower = prev.trim().toLowerCase();
-          const stillValid = list.some(
-            (item) =>
-              item.postOffice.toLowerCase() === prevLower ||
-              item.locality.toLowerCase() === prevLower
-          );
-          return stillValid ? prev : '';
-        });
-        setPinDropdownOpen(true);
-      }
     });
-  }
-
-  function handleSelectPinSuggestion(item: PincodeSuggestion) {
-    // Strictly populate Post Office / Locality, District, and State — NEVER Landmark
-    setLocality(item.postOffice || item.locality);
-    if (item.district) setResolvedCity(item.district);
-    if (item.state) setResolvedState(item.state);
-    setPinDropdownOpen(false);
-    setAddressSaveError('');
-    setFormErrors((prev) => ({
-      ...prev,
-      pincode: '',
-      locality: '',
-      resolvedCity: '',
-      resolvedState: '',
-    }));
   }
 
   function validateDeliveryAddressFields(): Record<string, string> {
@@ -550,9 +505,6 @@ export function MobileCheckoutPage() {
 
     const pinRes = validateIndianPincode(pincode);
     if (!pinRes.valid) errors.pincode = pinRes.error!;
-
-    const localityRes = validateRequired(locality, 'Post Office / Locality');
-    if (!localityRes.valid) errors.locality = localityRes.error!;
 
     const cityRes = validateRequired(resolvedCity, 'District');
     if (!cityRes.valid) errors.resolvedCity = cityRes.error!;
@@ -588,10 +540,11 @@ export function MobileCheckoutPage() {
           resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
         const state =
           resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
+        const areaValue = locality.trim() || existing?.area || city;
         const matchedZoneForAddress =
           activeZones.find(
             (z) =>
-              z.name.toLowerCase() === locality.trim().toLowerCase() ||
+              z.name.toLowerCase() === areaValue.toLowerCase() ||
               z.name.toLowerCase() === city.toLowerCase()
           ) ?? matchedZone;
         const deliveryZoneId =
@@ -605,7 +558,7 @@ export function MobileCheckoutPage() {
           phone: normalizeIndianPhoneInput(phone),
           email: email.trim() || customerAccount?.email || '',
           addressLine1: addressLine1.trim(),
-          area: locality.trim(),
+          area: areaValue,
           landmark: landmark.trim() || undefined,
           deliveryZoneId,
           city,
@@ -633,7 +586,6 @@ export function MobileCheckoutPage() {
       }
     }
 
-    setPinDropdownOpen(false);
     setStep(2);
   }
 
@@ -837,36 +789,40 @@ export function MobileCheckoutPage() {
   ];
 
   return (
-    <div className="min-h-[calc(100dvh-128px)] w-full overflow-x-clip bg-gradient-to-b from-[#FDF9FF] via-[#FAF5FF] to-[#F6EEFF] pb-24 pt-2">
-      {/* TOP CHECKOUT BAR */}
-      <div className="flex items-center gap-1 px-3 pb-0.5 pt-1">
+    <div
+      className={`min-h-[calc(100dvh-128px)] w-full overflow-x-clip bg-gradient-to-b from-[#FDF9FF] via-[#FAF5FF] to-[#F6EEFF] pt-1.5 ${
+        step === 1 ? 'pb-32' : 'pb-24'
+      }`}
+    >
+      {/* COMPACT TOP CHECKOUT BAR */}
+      <div className="flex items-center gap-1 px-3 pb-0.5 pt-0.5">
         <button
           type="button"
           onClick={handleBack}
           aria-label={t('back')}
-          className="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#2B0B4E] transition-colors active:bg-[#EBD8FF]/60"
+          className="-ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#2B0B4E] transition-colors active:bg-[#EBD8FF]/60"
         >
-          <ArrowLeft className="h-[19px] w-[19px] stroke-[2.3]" />
+          <ArrowLeft className="h-[18px] w-[18px] stroke-[2.3]" />
         </button>
-        <h1 className="text-[17px] font-extrabold tracking-[-0.015em] text-[#2B0B4E]">
+        <h1 className="text-[15.5px] font-extrabold tracking-[-0.015em] text-[#2B0B4E]">
           {t('checkout')}
         </h1>
       </div>
 
-      {/* 3-STEP PROGRESS INDICATOR */}
-      <nav aria-label="Checkout progress" className="px-4 pb-2 pt-1">
+      {/* COMPACT 3-STEP PROGRESS INDICATOR */}
+      <nav aria-label="Checkout progress" className="px-3 pb-1.5 pt-0.5">
         <div className="relative flex items-start justify-between">
           {/* Connector Lines */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[16%] right-[50%] top-[12px] h-[2px] rounded-full transition-colors duration-200"
+            className="pointer-events-none absolute left-[16%] right-[50%] top-[10px] h-[1.5px] rounded-full transition-colors duration-200"
             style={{
               backgroundColor: step > 1 ? '#6A11CB' : '#E6D4FF',
             }}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[50%] right-[16%] top-[12px] h-[2px] rounded-full transition-colors duration-200"
+            className="pointer-events-none absolute left-[50%] right-[16%] top-[10px] h-[1.5px] rounded-full transition-colors duration-200"
             style={{
               backgroundColor: step > 2 ? '#6A11CB' : '#E6D4FF',
             }}
@@ -886,27 +842,27 @@ export function MobileCheckoutPage() {
                   if (canClick) setStep(item.step);
                 }}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`relative z-10 flex w-1/3 flex-col items-center gap-1 text-center ${
+                className={`relative z-10 flex w-1/3 flex-col items-center gap-0.5 text-center ${
                   canClick ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
                 <span
-                  className={`flex h-[25px] w-[25px] items-center justify-center rounded-full text-[12px] font-extrabold transition-all ${
+                  className={`flex h-[20px] w-[20px] items-center justify-center rounded-full text-[10.5px] font-extrabold transition-all ${
                     isCurrent
-                      ? 'bg-[#6A11CB] text-white shadow-[0_3px_10px_rgba(106,17,203,0.32)]'
+                      ? 'bg-[#6A11CB] text-white shadow-[0_2px_8px_rgba(106,17,203,0.3)]'
                       : isCompleted
-                        ? 'border-[1.8px] border-[#6A11CB] bg-white text-[#6A11CB]'
-                        : 'border-[1.5px] border-[#D8C5F3] bg-white text-[#85729F]'
+                        ? 'border-[1.6px] border-[#6A11CB] bg-white text-[#6A11CB]'
+                        : 'border-[1.4px] border-[#D8C5F3] bg-white text-[#85729F]'
                   }`}
                 >
                   {isCompleted ? (
-                    <Check className="h-3.5 w-3.5 stroke-[2.7]" />
+                    <Check className="h-3 w-3 stroke-[2.8]" />
                   ) : (
                     item.step
                   )}
                 </span>
                 <span
-                  className={`px-1 text-[10.5px] leading-tight text-center ${
+                  className={`px-0.5 text-[9.5px] leading-[1.15] text-center ${
                     isCurrent
                       ? 'font-extrabold text-[#2B0B4E]'
                       : isCompleted
@@ -923,28 +879,29 @@ export function MobileCheckoutPage() {
       </nav>
 
       {/* ================================================================
-          STEP 1: DELIVERY ADDRESS
+          STEP 1: DELIVERY ADDRESS (COMPACT, PIN-ONLY, STICKY CONTINUE BAR)
       ================================================================ */}
       {step === 1 && (
         <form
+          id="mobile-checkout-step1-form"
           onSubmit={(e) => void handleStep1Continue(e)}
           noValidate
           className="px-3"
         >
-          <section className="rounded-[18px] border border-[#EBD8FF] bg-white/95 p-3 shadow-[0_5px_18px_-10px_rgba(106,17,203,0.14)]">
+          <section className="rounded-[16px] border border-[#EBD8FF] bg-white/95 p-2.5 shadow-[0_5px_18px_-10px_rgba(106,17,203,0.14)]">
             <div className="flex items-center gap-1.5">
               <MapPin
                 aria-hidden="true"
-                className="h-[17px] w-[17px] shrink-0 text-[#6A11CB] stroke-[2.2]"
+                className="h-[15px] w-[15px] shrink-0 text-[#6A11CB] stroke-[2.2]"
               />
-              <h2 className="text-[15px] font-extrabold text-[#5B10B8]">
+              <h2 className="text-[14px] font-extrabold text-[#5B10B8]">
                 {t('deliveryAddress')}
               </h2>
             </div>
 
             {/* Optional Quick-Select Saved Addresses Strip */}
             {savedAddresses.length > 0 && (
-              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 {savedAddresses.map((addr) => {
                   const isPicked = activeAddressId === addr.id;
                   return (
@@ -952,7 +909,7 @@ export function MobileCheckoutPage() {
                       key={addr.id}
                       type="button"
                       onClick={() => handleApplySavedAddress(addr.id)}
-                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors ${
                         isPicked
                           ? 'border-[#6A11CB] bg-[#F3E8FF] text-[#6A11CB]'
                           : 'border-[#E6D4FF] bg-white text-[#4B3568]'
@@ -965,7 +922,7 @@ export function MobileCheckoutPage() {
                 <button
                   type="button"
                   onClick={handleStartNewAddress}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors ${
                     activeAddressId === null
                       ? 'border-[#6A11CB] bg-[#F3E8FF] text-[#6A11CB]'
                       : 'border-dashed border-[#CBB1F2] bg-white text-[#6A11CB]'
@@ -976,7 +933,7 @@ export function MobileCheckoutPage() {
               </div>
             )}
 
-            <div className="mt-2 space-y-2">
+            <div className="mt-1.5 space-y-1.5">
               {/* Full Name (Required) */}
               <div>
                 <label
@@ -1161,7 +1118,7 @@ export function MobileCheckoutPage() {
                 </label>
               </div>
 
-              {/* PIN Code (Required) + Compact Collapsible Post Office Dropdown */}
+              {/* PIN Code (Required — Post Office / Locality Section Removed for Compact Mobile Flow) */}
               <div>
                 <label
                   htmlFor="mc-pincode"
@@ -1189,61 +1146,21 @@ export function MobileCheckoutPage() {
                       className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold tabular-nums text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
                     />
                   </div>
+                  {pinLoading && (
+                    <Loader2
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 animate-spin text-[#6A11CB]"
+                    />
+                  )}
                 </label>
                 {formErrors.pincode && (
                   <p className="mt-0.5 pl-1 text-[11px] font-semibold text-[#C81E68]">
                     {formErrors.pincode}
                   </p>
                 )}
-                <PincodeSuggestionsBox
-                  compact
-                  pincode={pincode}
-                  loading={pinLoading}
-                  error={pinLookupError}
-                  suggestions={pinSuggestions}
-                  selectedLocality={locality}
-                  isOpen={pinDropdownOpen}
-                  onClose={() => setPinDropdownOpen(false)}
-                  onToggleOpen={() => setPinDropdownOpen((prev) => !prev)}
-                  onSelectSuggestion={handleSelectPinSuggestion}
-                />
-              </div>
-
-              {/* Post Office / Locality (Required — Filled from PIN Dropdown or Typed) */}
-              <div>
-                <label
-                  htmlFor="mc-locality"
-                  className={`flex items-center gap-2.5 rounded-xl border bg-white px-3 py-1.5 transition-colors focus-within:border-[#6A11CB] ${
-                    formErrors.locality ? 'border-[#FF4D8D]' : 'border-[#DEC9FA]'
-                  }`}
-                >
-                  <Navigation
-                    aria-hidden="true"
-                    className="h-[17px] w-[17px] shrink-0 text-[#6A11CB] stroke-[1.9]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-[10.5px] font-semibold leading-none text-[#5E4B78]">
-                      Post Office / Locality <span className="text-[#FF247A]">*</span>
-                    </span>
-                    <input
-                      id="mc-locality"
-                      type="text"
-                      required
-                      value={locality}
-                      onChange={(e) => {
-                        setLocality(e.target.value);
-                        if (formErrors.locality) {
-                          setFormErrors((prev) => ({ ...prev, locality: '' }));
-                        }
-                      }}
-                      placeholder="Select or enter Post Office / Locality"
-                      className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
-                    />
-                  </div>
-                </label>
-                {formErrors.locality && (
+                {!formErrors.pincode && pinLookupError && (
                   <p className="mt-0.5 pl-1 text-[11px] font-semibold text-[#C81E68]">
-                    {formErrors.locality}
+                    {pinLookupError}
                   </p>
                 )}
               </div>
@@ -1355,41 +1272,44 @@ export function MobileCheckoutPage() {
             )}
           </section>
 
-          {/* Step 1 Continue Button */}
-          <div className="mt-2.5">
-            <button
-              type="submit"
-              disabled={savingAddress}
-              className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px] disabled:opacity-60`}
-            >
-              {savingAddress ? (
-                <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
-              ) : (
-                <ContinueArrowIcon className="h-[19px] w-[19px]" />
-              )}
-              <span>{savingAddress ? 'Saving Address...' : t('continueBtn')}</span>
-            </button>
+          {/* Fixed Bottom Continue Bar (Always Visible Above MobileBottomNav Without Scrolling) */}
+          <div className="fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[#EFE3FF] bg-white/95 px-3 py-2 shadow-[0_-6px_18px_-10px_rgba(43,11,78,0.16)] backdrop-blur-md lg:hidden">
+            <div className="mx-auto w-full max-w-[560px]">
+              <button
+                type="submit"
+                form="mobile-checkout-step1-form"
+                disabled={savingAddress}
+                className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[44px] w-full text-[14.5px] disabled:opacity-60`}
+              >
+                {savingAddress ? (
+                  <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+                ) : (
+                  <ContinueArrowIcon className="h-[18px] w-[18px]" />
+                )}
+                <span>{savingAddress ? 'Saving Address...' : t('continueBtn')}</span>
+              </button>
+            </div>
           </div>
         </form>
       )}
 
       {/* ================================================================
-          STEP 2: CONFIRM DETAILS
+          STEP 2: CONFIRM DETAILS (COMPACT DELIVERY ADDRESS CARD)
       ================================================================ */}
       {step === 2 && (
-        <div className="space-y-2 px-3">
-          {/* Delivering To Card */}
+        <div className="space-y-1.5 px-3">
+          {/* Compact Delivering To Card */}
           <section
             aria-label={t('deliveryAddress')}
-            className="rounded-[16px] border border-[#EBD8FF] bg-white p-2.5 shadow-[0_4px_14px_-10px_rgba(106,17,203,0.14)]"
+            className="rounded-[14px] border border-[#EBD8FF] bg-white p-2 shadow-[0_3px_12px_-10px_rgba(106,17,203,0.14)]"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <MapPin
                   aria-hidden="true"
-                  className="h-[16px] w-[16px] shrink-0 text-[#6A11CB] stroke-[2.2]"
+                  className="h-[14px] w-[14px] shrink-0 text-[#6A11CB] stroke-[2.2]"
                 />
-                <h2 className="text-[14px] font-extrabold text-[#2B0B4E]">
+                <h2 className="text-[12.5px] font-extrabold text-[#2B0B4E]">
                   {t('deliveryAddress')}
                 </h2>
               </div>
@@ -1397,23 +1317,23 @@ export function MobileCheckoutPage() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="shrink-0 whitespace-nowrap rounded-lg border border-[#DEC7FF] bg-[#FAF6FF] px-2.5 py-1 text-[11.5px] font-extrabold text-[#5B10B8] transition-transform active:scale-95"
+                className="shrink-0 whitespace-nowrap rounded-md border border-[#DEC7FF] bg-[#FAF6FF] px-2 py-0.5 text-[10.5px] font-extrabold text-[#5B10B8] transition-transform active:scale-95"
               >
                 {t('change')}
               </button>
             </div>
 
-            <div className="mt-1.5 rounded-xl border border-[#EFE2FF] bg-[#FAF6FF] px-2.5 py-2">
+            <div className="mt-1 rounded-[10px] border border-[#EFE2FF] bg-[#FAF6FF] px-2 py-1.5">
               <div className="flex items-start gap-1.5">
                 <User
                   aria-hidden="true"
-                  className="mt-0.5 h-[14px] w-[14px] shrink-0 text-[#5B10B8] stroke-[2]"
+                  className="mt-0.5 h-[12.5px] w-[12.5px] shrink-0 text-[#5B10B8] stroke-[2]"
                 />
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-extrabold leading-tight text-[#2B0B4E]">
+                  <p className="text-[12px] font-extrabold leading-tight text-[#2B0B4E]">
                     {fullName}
                   </p>
-                  <p className="mt-0.5 break-words text-[11.5px] leading-[1.35] text-[#4B3568]">
+                  <p className="mt-0.5 break-words text-[10.5px] leading-[1.3] text-[#4B3568]">
                     {[
                       addressLine1.trim(),
                       landmark.trim(),
@@ -1432,19 +1352,19 @@ export function MobileCheckoutPage() {
                 </div>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-[#EFE2FF] pt-1.5 text-[11.5px] font-semibold text-[#3B2654]">
-                <p className="flex items-center gap-1.5">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-[#EFE2FF] pt-1 text-[10.5px] font-semibold text-[#3B2654]">
+                <p className="flex items-center gap-1">
                   <Phone
                     aria-hidden="true"
-                    className="h-3 w-3 shrink-0 text-[#5B10B8]"
+                    className="h-2.5 w-2.5 shrink-0 text-[#5B10B8]"
                   />
                   <span className="tabular-nums">{phone}</span>
                 </p>
                 {email.trim() && (
-                  <p className="flex min-w-0 items-center gap-1.5">
+                  <p className="flex min-w-0 items-center gap-1">
                     <Mail
                       aria-hidden="true"
-                      className="h-3 w-3 shrink-0 text-[#5B10B8]"
+                      className="h-2.5 w-2.5 shrink-0 text-[#5B10B8]"
                     />
                     <span className="truncate">{email.trim()}</span>
                   </p>
@@ -1855,8 +1775,8 @@ export function MobileCheckoutPage() {
               aria-checked={paymentMethod === 'cod'}
               className="flex w-full items-center gap-3 rounded-[16px] border-[1.6px] border-[#6A11CB] bg-white p-3 text-left shadow-[0_5px_16px_-10px_rgba(106,17,203,0.22)] transition-transform active:scale-[0.99]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5ECFF] text-[#6A11CB]">
-                <PackageCheck className="h-[20px] w-[20px] stroke-[2]" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F3E8FF] to-[#FCE7F3] text-[#6A11CB]">
+                <Banknote className="h-[22px] w-[22px] stroke-[2]" aria-hidden="true" />
               </div>
 
               <div className="min-w-0 flex-1">
@@ -1875,24 +1795,6 @@ export function MobileCheckoutPage() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#6A11CB]" />
               </span>
             </button>
-          </section>
-
-          {/* Safe & Secure Order Notice */}
-          <section
-            aria-label="Safe and secure order"
-            className="flex items-center gap-3 rounded-[16px] border border-[#E6D4FF] bg-[#F5EEFF] p-3"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#6A11CB] text-white shadow-[0_4px_12px_rgba(106,17,203,0.28)]">
-              <ShieldCheck className="h-5 w-5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-extrabold text-[#2B0B4E]">
-                {t('reliableDelivery')}
-              </p>
-              <p className="mt-0.5 text-[12px] leading-snug text-[#533F6E]">
-                {t('reliableDeliveryDesc')}
-              </p>
-            </div>
           </section>
 
           {/* Visible Order Placement Error Alert */}

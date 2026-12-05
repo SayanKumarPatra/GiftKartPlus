@@ -43,6 +43,42 @@ export type OrderActivityType =
   | 'NOTIFICATION_SENT'
   | 'CUSTOMER_ACTION';
 
+export const ORDER_ADDRESS_CHANGE_ROW_LABEL = '__ORDER_ADDR_REQ__';
+export const ORDER_ADDRESS_CHANGE_ROW_PREFIX = 'addr-req:';
+
+export type OrderAddressChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface OrderRequestedAddress {
+  fullName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
+export interface OrderAddressChangeRequest {
+  status: OrderAddressChangeRequestStatus;
+  requestedAt: string;
+  requestedAddress: OrderRequestedAddress;
+  reason?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  rejectionNote?: string;
+}
+
+export interface RequestOrderAddressChangeInput {
+  fullName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  reason?: string;
+}
+
 export interface OrderShippingDetails {
   packingCompletedAt?: string;
   packingNote?: string;
@@ -56,6 +92,7 @@ export interface OrderShippingDetails {
   deliveredAt?: string;
   deliveryConfirmation?: string;
   exceptionReason?: string;
+  addressChangeRequest?: OrderAddressChangeRequest;
 }
 
 export interface OrderPaymentDetails {

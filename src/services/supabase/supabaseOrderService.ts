@@ -3,15 +3,20 @@ import type {
   OrderPaymentUpdateResult,
   OrderStatusUpdateResult,
 } from '../interfaces';
-import type {
-  ConfirmOrderPaymentInput,
-  CreateDemoOrderInput,
-  DemoOrder,
-  OrderFulfillmentStatus,
-  OrderNotificationRecord,
-  OrderShippingDetails,
-  PaymentRecordStatus,
-  UpdateOrderStatusInput,
+import {
+  ORDER_ADDRESS_CHANGE_ROW_LABEL,
+  ORDER_ADDRESS_CHANGE_ROW_PREFIX,
+  type ConfirmOrderPaymentInput,
+  type CreateDemoOrderInput,
+  type DemoOrder,
+  type OrderAddressChangeRequest,
+  type OrderCustomerDetails,
+  type OrderFulfillmentStatus,
+  type OrderNotificationRecord,
+  type OrderShippingDetails,
+  type PaymentRecordStatus,
+  type RequestOrderAddressChangeInput,
+  type UpdateOrderStatusInput,
 } from '../../types';
 import {
   getSupabaseClient,
@@ -84,6 +89,86 @@ async function logAdminOrderActivity(
 export class SupabaseOrderService implements IOrderService {
   private readonly fallback = new LocalOrderService();
 
+  private async hydrateAddressChangeRequests(orders: DemoOrder[]): Promise<DemoOrder[]> {
+    if (orders.length === 0) return orders;
+    const client = getSupabaseClient();
+    const requestIds = orders.map((o) => `${ORDER_ADDRESS_CHANGE_ROW_PREFIX}${o.id}`);
+
+    try {
+      const { data, error } = await client
+        .from('customer_addresses')
+        .select('*')
+        .eq('label', ORDER_ADDRESS_CHANGE_ROW_LABEL)
+        .in('id', requestIds);
+
+      if (error || !Array.isArray(data) || data.length === 0) {
+        return orders;
+      }
+
+      const byOrderId = new Map<string, Record<string, unknown>>();
+      for (const raw of data as Record<string, unknown>[]) {
+        const id = String(raw.id ?? '');
+        if (id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)) {
+          byOrderId.set(id.slice(ORDER_ADDRESS_CHANGE_ROW_PREFIX.length), raw);
+        }
+      }
+
+      if (byOrderId.size === 0) return orders;
+
+      return orders.map((order) => {
+        const reqRow = byOrderId.get(order.id);
+        if (!reqRow) return order;
+
+        const requestedAt = String(
+          reqRow.updated_at || reqRow.created_at || new Date().toISOString()
+        );
+        const existingReq = order.shippingDetails?.addressChangeRequest;
+        const resolvedMs = existingReq?.resolvedAt ? Date.parse(existingReq.resolvedAt) : 0;
+        const requestedMs = Date.parse(requestedAt);
+
+        if (
+          existingReq?.resolvedAt &&
+          !Number.isNaN(resolvedMs) &&
+          !Number.isNaN(requestedMs) &&
+          requestedMs <= resolvedMs
+        ) {
+          return order;
+        }
+
+        const pendingRequest: OrderAddressChangeRequest = {
+          status: 'PENDING',
+          requestedAt,
+          requestedAddress: {
+            fullName: String(reqRow.full_name ?? '').trim(),
+            phone: String(reqRow.phone ?? '').trim(),
+            addressLine1: String(reqRow.address_line1 ?? '').trim(),
+            addressLine2:
+              typeof reqRow.landmark === 'string' && reqRow.landmark.trim()
+                ? reqRow.landmark.trim()
+                : undefined,
+            city: String(reqRow.city ?? '').trim(),
+            state: String(reqRow.state ?? '').trim(),
+            pincode: String(reqRow.pincode ?? '').trim(),
+          },
+          reason:
+            typeof reqRow.area === 'string' && reqRow.area.trim()
+              ? reqRow.area.trim()
+              : undefined,
+        };
+
+        return {
+          ...order,
+          shippingDetails: {
+            ...(order.shippingDetails || {}),
+            addressChangeRequest: pendingRequest,
+          },
+        };
+      });
+    } catch {
+      return orders;
+    }
+  }
+
   private async fetchOrderById(orderId: string): Promise<DemoOrder | null> {
     const client = getSupabaseClient();
     const { data, error } = await client
@@ -95,7 +180,10 @@ export class SupabaseOrderService implements IOrderService {
     if (error) {
       throw new Error(error.message || 'Failed to load order details.');
     }
-    return data ? mapOrderRow(data as Record<string, unknown>) : null;
+    if (!data) return null;
+    const mapped = mapOrderRow(data as Record<string, unknown>);
+    const [hydrated] = await this.hydrateAddressChangeRequests([mapped]);
+    return hydrated ?? mapped;
   }
 
   async listOrders(): Promise<DemoOrder[]> {
@@ -124,9 +212,10 @@ export class SupabaseOrderService implements IOrderService {
           }
           throw new Error(legacy.error.message || 'Failed to load orders from Supabase.');
         }
-        return ((legacy.data ?? []) as Record<string, unknown>[])
+        const legacyMapped = ((legacy.data ?? []) as Record<string, unknown>[])
           .filter((row) => !row.deleted_at)
           .map((row) => mapOrderRow(row));
+        return this.hydrateAddressChangeRequests(legacyMapped);
       }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('orders');
@@ -135,9 +224,10 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error(error.message || 'Failed to load orders from Supabase.');
     }
 
-    return ((data ?? []) as Record<string, unknown>[])
+    const mapped = ((data ?? []) as Record<string, unknown>[])
       .filter((row) => !row.deleted_at)
       .map((row) => mapOrderRow(row));
+    return this.hydrateAddressChangeRequests(mapped);
   }
 
   async getOrderByNumber(orderNumber: string): Promise<DemoOrder | null> {
@@ -215,11 +305,12 @@ export class SupabaseOrderService implements IOrderService {
         const legacyOrders = ((legacy.data ?? []) as Record<string, unknown>[])
           .filter((row) => !row.deleted_at)
           .map((row) => mapOrderRow(row));
-        return legacyOrders.filter(
+        const legacyFiltered = legacyOrders.filter(
           (o) =>
             (cleanId && o.customerAccountId === cleanId) ||
             (cleanEmail && o.customer.email.trim().toLowerCase() === cleanEmail)
         );
+        return this.hydrateAddressChangeRequests(legacyFiltered);
       }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('orders');
@@ -231,11 +322,12 @@ export class SupabaseOrderService implements IOrderService {
     const orders = ((data ?? []) as Record<string, unknown>[])
       .filter((row) => !row.deleted_at)
       .map((row) => mapOrderRow(row));
-    return orders.filter(
+    const filtered = orders.filter(
       (o) =>
         (cleanId && o.customerAccountId === cleanId) ||
         (cleanEmail && o.customer.email.trim().toLowerCase() === cleanEmail)
     );
+    return this.hydrateAddressChangeRequests(filtered);
   }
 
   async getCustomerOrderNotifications(
@@ -678,6 +770,264 @@ export class SupabaseOrderService implements IOrderService {
     }
 
     storeEvents.emit('orders');
+    return hydrated;
+  }
+
+  async requestOrderAddressChange(
+    orderId: string,
+    input: RequestOrderAddressChangeInput
+  ): Promise<DemoOrder> {
+    const client = getSupabaseClient();
+    const { data: sessionData } = await client.auth.getSession();
+    let user = sessionData?.session?.user ?? null;
+    if (!user?.id) {
+      const { data: userData } = await client.auth.getUser();
+      user = userData.user ?? null;
+    }
+    if (!user?.id) {
+      throw new Error('Please sign in to submit an address change request.');
+    }
+
+    const target = await this.fetchOrderById(orderId);
+    if (!target) {
+      throw new Error('Order not found.');
+    }
+    const canonical = normalizeOrderStatus(target.fulfillmentStatus);
+    if (
+      canonical === 'Delivered' ||
+      canonical === 'Cancelled' ||
+      canonical === 'Returned' ||
+      canonical === 'Delivery Failed'
+    ) {
+      throw new Error('Address change requests are not available for this order status.');
+    }
+
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    const addressLine1 = input.addressLine1.trim();
+    const addressLine2 = input.addressLine2?.trim() || '';
+    const city = input.city.trim();
+    const state = input.state.trim();
+    const pincode = input.pincode.replace(/\D/g, '').slice(0, 6);
+    const reason = input.reason?.trim() || '';
+
+    if (!fullName || !addressLine1 || !city || !state) {
+      throw new Error('Please complete all required delivery address fields.');
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      throw new Error('Please enter a valid 10-digit mobile number.');
+    }
+    if (!/^\d{6}$/.test(pincode)) {
+      throw new Error('Please enter a valid 6-digit PIN code.');
+    }
+
+    const now = new Date().toISOString();
+    const requestRowId = `${ORDER_ADDRESS_CHANGE_ROW_PREFIX}${target.id}`;
+    const rowPayload = {
+      id: requestRowId,
+      customer_id: user.id,
+      label: ORDER_ADDRESS_CHANGE_ROW_LABEL,
+      full_name: fullName,
+      phone,
+      email: target.customer.email || user.email || '',
+      address_line1: addressLine1,
+      area: reason,
+      landmark: addressLine2 || null,
+      delivery_zone_id: target.customer.deliveryZoneId || 'zone-jalchak',
+      city,
+      state,
+      pincode,
+      is_default: false,
+      created_at: now,
+      updated_at: now,
+    };
+
+    let { error } = await client
+      .from('customer_addresses')
+      .upsert(rowPayload, { onConflict: 'id' });
+
+    if (error && error.code === '23503') {
+      const fallbackEmail = (user.email || target.customer.email || '').trim().toLowerCase();
+      await client.from('customers').upsert(
+        {
+          id: user.id,
+          full_name: fullName || target.customer.fullName || 'GiftKart Customer',
+          email: fallbackEmail,
+          phone,
+          default_city: city || 'Jalchak',
+          status: 'ACTIVE',
+        },
+        { onConflict: 'id' }
+      );
+      const retry = await client
+        .from('customer_addresses')
+        .upsert(rowPayload, { onConflict: 'id' });
+      error = retry.error;
+    }
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        throw new Error(SCHEMA_MIGRATION_HINT);
+      }
+      throw new Error(error.message || 'Unable to submit your address change request.');
+    }
+
+    const hydrated = (await this.fetchOrderById(orderId)) ?? {
+      ...target,
+      shippingDetails: {
+        ...(target.shippingDetails || {}),
+        addressChangeRequest: {
+          status: 'PENDING' as const,
+          requestedAt: now,
+          requestedAddress: {
+            fullName,
+            phone,
+            addressLine1,
+            addressLine2: addressLine2 || undefined,
+            city,
+            state,
+            pincode,
+          },
+          reason: reason || undefined,
+        },
+      },
+    };
+
+    storeEvents.emit('orders');
+    return hydrated;
+  }
+
+  async resolveOrderAddressChange(
+    orderId: string,
+    decision: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<DemoOrder> {
+    const admin = await getCurrentAdminActor();
+    const client = getSupabaseClient();
+    const target = await this.fetchOrderById(orderId);
+    if (!target) {
+      throw new Error(`Order not found: ${orderId}`);
+    }
+
+    const pendingReq = target.shippingDetails?.addressChangeRequest;
+    if (!pendingReq || pendingReq.status !== 'PENDING') {
+      throw new Error('There is no pending address change request for this order.');
+    }
+
+    const now = new Date().toISOString();
+    const isApproved = decision === 'APPROVE';
+    const cleanNote = note?.trim() || '';
+
+    const resolvedRequest: OrderAddressChangeRequest = {
+      ...pendingReq,
+      status: isApproved ? 'APPROVED' : 'REJECTED',
+      resolvedAt: now,
+      resolvedBy: admin.name,
+      rejectionNote: isApproved
+        ? undefined
+        : cleanNote || 'Address change request was declined by admin.',
+    };
+
+    const nextShipping: OrderShippingDetails = {
+      ...(target.shippingDetails || {}),
+      addressChangeRequest: resolvedRequest,
+    };
+
+    const nextCustomer: OrderCustomerDetails = isApproved
+      ? {
+          ...target.customer,
+          fullName: pendingReq.requestedAddress.fullName || target.customer.fullName,
+          phone: pendingReq.requestedAddress.phone || target.customer.phone,
+          addressLine1:
+            pendingReq.requestedAddress.addressLine1 || target.customer.addressLine1,
+          addressLine2: pendingReq.requestedAddress.addressLine2 || undefined,
+          city: pendingReq.requestedAddress.city || target.customer.city,
+          state: pendingReq.requestedAddress.state || target.customer.state,
+          pincode: pendingReq.requestedAddress.pincode || target.customer.pincode,
+        }
+      : target.customer;
+
+    const updatePayload: Record<string, unknown> = {
+      shipping_details: nextShipping,
+      updated_at: now,
+    };
+    if (isApproved) {
+      updatePayload.customer_details = nextCustomer;
+    }
+
+    const { error: updateErr } = await client
+      .from('orders')
+      .update(updatePayload)
+      .eq('id', orderId);
+
+    if (updateErr) {
+      if (isSupabaseSchemaMissingError(updateErr)) {
+        throw new Error(SCHEMA_MIGRATION_HINT);
+      }
+      throw new Error(updateErr.message || 'Failed to update address change request.');
+    }
+
+    const formattedRequested = [
+      pendingReq.requestedAddress.addressLine1,
+      pendingReq.requestedAddress.addressLine2,
+      pendingReq.requestedAddress.city,
+      pendingReq.requestedAddress.state,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    await client.from('order_status_history').insert({
+      id: `hist-${Date.now()}-addr-${Math.random().toString(36).slice(2, 5)}`,
+      order_id: target.id,
+      event_type: 'CUSTOMER_ACTION',
+      status: target.fulfillmentStatus,
+      note: isApproved
+        ? `Address change request approved by ${admin.name}. Updated delivery address to ${formattedRequested} - ${pendingReq.requestedAddress.pincode}.`
+        : `Address change request declined by ${admin.name}.${cleanNote ? ` Note: ${cleanNote}` : ''}`,
+      updated_by: 'Admin',
+      admin_name: admin.name,
+      admin_email: admin.email,
+      metadata_summary: isApproved
+        ? 'Delivery Address Updated'
+        : 'Address Change Request Rejected',
+      timestamp: now,
+    });
+
+    await client.from('order_notifications').insert({
+      id: `notif-${Date.now()}-addr-${Math.random().toString(36).slice(2, 5)}`,
+      order_id: target.id,
+      order_number: target.orderNumber,
+      customer_id: target.customerAccountId ?? null,
+      customer_email: target.customer.email.trim().toLowerCase(),
+      event_key: `ADDR_CHANGE:${decision}:${Date.now()}`,
+      status: normalizeOrderStatus(target.fulfillmentStatus),
+      title: isApproved
+        ? `Order ${target.orderNumber} • Address Updated`
+        : `Order ${target.orderNumber} • Address Request Update`,
+      message: isApproved
+        ? `Your delivery address change request for Order #${target.orderNumber} has been approved by GiftKart Admin.`
+        : `Your delivery address change request for Order #${target.orderNumber} could not be approved.${cleanNote ? ` ${cleanNote}` : ''}`,
+      delivery_status: 'DELIVERED_TO_APP',
+      triggered_by: 'Admin',
+      admin_name: admin.name,
+      customer_note: cleanNote || null,
+      sent_at: now,
+    });
+
+    await logAdminOrderActivity(
+      isApproved ? 'Approved Address Change Request' : 'Rejected Address Change Request',
+      target.orderNumber,
+      admin.email
+    );
+
+    const hydrated = (await this.fetchOrderById(orderId)) ?? {
+      ...target,
+      customer: nextCustomer,
+      shippingDetails: nextShipping,
+      updatedAt: now,
+    };
+    storeEvents.emit('orders');
+    storeEvents.emit('activity');
     return hydrated;
   }
 }

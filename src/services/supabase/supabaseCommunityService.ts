@@ -1,8 +1,10 @@
 import type { ICommunityDataService } from '../local/localCommunityService';
-import type {
-  NewsletterSubscriber,
-  ProductReview,
-  SavedAddress,
+import {
+  ORDER_ADDRESS_CHANGE_ROW_LABEL,
+  ORDER_ADDRESS_CHANGE_ROW_PREFIX,
+  type NewsletterSubscriber,
+  type ProductReview,
+  type SavedAddress,
 } from '../../types';
 import {
   getSupabaseClient,
@@ -62,7 +64,16 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
       throw new Error(error.message || 'Failed to load saved addresses.');
     }
 
-    return ((data ?? []) as Record<string, unknown>[]).map(mapSavedAddressRow);
+    return ((data ?? []) as Record<string, unknown>[])
+      .filter((row) => {
+        const id = String(row.id ?? '');
+        const label = String(row.label ?? '');
+        return (
+          label !== ORDER_ADDRESS_CHANGE_ROW_LABEL &&
+          !id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)
+        );
+      })
+      .map(mapSavedAddressRow);
   }
 
   async saveAddress(address: SavedAddress): Promise<SavedAddress[]> {
