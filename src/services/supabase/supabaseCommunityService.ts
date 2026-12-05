@@ -21,10 +21,23 @@ import {
 export class SupabaseCommunityDataService implements ICommunityDataService {
   private readonly fallback = new LocalCommunityDataService();
 
-  private async getSignedInUserId(): Promise<string | null> {
+  private async getSignedInUser(): Promise<{
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown>;
+  } | null> {
     const client = getSupabaseClient();
     const { data } = await client.auth.getSession();
-    return data.session?.user?.id ?? null;
+    if (data.session?.user?.id) {
+      return data.session.user;
+    }
+    const { data: userData } = await client.auth.getUser();
+    return userData.user?.id ? userData.user : null;
+  }
+
+  private async getSignedInUserId(): Promise<string | null> {
+    const user = await this.getSignedInUser();
+    return user?.id ?? null;
   }
 
   async listSavedAddresses(): Promise<SavedAddress[]> {
@@ -53,8 +66,9 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
   }
 
   async saveAddress(address: SavedAddress): Promise<SavedAddress[]> {
-    const uid = await this.getSignedInUserId();
-    if (!uid) {
+    const user = await this.getSignedInUser();
+    const uid = user?.id ?? null;
+    if (!uid || !user) {
       return this.fallback.saveAddress(address);
     }
 
@@ -69,26 +83,54 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
         .eq('customer_id', uid);
     }
 
-    const { error } = await client.from('customer_addresses').upsert(
-      {
-        id: address.id,
-        customer_id: uid,
-        label: address.label.trim() || 'Home',
-        full_name: address.fullName.trim(),
-        phone: address.phone.trim(),
-        email: address.email.trim(),
-        address_line1: address.addressLine1.trim(),
-        area: address.area.trim(),
-        landmark: address.landmark?.trim() || null,
-        delivery_zone_id: address.deliveryZoneId || 'zone-jalchak',
-        city: address.city.trim(),
-        state: address.state.trim(),
-        pincode: address.pincode.trim(),
-        is_default: shouldBeDefault,
-        created_at: address.createdAt || new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+    const rowPayload = {
+      id: address.id,
+      customer_id: uid,
+      label: address.label.trim() || 'Home',
+      full_name: address.fullName.trim(),
+      phone: address.phone.trim(),
+      email: (address.email || user.email || '').trim(),
+      address_line1: address.addressLine1.trim(),
+      area: address.area.trim(),
+      landmark: address.landmark?.trim() || null,
+      delivery_zone_id: address.deliveryZoneId || 'zone-jalchak',
+      city: address.city.trim(),
+      state: address.state.trim(),
+      pincode: address.pincode.trim(),
+      is_default: shouldBeDefault,
+      created_at: address.createdAt || new Date().toISOString(),
+    };
+
+    let { error } = await client
+      .from('customer_addresses')
+      .upsert(rowPayload, { onConflict: 'id' });
+
+    // If the authenticated user's profile row in public.customers is missing (FK 23503),
+    // backfill it safely under existing customers_own_insert RLS policy and retry once.
+    if (error && error.code === '23503') {
+      const meta = user.user_metadata ?? {};
+      const fallbackEmail = (user.email || address.email || '').trim().toLowerCase();
+      const fallbackName =
+        address.fullName.trim() ||
+        String(meta.full_name ?? meta.name ?? '').trim() ||
+        fallbackEmail.split('@')[0] ||
+        'GiftKart Customer';
+      await client.from('customers').upsert(
+        {
+          id: uid,
+          full_name: fallbackName,
+          email: fallbackEmail,
+          phone: address.phone.trim(),
+          default_city: address.city.trim() || 'Jalchak',
+          status: 'ACTIVE',
+        },
+        { onConflict: 'id' }
+      );
+      const retry = await client
+        .from('customer_addresses')
+        .upsert(rowPayload, { onConflict: 'id' });
+      error = retry.error;
+    }
 
     if (error) {
       if (isSupabaseSchemaMissingError(error)) {

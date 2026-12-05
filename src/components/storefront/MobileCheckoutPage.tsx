@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   BadgePercent,
   Ban,
+  Building2,
   Check,
   ChevronDown,
   ChevronRight,
@@ -15,9 +17,11 @@ import {
   KeyRound,
   LayoutGrid,
   Lightbulb,
+  Loader2,
   Mail,
   MapPin,
   Minus,
+  Navigation,
   Package,
   PackageCheck,
   Phone,
@@ -140,7 +144,8 @@ export function MobileCheckoutPage() {
   const routeState = (location.state as CheckoutRouterState | null) ?? null;
 
   const { data: settings } = useStoreSettings();
-  const { data: savedAddresses } = useSavedAddresses(customerAccount?.id);
+  const { data: savedAddresses, refresh: refreshSavedAddresses } =
+    useSavedAddresses(customerAccount?.id);
   const { data: products } = useProducts({ includeInactive: true });
   const { data: categories } = useCategories(true);
   const { data: coupons } = useCoupons();
@@ -180,7 +185,12 @@ export function MobileCheckoutPage() {
   const [addressLine1, setAddressLine1] = useState(
     () => initialSavedAddress?.addressLine1 || ''
   );
+  // Landmark is strictly optional and NEVER auto-filled from PIN / Post Office
   const [landmark, setLandmark] = useState(
+    () => initialSavedAddress?.landmark || ''
+  );
+  // Post Office / Locality (stored in SavedAddress.area)
+  const [locality, setLocality] = useState(
     () => initialSavedAddress?.area || ''
   );
   const [pincode, setPincode] = useState(
@@ -199,6 +209,9 @@ export function MobileCheckoutPage() {
   const [addressPrefilled, setAddressPrefilled] = useState(() =>
     Boolean(initialSavedAddress)
   );
+  const [pinDropdownOpen, setPinDropdownOpen] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressSaveError, setAddressSaveError] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const {
     loading: pinLoading,
@@ -224,6 +237,8 @@ export function MobileCheckoutPage() {
   const [paymentMethod] = useState<'cod'>('cod');
   const [amountExpanded, setAmountExpanded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const submittingRef = useRef(false);
 
   const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
 
@@ -257,9 +272,13 @@ export function MobileCheckoutPage() {
       setEmail(customerAccount?.email || '');
       setAddressLine1('');
       setLandmark('');
+      setLocality('');
       setPincode('');
       setResolvedCity('');
       setResolvedState('');
+      setPinDropdownOpen(false);
+      setAddressSaveError('');
+      setOrderError('');
       resetPinLookup();
       setStep(1);
     }
@@ -294,10 +313,12 @@ export function MobileCheckoutPage() {
     );
     setEmail(customerAccount?.email || preferred.email || '');
     setAddressLine1(preferred.addressLine1 || '');
-    setLandmark(preferred.area || '');
+    setLandmark(preferred.landmark || '');
+    setLocality(preferred.area || '');
     setPincode(preferred.pincode || '');
     setResolvedCity(preferred.city || '');
     setResolvedState(preferred.state || '');
+    setPinDropdownOpen(false);
     setAddressPrefilled(true);
     setStep(2);
   }, [savedAddresses, addressPrefilled, routeState?.selectedAddressId, customerAccount]);
@@ -426,38 +447,90 @@ export function MobileCheckoutPage() {
     setPhone(normalizeIndianPhoneInput(addr.phone));
     setEmail(customerAccount?.email || addr.email || email);
     setAddressLine1(addr.addressLine1);
-    setLandmark(addr.area || '');
+    setLandmark(addr.landmark || '');
+    setLocality(addr.area || '');
     setPincode(addr.pincode);
     setResolvedCity(addr.city || '');
     setResolvedState(addr.state || '');
     setFormErrors({});
+    setAddressSaveError('');
+    setPinDropdownOpen(false);
+    resetPinLookup();
+  }
+
+  function handleStartNewAddress() {
+    setActiveAddressId(null);
+    setFullName(customerAccount?.fullName || '');
+    setPhone(normalizeIndianPhoneInput(customerAccount?.phone || ''));
+    setEmail(customerAccount?.email || '');
+    setAddressLine1('');
+    setLandmark('');
+    setLocality('');
+    setPincode('');
+    setResolvedCity('');
+    setResolvedState('');
+    setFormErrors({});
+    setAddressSaveError('');
+    setPinDropdownOpen(false);
     resetPinLookup();
   }
 
   function handlePinInputChange(rawValue: string) {
     const digits = rawValue.replace(/\D/g, '').slice(0, 6);
     setPincode(digits);
+    setAddressSaveError('');
     if (formErrors.pincode) {
       setFormErrors((prev) => ({ ...prev, pincode: '' }));
     }
-    void triggerPinLookup(digits, (info) => {
-      if (info.district) setResolvedCity(info.district);
-      if (info.state) setResolvedState(info.state);
-      if (info.locality) setLandmark(info.locality);
+    if (digits.length < 6) {
+      setPinDropdownOpen(false);
+    }
+    void triggerPinLookup(digits, (info, list) => {
+      // NEVER auto-fill Landmark; only fill District, State, and single-match Post Office
+      if (info.district) {
+        setResolvedCity(info.district);
+        setFormErrors((prev) => (prev.resolvedCity ? { ...prev, resolvedCity: '' } : prev));
+      }
+      if (info.state) {
+        setResolvedState(info.state);
+        setFormErrors((prev) => (prev.resolvedState ? { ...prev, resolvedState: '' } : prev));
+      }
+      if (list.length === 1) {
+        setLocality(list[0].postOffice || list[0].locality);
+        setFormErrors((prev) => (prev.locality ? { ...prev, locality: '' } : prev));
+        setPinDropdownOpen(false);
+      } else if (list.length > 1) {
+        setLocality((prev) => {
+          const prevLower = prev.trim().toLowerCase();
+          const stillValid = list.some(
+            (item) =>
+              item.postOffice.toLowerCase() === prevLower ||
+              item.locality.toLowerCase() === prevLower
+          );
+          return stillValid ? prev : '';
+        });
+        setPinDropdownOpen(true);
+      }
     });
   }
 
   function handleSelectPinSuggestion(item: PincodeSuggestion) {
-    setLandmark(item.locality || item.postOffice);
+    // Strictly populate Post Office / Locality, District, and State — NEVER Landmark
+    setLocality(item.postOffice || item.locality);
     if (item.district) setResolvedCity(item.district);
     if (item.state) setResolvedState(item.state);
-    if (formErrors.pincode) {
-      setFormErrors((prev) => ({ ...prev, pincode: '' }));
-    }
+    setPinDropdownOpen(false);
+    setAddressSaveError('');
+    setFormErrors((prev) => ({
+      ...prev,
+      pincode: '',
+      locality: '',
+      resolvedCity: '',
+      resolvedState: '',
+    }));
   }
 
-  async function handleStep1Continue(e: React.FormEvent) {
-    e.preventDefault();
+  function validateDeliveryAddressFields(): Record<string, string> {
     const errors: Record<string, string> = {};
 
     const nameRes = validateRequired(fullName, 'Full Name');
@@ -472,12 +545,30 @@ export function MobileCheckoutPage() {
       if (!emailRes.valid) errors.email = emailRes.error!;
     }
 
-    const addrRes = validateRequired(addressLine1, 'Address');
+    const addrRes = validateRequired(addressLine1, 'House / Flat / Street Address');
     if (!addrRes.valid) errors.addressLine1 = addrRes.error!;
 
     const pinRes = validateIndianPincode(pincode);
     if (!pinRes.valid) errors.pincode = pinRes.error!;
 
+    const localityRes = validateRequired(locality, 'Post Office / Locality');
+    if (!localityRes.valid) errors.locality = localityRes.error!;
+
+    const cityRes = validateRequired(resolvedCity, 'District');
+    if (!cityRes.valid) errors.resolvedCity = cityRes.error!;
+
+    const stateRes = validateRequired(resolvedState, 'State');
+    if (!stateRes.valid) errors.resolvedState = stateRes.error!;
+
+    return errors;
+  }
+
+  async function handleStep1Continue(e: React.FormEvent) {
+    e.preventDefault();
+    if (savingAddress) return;
+    setAddressSaveError('');
+
+    const errors = validateDeliveryAddressFields();
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) {
       pushToast({
@@ -488,32 +579,61 @@ export function MobileCheckoutPage() {
       return;
     }
 
-    // Save address for future orders if checked
+    // Save address to Supabase / local store when checked
     if (saveForFuture) {
-      const existing = savedAddresses.find((a) => a.id === activeAddressId);
-      const city = resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
-      const state = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
-      const deliveryZoneId = existing?.deliveryZoneId || matchedZone?.id || 'zone-jalchak';
+      setSavingAddress(true);
+      try {
+        const existing = savedAddresses.find((a) => a.id === activeAddressId);
+        const city =
+          resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
+        const state =
+          resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
+        const matchedZoneForAddress =
+          activeZones.find(
+            (z) =>
+              z.name.toLowerCase() === locality.trim().toLowerCase() ||
+              z.name.toLowerCase() === city.toLowerCase()
+          ) ?? matchedZone;
+        const deliveryZoneId =
+          existing?.deliveryZoneId || matchedZoneForAddress?.id || 'zone-jalchak';
 
-      const newId = existing?.id ?? `addr-${Date.now()}`;
-      await services.community.saveAddress({
-        id: newId,
-        label: existing?.label || 'Home',
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        email: trimmedEmail || customerAccount?.email || '',
-        addressLine1: addressLine1.trim(),
-        area: landmark.trim(),
-        deliveryZoneId,
-        city,
-        state,
-        pincode: pincode.trim(),
-        isDefault: true,
-        createdAt: existing?.createdAt ?? new Date().toISOString(),
-      });
-      setActiveAddressId(newId);
+        const newId = existing?.id ?? `addr-${Date.now()}`;
+        await services.community.saveAddress({
+          id: newId,
+          label: existing?.label || 'Home',
+          fullName: fullName.trim(),
+          phone: normalizeIndianPhoneInput(phone),
+          email: email.trim() || customerAccount?.email || '',
+          addressLine1: addressLine1.trim(),
+          area: locality.trim(),
+          landmark: landmark.trim() || undefined,
+          deliveryZoneId,
+          city,
+          state,
+          pincode: pincode.trim(),
+          isDefault: true,
+          createdAt: existing?.createdAt ?? new Date().toISOString(),
+        });
+        setActiveAddressId(newId);
+        void refreshSavedAddresses();
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Could not save your delivery address. Please try again.';
+        setAddressSaveError(message);
+        pushToast({
+          title: 'Failed to save address',
+          description: message,
+          variant: 'error',
+        });
+        return;
+      } finally {
+        setSavingAddress(false);
+      }
     }
 
+    setPinDropdownOpen(false);
     setStep(2);
   }
 
@@ -551,7 +671,7 @@ export function MobileCheckoutPage() {
   }
 
   async function handlePlaceOrder() {
-    if (submitting || items.length === 0) return;
+    if (submittingRef.current || submitting || items.length === 0) return;
     if (!customerAccount) {
       pushToast({
         title: t('checkoutLoginNotice'),
@@ -566,12 +686,40 @@ export function MobileCheckoutPage() {
     }
     if (paymentMethod !== 'cod') return;
 
+    // Re-validate delivery address before submitting to prevent invalid orders
+    const addrErrors = validateDeliveryAddressFields();
+    if (Object.keys(addrErrors).length > 0) {
+      setFormErrors(addrErrors);
+      setStep(1);
+      pushToast({
+        title: t('incompleteDeliveryDetails'),
+        description: t('fillRequiredAddressFields'),
+        variant: 'error',
+      });
+      return;
+    }
+
     const existing = savedAddresses.find((a) => a.id === activeAddressId);
     const zoneId = existing?.deliveryZoneId || matchedZone?.id || 'zone-jalchak';
-    const zoneName = resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
-    const zoneState = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
+    const zoneCity =
+      resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
+    const zoneState =
+      resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
 
+    // Combine Post Office / Locality + optional Landmark cleanly without duplication
+    const secondaryParts = [locality.trim(), landmark.trim()].filter(Boolean);
+    const uniqueSecondary = secondaryParts.filter(
+      (part, index) =>
+        index === 0 ||
+        !secondaryParts
+          .slice(0, index)
+          .some((prev) => prev.toLowerCase() === part.toLowerCase())
+    );
+    const addressLine2 = uniqueSecondary.join(', ') || undefined;
+
+    submittingRef.current = true;
     setSubmitting(true);
+    setOrderError('');
     // Silently unlock mobile audio on the Place Order tap (no sound if order fails)
     primeMobileOrderSuccessSound();
     try {
@@ -579,13 +727,13 @@ export function MobileCheckoutPage() {
         customerAccountId: customerAccount?.id,
         customer: {
           fullName: fullName.trim(),
-          phone: phone.trim(),
+          phone: normalizeIndianPhoneInput(phone),
           email: email.trim() || customerAccount?.email || '',
           addressLine1: addressLine1.trim(),
-          addressLine2: landmark.trim() || undefined,
+          addressLine2,
           deliveryZoneId: zoneId,
-          deliveryZoneNameSnapshot: zoneName,
-          city: zoneName,
+          deliveryZoneNameSnapshot: locality.trim() || zoneCity,
+          city: zoneCity,
           state: zoneState,
           pincode: pincode.trim(),
         },
@@ -623,7 +771,19 @@ export function MobileCheckoutPage() {
         replace: true,
         state: { orderJustPlaced: true, createdOrder: created },
       });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to place your order right now. Please try again.';
+      setOrderError(message);
+      pushToast({
+        title: 'Order could not be placed',
+        description: message,
+        variant: 'error',
+      });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -677,9 +837,9 @@ export function MobileCheckoutPage() {
   ];
 
   return (
-    <div className="min-h-[calc(100dvh-128px)] w-full overflow-x-clip bg-gradient-to-b from-[#FDF9FF] via-[#FAF5FF] to-[#F6EEFF] pb-8">
+    <div className="min-h-[calc(100dvh-128px)] w-full overflow-x-clip bg-gradient-to-b from-[#FDF9FF] via-[#FAF5FF] to-[#F6EEFF] pb-24 pt-2">
       {/* TOP CHECKOUT BAR */}
-      <div className="flex items-center gap-1 px-3 pb-0.5 pt-1.5">
+      <div className="flex items-center gap-1 px-3 pb-0.5 pt-1">
         <button
           type="button"
           onClick={handleBack}
@@ -802,10 +962,21 @@ export function MobileCheckoutPage() {
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={handleStartNewAddress}
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    activeAddressId === null
+                      ? 'border-[#6A11CB] bg-[#F3E8FF] text-[#6A11CB]'
+                      : 'border-dashed border-[#CBB1F2] bg-white text-[#6A11CB]'
+                  }`}
+                >
+                  + New
+                </button>
               </div>
             )}
 
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-2 space-y-2">
               {/* Full Name (Required) */}
               <div>
                 <label
@@ -964,7 +1135,7 @@ export function MobileCheckoutPage() {
                 )}
               </div>
 
-              {/* Landmark (Optional) */}
+              {/* Landmark (Strictly Optional — NEVER Auto-Filled) */}
               <div>
                 <label
                   htmlFor="mc-landmark"
@@ -983,14 +1154,14 @@ export function MobileCheckoutPage() {
                       type="text"
                       value={landmark}
                       onChange={(e) => setLandmark(e.target.value)}
-                      placeholder={t('landmarkOptional')}
+                      placeholder="Near school, temple, market (optional)"
                       className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
                     />
                   </div>
                 </label>
               </div>
 
-              {/* PIN Code (Required) */}
+              {/* PIN Code (Required) + Compact Collapsible Post Office Dropdown */}
               <div>
                 <label
                   htmlFor="mc-pincode"
@@ -1014,7 +1185,7 @@ export function MobileCheckoutPage() {
                       required
                       value={pincode}
                       onChange={(e) => handlePinInputChange(e.target.value)}
-                      placeholder={t('pincode')}
+                      placeholder="6-digit PIN code"
                       className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold tabular-nums text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
                     />
                   </div>
@@ -1030,9 +1201,126 @@ export function MobileCheckoutPage() {
                   loading={pinLoading}
                   error={pinLookupError}
                   suggestions={pinSuggestions}
-                  selectedLocality={landmark}
+                  selectedLocality={locality}
+                  isOpen={pinDropdownOpen}
+                  onClose={() => setPinDropdownOpen(false)}
+                  onToggleOpen={() => setPinDropdownOpen((prev) => !prev)}
                   onSelectSuggestion={handleSelectPinSuggestion}
                 />
+              </div>
+
+              {/* Post Office / Locality (Required — Filled from PIN Dropdown or Typed) */}
+              <div>
+                <label
+                  htmlFor="mc-locality"
+                  className={`flex items-center gap-2.5 rounded-xl border bg-white px-3 py-1.5 transition-colors focus-within:border-[#6A11CB] ${
+                    formErrors.locality ? 'border-[#FF4D8D]' : 'border-[#DEC9FA]'
+                  }`}
+                >
+                  <Navigation
+                    aria-hidden="true"
+                    className="h-[17px] w-[17px] shrink-0 text-[#6A11CB] stroke-[1.9]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[10.5px] font-semibold leading-none text-[#5E4B78]">
+                      Post Office / Locality <span className="text-[#FF247A]">*</span>
+                    </span>
+                    <input
+                      id="mc-locality"
+                      type="text"
+                      required
+                      value={locality}
+                      onChange={(e) => {
+                        setLocality(e.target.value);
+                        if (formErrors.locality) {
+                          setFormErrors((prev) => ({ ...prev, locality: '' }));
+                        }
+                      }}
+                      placeholder="Select or enter Post Office / Locality"
+                      className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
+                    />
+                  </div>
+                </label>
+                {formErrors.locality && (
+                  <p className="mt-0.5 pl-1 text-[11px] font-semibold text-[#C81E68]">
+                    {formErrors.locality}
+                  </p>
+                )}
+              </div>
+
+              {/* District & State (Compact 2-Column Row, Auto-filled from PIN) */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="mc-district"
+                    className={`flex items-center gap-2 rounded-xl border bg-white px-2.5 py-1.5 transition-colors focus-within:border-[#6A11CB] ${
+                      formErrors.resolvedCity ? 'border-[#FF4D8D]' : 'border-[#DEC9FA]'
+                    }`}
+                  >
+                    <Building2
+                      aria-hidden="true"
+                      className="h-[15px] w-[15px] shrink-0 text-[#6A11CB] stroke-[1.9]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold leading-none text-[#5E4B78]">
+                        District <span className="text-[#FF247A]">*</span>
+                      </span>
+                      <input
+                        id="mc-district"
+                        type="text"
+                        required
+                        value={resolvedCity}
+                        onChange={(e) => {
+                          setResolvedCity(e.target.value);
+                          if (formErrors.resolvedCity) {
+                            setFormErrors((prev) => ({ ...prev, resolvedCity: '' }));
+                          }
+                        }}
+                        placeholder="District"
+                        className="mt-0.5 w-full bg-transparent text-[13px] font-bold text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
+                      />
+                    </div>
+                  </label>
+                  {formErrors.resolvedCity && (
+                    <p className="mt-0.5 pl-1 text-[10.5px] font-semibold text-[#C81E68]">
+                      {formErrors.resolvedCity}
+                    </p>
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <label
+                    htmlFor="mc-state"
+                    className={`flex items-center gap-2 rounded-xl border bg-white px-2.5 py-1.5 transition-colors focus-within:border-[#6A11CB] ${
+                      formErrors.resolvedState ? 'border-[#FF4D8D]' : 'border-[#DEC9FA]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold leading-none text-[#5E4B78]">
+                        {t('state')} <span className="text-[#FF247A]">*</span>
+                      </span>
+                      <input
+                        id="mc-state"
+                        type="text"
+                        required
+                        value={resolvedState}
+                        onChange={(e) => {
+                          setResolvedState(e.target.value);
+                          if (formErrors.resolvedState) {
+                            setFormErrors((prev) => ({ ...prev, resolvedState: '' }));
+                          }
+                        }}
+                        placeholder={t('state')}
+                        className="mt-0.5 w-full bg-transparent text-[13px] font-bold text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
+                      />
+                    </div>
+                  </label>
+                  {formErrors.resolvedState && (
+                    <p className="mt-0.5 pl-1 text-[10.5px] font-semibold text-[#C81E68]">
+                      {formErrors.resolvedState}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1055,16 +1343,31 @@ export function MobileCheckoutPage() {
                 {t('saveAddress')}
               </span>
             </label>
+
+            {addressSaveError && (
+              <div
+                role="alert"
+                className="mt-2 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] font-semibold text-rose-700"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{addressSaveError}</span>
+              </div>
+            )}
           </section>
 
           {/* Step 1 Continue Button */}
           <div className="mt-2.5">
             <button
               type="submit"
-              className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px]`}
+              disabled={savingAddress}
+              className={`${CONTINUE_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px] disabled:opacity-60`}
             >
-              <ContinueArrowIcon className="h-[19px] w-[19px]" />
-              <span>{t('continueBtn')}</span>
+              {savingAddress ? (
+                <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+              ) : (
+                <ContinueArrowIcon className="h-[19px] w-[19px]" />
+              )}
+              <span>{savingAddress ? 'Saving Address...' : t('continueBtn')}</span>
             </button>
           </div>
         </form>
@@ -1110,9 +1413,21 @@ export function MobileCheckoutPage() {
                   <p className="text-[13.5px] font-extrabold leading-tight text-[#2B0B4E]">
                     {fullName}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] leading-[1.35] text-[#4B3568]">
-                    {addressLine1}
-                    {landmark.trim() ? `, ${landmark.trim()}` : ''}, {displayCityState} - {pincode}
+                  <p className="mt-0.5 break-words text-[11.5px] leading-[1.35] text-[#4B3568]">
+                    {[
+                      addressLine1.trim(),
+                      landmark.trim(),
+                      locality.trim() ? translatePlace(locality.trim()) : '',
+                      displayCityState,
+                    ]
+                      .filter(Boolean)
+                      .filter(
+                        (part, idx, arr) =>
+                          idx === 0 ||
+                          part.toLowerCase() !== arr[idx - 1].toLowerCase()
+                      )
+                      .join(', ')}{' '}
+                    - {pincode}
                   </p>
                 </div>
               </div>
@@ -1580,6 +1895,17 @@ export function MobileCheckoutPage() {
             </div>
           </section>
 
+          {/* Visible Order Placement Error Alert */}
+          {orderError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] font-semibold text-rose-700"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{orderError}</span>
+            </div>
+          )}
+
           {/* Place Order Button */}
           <div className="pt-1">
             <button
@@ -1588,7 +1914,11 @@ export function MobileCheckoutPage() {
               disabled={submitting}
               className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-[46px] w-full text-[15px] disabled:opacity-60`}
             >
-              <PlaceOrderBagIcon className="h-[19px] w-[19px]" />
+              {submitting ? (
+                <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+              ) : (
+                <PlaceOrderBagIcon className="h-[19px] w-[19px]" />
+              )}
               <span>{submitting ? t('placingOrder') : t('placeOrder')}</span>
             </button>
           </div>

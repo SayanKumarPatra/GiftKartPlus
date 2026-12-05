@@ -115,6 +115,7 @@ export function MobileSavedAddressesPage() {
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pinDropdownOpen, setPinDropdownOpen] = useState(false);
 
   const {
     loading: pinLoading,
@@ -160,6 +161,7 @@ export function MobileSavedAddressesPage() {
     setSaveForFuture(true);
     setInvalidFields({});
     setErrorMessage('');
+    setPinDropdownOpen(false);
     resetPinLookup();
     setViewMode('form');
   }
@@ -180,11 +182,13 @@ export function MobileSavedAddressesPage() {
     setSaveForFuture(true);
     setInvalidFields({});
     setErrorMessage('');
+    setPinDropdownOpen(false);
     resetPinLookup();
     setViewMode('form');
   }
 
   function closeForm() {
+    setPinDropdownOpen(false);
     resetPinLookup();
     if (searchParams.get('mode') === 'add') {
       const next = new URLSearchParams(searchParams);
@@ -218,23 +222,29 @@ export function MobileSavedAddressesPage() {
     const digits = rawValue.replace(/\D/g, '').slice(0, 6);
     setPincode(digits);
     clearFieldError('pincode');
+    if (digits.length < 6) {
+      setPinDropdownOpen(false);
+    }
 
-    void triggerPinLookup(digits, (info) => {
+    void triggerPinLookup(digits, (info, list) => {
       setStateName(info.state);
       clearFieldError('state');
       if (info.district) {
         setCity(info.district);
         clearFieldError('city');
       }
-      if (info.locality) {
-        setArea(info.locality);
+      if (list.length === 1) {
+        setArea(list[0].postOffice || list[0].locality);
         clearFieldError('area');
+        setPinDropdownOpen(false);
+      } else {
+        setPinDropdownOpen(true);
       }
     });
   }
 
   function handleSelectPinSuggestion(item: PincodeSuggestion) {
-    setArea(item.locality || item.postOffice);
+    setArea(item.postOffice || item.locality);
     clearFieldError('area');
     if (item.district) {
       setCity(item.district);
@@ -244,6 +254,7 @@ export function MobileSavedAddressesPage() {
       setStateName(item.state);
       clearFieldError('state');
     }
+    setPinDropdownOpen(false);
   }
 
   async function handleSaveAddress(e: React.FormEvent) {
@@ -354,6 +365,17 @@ export function MobileSavedAddressesPage() {
       }
       setEditingAddress(null);
       setViewMode('list');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Could not save your address. Please try again.';
+      setErrorMessage(msg);
+      pushToast({
+        title: 'Address save failed',
+        description: msg,
+        variant: 'error',
+      });
     } finally {
       setSaving(false);
     }
@@ -663,6 +685,9 @@ export function MobileSavedAddressesPage() {
                   error={pinLookupError}
                   suggestions={pinSuggestions}
                   selectedLocality={area}
+                  isOpen={pinDropdownOpen}
+                  onClose={() => setPinDropdownOpen(false)}
+                  onToggleOpen={() => setPinDropdownOpen((prev) => !prev)}
                   onSelectSuggestion={handleSelectPinSuggestion}
                 />
 
