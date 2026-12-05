@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,16 +6,15 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
-  Clock,
   Download,
   Headset,
   Home,
   Loader2,
   MapPin,
-  MapPinHouse,
   Package,
+  Pencil,
   Phone,
-  Send,
+  PhoneCall,
   Truck,
   User,
   X,
@@ -35,12 +34,15 @@ import {
   normalizeOrderStatus,
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
-import { canCustomerCancelOrder } from '../../utils/storefrontHelpers';
+import {
+  canCustomerCancelOrder,
+  cleanWhatsAppDigits,
+  normalizeOfficialContactFields,
+} from '../../utils/storefrontHelpers';
 import {
   downloadOrderReceiptPdf,
   resolveOrderDeliveredAt,
 } from '../../utils/orderReceiptPdf';
-import { lookupIndianPincode } from '../../hooks/useDeliveryLocation';
 import { getDateLocale } from '../../i18n/bengaliAutoTranslate';
 import type { LanguageCode } from '../../i18n/translations';
 
@@ -224,20 +226,17 @@ export function MobileOrderDetailsView({
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  // Delivery Address "Request Change" Modal State (Customer NEVER edits order address directly)
-  const [addrModalOpen, setAddrModalOpen] = useState(false);
-  const [submittingAddrReq, setSubmittingAddrReq] = useState(false);
-  const [addrReqError, setAddrReqError] = useState<string | null>(null);
-  const [addrForm, setAddrForm] = useState({
-    fullName: order.customer.fullName || '',
-    phone: order.customer.phone || '',
-    addressLine1: order.customer.addressLine1 || '',
-    addressLine2: order.customer.addressLine2 || '',
-    pincode: order.customer.pincode || '',
-    city: order.customer.city || '',
-    state: order.customer.state || '',
-    reason: '',
+  // Delivery Address Edit Pencil -> Help Page & Helpline Support Popup
+  const [addressHelpModalOpen, setAddressHelpModalOpen] = useState(false);
+
+  const resolvedContact = normalizeOfficialContactFields({
+    supportEmail: storeSettings?.supportEmail,
+    supportPhone: storeSettings?.supportPhone,
+    contactVersion: storeSettings?.contactVersion,
+    socialLinks: storeSettings?.socialLinks,
   });
+  const helplinePhoneDisplay = resolvedContact.supportPhone;
+  const helplineTelHref = `tel:+${cleanWhatsAppDigits(resolvedContact.supportPhone)}`;
 
   useEffect(() => {
     setCurrentOrder(order);
@@ -251,12 +250,8 @@ export function MobileOrderDetailsView({
     canCustomerCancelOrder(currentOrder.fulfillmentStatus) &&
     normalizeOrderStatus(currentOrder.fulfillmentStatus) === 'New Order';
 
-  // Address Change Request eligibility (any active order before Delivered / Cancelled)
-  const addressChangeRequest = currentOrder.shippingDetails?.addressChangeRequest;
-  const canRequestAddressChange =
-    stage !== 'Delivered' &&
-    stage !== 'Cancelled' &&
-    addressChangeRequest?.status !== 'PENDING';
+  // Show edit pencil icon on active orders before Delivered / Cancelled
+  const showAddressEditPencil = stage !== 'Delivered' && stage !== 'Cancelled';
 
   const paymentStatus = normalizePaymentStatus(currentOrder);
   const isPaid =
@@ -409,25 +404,6 @@ export function MobileOrderDetailsView({
     };
   }, [currentOrder.id, activeIdx, targetVehicleLeft]);
 
-  // Silent PIN auto-fill for District & State inside Request Change modal
-  useEffect(() => {
-    if (!addrModalOpen) return;
-    const cleanPin = addrForm.pincode.replace(/\D/g, '');
-    if (cleanPin.length !== 6) return;
-    let active = true;
-    void lookupIndianPincode(cleanPin).then((res) => {
-      if (!active || !res.ok || !res.data) return;
-      setAddrForm((prev) => ({
-        ...prev,
-        city: res.data?.district || prev.city,
-        state: res.data?.state || prev.state,
-      }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [addrForm.pincode, addrModalOpen]);
-
   // Clean, deduplicated full delivery address
   const addressParts = [
     currentOrder.customer.addressLine1,
@@ -462,97 +438,6 @@ export function MobileOrderDetailsView({
             : localizedPaymentMethod
       })`
     : localizedPaymentMethod;
-
-  function openRequestAddressChangeModal() {
-    setAddrReqError(null);
-    setAddrForm({
-      fullName: currentOrder.customer.fullName || '',
-      phone: currentOrder.customer.phone || '',
-      addressLine1: currentOrder.customer.addressLine1 || '',
-      addressLine2: currentOrder.customer.addressLine2 || '',
-      pincode: currentOrder.customer.pincode || '',
-      city: currentOrder.customer.city || '',
-      state: currentOrder.customer.state || '',
-      reason: '',
-    });
-    setAddrModalOpen(true);
-  }
-
-  async function handleSubmitAddressChangeRequest(e: FormEvent) {
-    e.preventDefault();
-    if (submittingAddrReq) return;
-    setAddrReqError(null);
-
-    if (
-      !addrForm.fullName.trim() ||
-      !addrForm.addressLine1.trim() ||
-      !addrForm.city.trim() ||
-      !addrForm.state.trim()
-    ) {
-      setAddrReqError(
-        language === 'bn'
-          ? 'অনুগ্রহ করে সব প্রয়োজনীয় ঠিকানার তথ্য পূরণ করুন।'
-          : 'Please complete all required address fields.'
-      );
-      return;
-    }
-    if (addrForm.phone.replace(/\D/g, '').length < 10) {
-      setAddrReqError(
-        language === 'bn'
-          ? 'সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।'
-          : 'Please enter a valid 10-digit mobile number.'
-      );
-      return;
-    }
-    if (!/^\d{6}$/.test(addrForm.pincode.replace(/\D/g, ''))) {
-      setAddrReqError(
-        language === 'bn'
-          ? 'সঠিক ৬ সংখ্যার পিন কোড দিন।'
-          : 'Please enter a valid 6-digit PIN code.'
-      );
-      return;
-    }
-
-    setSubmittingAddrReq(true);
-    try {
-      const updated = await services.orders.requestOrderAddressChange(currentOrder.id, {
-        fullName: addrForm.fullName.trim(),
-        phone: addrForm.phone.trim(),
-        addressLine1: addrForm.addressLine1.trim(),
-        addressLine2: addrForm.addressLine2.trim() || undefined,
-        city: addrForm.city.trim(),
-        state: addrForm.state.trim(),
-        pincode: addrForm.pincode.replace(/\D/g, '').slice(0, 6),
-        reason: addrForm.reason.trim() || undefined,
-      });
-      setCurrentOrder(updated);
-      onOrderUpdated?.(updated);
-      setAddrModalOpen(false);
-      pushToast({
-        title:
-          language === 'bn'
-            ? 'ঠিকানা পরিবর্তনের অনুরোধ পাঠানো হয়েছে'
-            : language === 'hi'
-              ? 'पता बदलने का अनुरोध भेजा गया'
-              : 'Address Change Requested',
-        description:
-          language === 'bn'
-            ? 'অ্যাডমিন অনুমোদন করলে ডেলিভারি ঠিকানা আপডেট হবে।'
-            : 'Sent to Admin for review. Address updates after approval.',
-        variant: 'success',
-      });
-    } catch (err) {
-      setAddrReqError(
-        err instanceof Error
-          ? err.message
-          : language === 'bn'
-            ? 'অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।'
-            : 'Could not submit address change request. Please try again.'
-      );
-    } finally {
-      setSubmittingAddrReq(false);
-    }
-  }
 
   async function handleDownloadInvoice() {
     if (downloadingInvoice) return;
@@ -626,19 +511,19 @@ export function MobileOrderDetailsView({
 
   return (
     <div className="min-h-[calc(100dvh-118px)] w-full overflow-x-clip bg-white pb-20">
-      {/* Compact Top Lavender Header Strip */}
-      <div className="bg-gradient-to-r from-[#F2E5FF] via-[#F7EEFF] to-[#FDEEF9] px-3 pb-2 pt-1.5 sm:px-4">
+      {/* Compact Top Lavender Header Strip (Arrow-Only Back Icon, No 'My Orders' Text) */}
+      <div className="bg-gradient-to-r from-[#F2E5FF] via-[#F7EEFF] to-[#FDEEF9] px-3 py-2 sm:px-4">
         <div className="mx-auto w-full max-w-[460px]">
-          <button
-            type="button"
-            onClick={onBack}
-            className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#6A11CB] shadow-[0_1px_3px_rgba(43,11,78,0.08)] active:scale-[0.98]"
-          >
-            <ArrowLeft className="h-3 w-3 stroke-[2.4]" aria-hidden="true" />
-            <span>{t('myOrders')}</span>
-          </button>
-
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t('myOrders')}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-[0_1px_4px_rgba(43,11,78,0.09)] transition-transform active:scale-95"
+            >
+              <ArrowLeft className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+            </button>
+
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#8E1CE2] to-[#6A11CB] text-white shadow-[0_4px_10px_rgba(122,24,214,0.24)]">
               <Package className="h-4.5 w-4.5 stroke-[2.1]" aria-hidden="true" />
             </div>
@@ -927,7 +812,7 @@ export function MobileOrderDetailsView({
           </dl>
         </section>
 
-        {/* 4. Delivery Details (With "Request Change" -> Admin Approval Flow) */}
+        {/* 4. Delivery Details (With Pencil Edit Icon -> Help Page & Helpline Popup) */}
         <section
           aria-label="Delivery Details"
           className="border-b border-[#E7DAF7] py-2"
@@ -947,34 +832,22 @@ export function MobileOrderDetailsView({
               </h2>
             </div>
 
-            {addressChangeRequest?.status === 'PENDING' ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>
-                  {language === 'bn' ? 'অনুমোদন বাকি' : 'Pending Approval'}
-                </span>
-              </span>
-            ) : canRequestAddressChange ? (
+            {showAddressEditPencil && (
               <button
                 type="button"
-                onClick={openRequestAddressChangeModal}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DEC9FA] bg-[#F8F1FF] px-2.5 py-1 text-[10.5px] font-extrabold text-[#6A11CB] transition-colors active:bg-[#EFE2FF]"
-              >
-                <MapPinHouse className="h-3 w-3 shrink-0 stroke-[2.2]" aria-hidden="true" />
-                <span>
-                  {language === 'bn'
-                    ? 'পরিবর্তনের অনুরোধ'
+                onClick={() => setAddressHelpModalOpen(true)}
+                aria-label={
+                  language === 'bn'
+                    ? 'ডেলিভারি ঠিকানা পরিবর্তন করুন'
                     : language === 'hi'
-                      ? 'बदलाव का अनुरोध'
-                      : 'Request Change'}
-                </span>
+                      ? 'डिलीवरी पता बदलें'
+                      : 'Edit Delivery Address'
+                }
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-[#DEC9FA] bg-[#F8F1FF] text-[#6A11CB] transition-colors active:scale-95 active:bg-[#EFE2FF]"
+              >
+                <Pencil className="h-3.5 w-3.5 stroke-[2.2]" aria-hidden="true" />
               </button>
-            ) : addressChangeRequest?.status === 'APPROVED' ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-extrabold text-[#15803D]">
-                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{language === 'bn' ? 'আপডেট হয়েছে' : 'Updated'}</span>
-              </span>
-            ) : null}
+            )}
           </div>
 
           <div className="space-y-1 text-[12px]">
@@ -1010,55 +883,6 @@ export function MobileOrderDetailsView({
               </div>
             )}
           </div>
-
-          {/* Pending / Approved / Rejected Address Change Request Status Box */}
-          {addressChangeRequest?.status === 'PENDING' && (
-            <div className="mt-2 rounded-[10px] border border-amber-200/90 bg-amber-50/80 px-2.5 py-2 text-[11px] text-amber-950">
-              <p className="font-extrabold text-amber-900">
-                {language === 'bn'
-                  ? 'ঠিকানা পরিবর্তনের অনুরোধ অ্যাডমিনের অনুমোদনের অপেক্ষায় আছে'
-                  : 'Address change request awaiting Admin approval'}
-              </p>
-              <p className="mt-0.5 leading-snug text-amber-900/90">
-                <span className="font-bold">
-                  {addressChangeRequest.requestedAddress.fullName}
-                </span>{' '}
-                · {addressChangeRequest.requestedAddress.addressLine1}
-                {addressChangeRequest.requestedAddress.addressLine2
-                  ? `, ${addressChangeRequest.requestedAddress.addressLine2}`
-                  : ''}
-                , {addressChangeRequest.requestedAddress.city},{' '}
-                {addressChangeRequest.requestedAddress.state} –{' '}
-                {addressChangeRequest.requestedAddress.pincode}
-              </p>
-            </div>
-          )}
-
-          {addressChangeRequest?.status === 'APPROVED' && (
-            <div className="mt-2 flex items-center gap-1.5 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>
-                {language === 'bn'
-                  ? 'অ্যাডমিন আপনার নতুন ডেলিভারি ঠিকানা অনুমোদন ও আপডেট করেছেন।'
-                  : 'Your delivery address change was approved & updated by Admin.'}
-              </span>
-            </div>
-          )}
-
-          {addressChangeRequest?.status === 'REJECTED' && (
-            <div className="mt-2 rounded-[10px] border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-[11px] text-rose-800">
-              <p className="font-bold">
-                {language === 'bn'
-                  ? 'পূর্বের ঠিকানা পরিবর্তনের অনুরোধ অনুমোদিত হয়নি।'
-                  : 'Previous address change request was declined.'}
-              </p>
-              {addressChangeRequest.rejectionNote && (
-                <p className="mt-0.5 text-[10.5px] leading-snug text-rose-700">
-                  {addressChangeRequest.rejectionNote}
-                </p>
-              )}
-            </div>
-          )}
         </section>
 
         {/* 5. Bottom Two Action Buttons (Strict Status-Based Logic) */}
@@ -1136,231 +960,104 @@ export function MobileOrderDetailsView({
         </div>
       </div>
 
-      {/* Request Delivery Address Change Modal (Sends Request to Admin for Approval) */}
-      {addrModalOpen && canRequestAddressChange && (
+      {/* Delivery Address Edit -> Help Page & Helpline Contact Popup Modal */}
+      {addressHelpModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="mobile-req-addr-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#18072E]/50 p-3 backdrop-blur-[2px] sm:items-center"
-          onClick={() => {
-            if (!submittingAddrReq) setAddrModalOpen(false);
-          }}
+          aria-labelledby="mobile-addr-help-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18072E]/50 px-4 backdrop-blur-[2px]"
+          onClick={() => setAddressHelpModalOpen(false)}
         >
           <div
-            className="max-h-[86dvh] w-full max-w-[380px] overflow-y-auto rounded-[20px] border border-[#EFE2FF] bg-white p-4 shadow-[0_20px_48px_-12px_rgba(24,7,46,0.35)]"
+            className="relative w-full max-w-[348px] rounded-[20px] border border-[#EFE2FF] bg-white p-4 shadow-[0_20px_48px_-12px_rgba(24,7,46,0.35)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3E8FF] text-[#6A11CB]">
-                  <MapPinHouse className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3
-                    id="mobile-req-addr-title"
-                    className="text-[14.5px] font-extrabold leading-tight text-[#230B44]"
-                  >
-                    {language === 'bn'
-                      ? 'ঠিকানা পরিবর্তনের অনুরোধ'
-                      : 'Request Address Change'}
-                  </h3>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#6B5A82]">
-                    {language === 'bn'
-                      ? 'অ্যাডমিন অনুমোদন করলেই ঠিকানা পরিবর্তন হবে।'
-                      : 'Admin approval is required before the address updates.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={submittingAddrReq}
-                onClick={() => setAddrModalOpen(false)}
-                aria-label="Close"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F6F1FC] text-[#5B4874] active:bg-[#EBE0FA]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setAddressHelpModalOpen(false)}
+              aria-label="Close"
+              className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F1FC] text-[#5B4874] active:bg-[#EBE0FA]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#F3E8FF] text-[#6A11CB]">
+              <Headset className="h-5 w-5 stroke-[2.2]" aria-hidden="true" />
             </div>
 
-            <form
-              onSubmit={(e) => void handleSubmitAddressChangeRequest(e)}
-              className="mt-3 space-y-2"
+            <h3
+              id="mobile-addr-help-title"
+              className="mt-2.5 text-center text-[15.5px] font-extrabold leading-snug text-[#230B44]"
             >
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {t('fullName')} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={addrForm.fullName}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({ ...p, fullName: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {t('phoneNumber')} *
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    required
-                    value={addrForm.phone}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({ ...p, phone: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold tabular-nums text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-              </div>
+              {language === 'bn'
+                ? 'ডেলিভারি ঠিকানা পরিবর্তন করতে চান?'
+                : language === 'hi'
+                  ? 'डिलीवरी पता बदलना चाहते हैं?'
+                  : 'Need to Change Delivery Address?'}
+            </h3>
 
-              <div>
-                <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
+            <p className="mt-1.5 text-center text-[12px] leading-relaxed text-[#5E5273]">
+              {language === 'bn'
+                ? 'অর্ডার সম্পন্ন হওয়ার পর সরাসরি ঠিকানা পরিবর্তন করা যায় না। ডেলিভারি ঠিকানা পরিবর্তনের জন্য আমাদের হেল্প পেজে যান অথবা হেল্পলাইন নাম্বারে যোগাযোগ করুন।'
+                : language === 'hi'
+                  ? 'ऑर्डर प्लेस होने के बाद पता सीधे बदला नहीं जा सकता। कृपया हमारे हेल्प पेज पर जाएं या नीचे दिए गए हेल्पलाइन नंबर पर संपर्क करें।'
+                  : 'Delivery address cannot be edited directly after placing an order. Please visit our Help Page or contact our Helpline number for assistance.'}
+            </p>
+
+            {/* Official Helpline Number Display Strip */}
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-[#EAE0F8] bg-[#FAF6FF] px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#7A6696]">
                   {language === 'bn'
-                    ? 'বাড়ি / ফ্ল্যাট / রাস্তার ঠিকানা'
+                    ? 'হেল্পলাইন নাম্বার'
                     : language === 'hi'
-                      ? 'मकान / फ्लैट / सड़क का पता'
-                      : 'House / Flat / Street Address'}{' '}
-                  *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={addrForm.addressLine1}
-                  onChange={(e) =>
-                    setAddrForm((p) => ({ ...p, addressLine1: e.target.value }))
-                  }
-                  className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold text-[#230B44] outline-none focus:border-[#7A18D6]"
-                />
+                      ? 'हेल्पलाइन नंबर'
+                      : 'Helpline Number'}
+                </p>
+                <p className="truncate text-[13.5px] font-extrabold tabular-nums text-[#230B44]">
+                  {helplinePhoneDisplay}
+                </p>
               </div>
+              <a
+                href={helplineTelHref}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#6A11CB] px-3 text-[11.5px] font-extrabold text-white shadow-xs active:opacity-90"
+              >
+                <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {language === 'bn'
+                    ? 'কল করুন'
+                    : language === 'hi'
+                      ? 'कॉल करें'
+                      : 'Call Now'}
+                </span>
+              </a>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {t('landmarkOptional')}
-                  </label>
-                  <input
-                    type="text"
-                    value={addrForm.addressLine2}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({ ...p, addressLine2: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {t('pincode')} *
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={addrForm.pincode}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({
-                        ...p,
-                        pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
-                      }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-bold tabular-nums text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-              </div>
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAddressHelpModalOpen(false)}
+                className="flex h-[40px] items-center justify-center rounded-full border-[1.5px] border-[#D8C5F2] bg-white px-3 text-[12px] font-extrabold text-[#4E3E66] active:bg-[#FAF5FF]"
+              >
+                {language === 'bn' ? 'বন্ধ করুন' : language === 'hi' ? 'बंद करें' : 'Close'}
+              </button>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {language === 'bn' ? 'জেলা / শহর' : 'District / City'} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={addrForm.city}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({ ...p, city: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                    {t('state')} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={addrForm.state}
-                    onChange={(e) =>
-                      setAddrForm((p) => ({ ...p, state: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-semibold text-[#230B44] outline-none focus:border-[#7A18D6]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-0.5 block text-[10.5px] font-bold text-[#5E4D76]">
-                  {language === 'bn' ? 'কারণ / নোট (ঐচ্ছিক)' : 'Note for Admin (Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={addrForm.reason}
-                  onChange={(e) =>
-                    setAddrForm((p) => ({ ...p, reason: e.target.value }))
-                  }
-                  placeholder={
-                    language === 'bn'
-                      ? 'যেমন: ভুল পিন কোড বা নতুন বাসার ঠিকানা'
-                      : 'e.g. Updated house number or delivery landmark'
-                  }
-                  className="h-9 w-full rounded-[10px] border border-[#E5D7F7] bg-[#FCF9FF] px-2.5 text-[12px] font-medium text-[#230B44] placeholder:text-[#9D8EB4] outline-none focus:border-[#7A18D6]"
-                />
-              </div>
-
-              {addrReqError && (
-                <div className="rounded-[10px] border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700">
-                  {addrReqError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 pt-1.5">
-                <button
-                  type="button"
-                  disabled={submittingAddrReq}
-                  onClick={() => setAddrModalOpen(false)}
-                  className="flex h-10 items-center justify-center rounded-full border border-[#D8C5F2] bg-white text-[12px] font-extrabold text-[#4E3E66] active:bg-[#FAF5FF] disabled:opacity-50"
-                >
-                  {language === 'bn' ? 'বাতিল' : 'Cancel'}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingAddrReq}
-                  className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#EB1B80] to-[#7D18D4] px-3 text-[12px] font-extrabold text-white shadow-[0_4px_12px_rgba(125,24,212,0.25)] active:opacity-90 disabled:opacity-60"
-                >
-                  {submittingAddrReq ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {submittingAddrReq
-                      ? language === 'bn'
-                        ? 'পাঠানো হচ্ছে...'
-                        : 'Sending...'
-                      : language === 'bn'
-                        ? 'অনুরোধ পাঠান'
-                        : 'Send Request'}
-                  </span>
-                </button>
-              </div>
-            </form>
+              <Link
+                to="/contact"
+                onClick={() => setAddressHelpModalOpen(false)}
+                className="flex h-[40px] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#EB1B80] to-[#7D18D4] px-3 text-[12px] font-extrabold text-white shadow-[0_4px_12px_rgba(125,24,212,0.25)] active:opacity-90"
+              >
+                <Headset className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
+                <span className="whitespace-nowrap">
+                  {language === 'bn'
+                    ? 'হেল্প পেজে যান'
+                    : language === 'hi'
+                      ? 'हेल्प पेज पर जाएं'
+                      : 'Go to Help Page'}
+                </span>
+              </Link>
+            </div>
           </div>
         </div>
       )}
