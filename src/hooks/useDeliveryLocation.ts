@@ -230,14 +230,14 @@ export async function lookupIndianPincode(rawPin: string): Promise<{
           },
         };
       }
-      if (res.status === 404 || payload.code === 'PIN_NOT_FOUND') {
+      if (payload.code === 'PIN_NOT_FOUND') {
         return {
           ok: false,
           errorCode: 'pin_not_found',
           errorMessage: getLocationErrorMessage('pin_not_found'),
         };
       }
-      if (res.status === 400 || payload.code === 'INVALID_PIN') {
+      if (payload.code === 'INVALID_PIN') {
         return {
           ok: false,
           errorCode: 'invalid_pin',
@@ -246,10 +246,12 @@ export async function lookupIndianPincode(rawPin: string): Promise<{
       }
     }
   } catch {
-    // Fall through to direct India Post lookup for static hosting environments
+    // Fall through to direct postal APIs if /api route is unavailable
   }
 
-  // 2. Fallback: Direct official India Post API
+  let confirmedNotFound = false;
+
+  // 2. Direct official India Post API (full Post Office list)
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 7000);
@@ -347,55 +349,122 @@ export async function lookupIndianPincode(rawPin: string): Promise<{
       }
 
       if (entry?.Status === 'Error' || entry?.Status === '404') {
-        return {
-          ok: false,
-          errorCode: 'pin_not_found',
-          errorMessage: getLocationErrorMessage('pin_not_found'),
-        };
+        confirmedNotFound = true;
       }
     }
   } catch {
-    // Only use verified exact local directory when API is unreachable
-    const fallback = VERIFIED_FALLBACK_PIN_DIRECTORY[cleaned];
-    if (fallback) {
-      const suggestion: PincodeSuggestion = {
-        postOffice: fallback.locality,
+    // Fall through to secondary real postal API
+  }
+
+  // 3. Secondary real postal API on global Cloudflare CDN (CORS-enabled, reliable on Indian mobile networks)
+  if (!confirmedNotFound) {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`https://api.zippopotam.us/IN/${cleaned}`, {
+        signal: controller.signal,
+      });
+      window.clearTimeout(timer);
+
+      if (res.status === 404) {
+        confirmedNotFound = true;
+      } else if (res.ok) {
+        const zippo = (await res.json()) as {
+          places?: Array<{
+            'place name'?: string;
+            state?: string;
+          }>;
+        };
+        const places = Array.isArray(zippo?.places) ? zippo.places : [];
+        const known = VERIFIED_FALLBACK_PIN_DIRECTORY[cleaned];
+        const seen = new Set<string>();
+        const suggestions: PincodeSuggestion[] = [];
+        for (const place of places) {
+          const name = String(place['place name'] || '').trim();
+          const st = normalizeIndianStateName(place.state);
+          if (!name || !st) continue;
+          const key = name.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          suggestions.push({
+            postOffice: name,
+            locality: name,
+            district: known?.district,
+            state: st,
+            pincode: cleaned,
+          });
+        }
+        if (suggestions.length > 0) {
+          const primary = suggestions[0];
+          return {
+            ok: true,
+            data: {
+              locality: primary.locality,
+              district: primary.district,
+              state: primary.state,
+              pincode: cleaned,
+              country: 'India',
+              formattedAddress: formatDeliveryLocationDisplay({
+                locality: primary.locality,
+                district: primary.district,
+                state: primary.state,
+                pincode: cleaned,
+                country: 'India',
+              }),
+              postOffices: suggestions.map((s) => s.postOffice),
+              suggestions,
+            },
+          };
+        }
+      }
+    } catch {
+      // Both upstream postal APIs unreachable
+    }
+  }
+
+  if (confirmedNotFound) {
+    return {
+      ok: false,
+      errorCode: 'pin_not_found',
+      errorMessage: getLocationErrorMessage('pin_not_found'),
+    };
+  }
+
+  // 4. Verified exact directory ONLY when all real upstream postal APIs are unreachable
+  const fallback = VERIFIED_FALLBACK_PIN_DIRECTORY[cleaned];
+  if (fallback) {
+    const suggestion: PincodeSuggestion = {
+      postOffice: fallback.locality,
+      locality: fallback.locality,
+      district: fallback.district,
+      state: fallback.state,
+      pincode: cleaned,
+    };
+    return {
+      ok: true,
+      data: {
         locality: fallback.locality,
         district: fallback.district,
         state: fallback.state,
         pincode: cleaned,
-      };
-      return {
-        ok: true,
-        data: {
+        country: 'India',
+        formattedAddress: formatDeliveryLocationDisplay({
           locality: fallback.locality,
           district: fallback.district,
           state: fallback.state,
           pincode: cleaned,
           country: 'India',
-          formattedAddress: formatDeliveryLocationDisplay({
-            locality: fallback.locality,
-            district: fallback.district,
-            state: fallback.state,
-            pincode: cleaned,
-            country: 'India',
-          }),
-          postOffices: [fallback.locality],
-          suggestions: [suggestion],
-        },
-      };
-    }
-    return {
-      ok: false,
-      errorCode: 'lookup_unavailable',
-      errorMessage: getLocationErrorMessage('lookup_unavailable'),
+        }),
+        postOffices: [fallback.locality],
+        suggestions: [suggestion],
+      },
     };
   }
 
   return {
     ok: false,
-    errorCode: 'pin_not_found',
-    errorMessage: getLocationErrorMessage('pin_not_found'),
+    errorCode: 'lookup_unavailable',
+    errorMessage: getLocationErrorMessage('lookup_unavailable'),
   };
 }
 
@@ -481,8 +550,13 @@ async function reverseGeocodeVerifiedCoords(
           };
         }
       }
-      // Server actively rejected due to mismatch or unverified coordinates — do NOT override with weaker source
-      if (res.status === 422 || res.status === 400) {
+      // Only stop fallback when our own API actively rejected the coordinates
+      if (
+        data.code === 'REVERSE_GEOCODE_FAILED' ||
+        data.code === 'LOCATION_MISMATCH' ||
+        data.code === 'INVALID_COORDS' ||
+        data.code === 'PIN_NOT_FOUND'
+      ) {
         return { kind: 'failed' };
       }
     }
