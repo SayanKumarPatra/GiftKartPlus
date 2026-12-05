@@ -31,94 +31,44 @@ import {
   validateRequired,
 } from '../../utils/validation';
 import { canNavigateBackInApp } from '../../utils/storefrontHelpers';
+import { usePincodeSuggestions } from '../../hooks/usePincodeSuggestions';
+import { PincodeSuggestionsBox } from './PincodeSuggestionsBox';
+import type { PincodeSuggestion } from '../../utils/locationHelpers';
 
 type AddressTypeOption = 'Home' | 'Work' | 'Other';
-
-interface PinLookupResult {
-  state: string;
-  city?: string;
-  area?: string;
-}
-
-const EXACT_PIN_DIRECTORY: Record<string, PinLookupResult> = {
-  '721155': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Jalchak' },
-  '721101': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Medinipur' },
-  '721102': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Medinipur' },
-  '721301': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Kharagpur' },
-  '721302': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'IIT Kharagpur' },
-  '721131': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Pingla' },
-  '721140': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Sabang' },
-  '721126': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Debra' },
-  '721146': { state: 'West Bengal', city: 'Paschim Medinipur', area: 'Ghatal' },
-  '721602': { state: 'West Bengal', city: 'Purba Medinipur', area: 'Haldia' },
-  '721636': { state: 'West Bengal', city: 'Purba Medinipur', area: 'Tamluk' },
-  '700156': { state: 'West Bengal', city: 'Kolkata', area: 'New Town' },
-  '700091': { state: 'West Bengal', city: 'Kolkata', area: 'Salt Lake' },
-  '700001': { state: 'West Bengal', city: 'Kolkata', area: 'BBD Bagh' },
-  '711101': { state: 'West Bengal', city: 'Howrah', area: 'Howrah Maidan' },
-  '713216': { state: 'West Bengal', city: 'Paschim Bardhaman', area: 'Durgapur' },
-};
-
-const STATE_BY_PIN_PREFIX: Array<{ prefixes: string[]; state: string }> = [
-  { prefixes: ['11'], state: 'Delhi' },
-  { prefixes: ['12', '13'], state: 'Haryana' },
-  { prefixes: ['14', '15', '16'], state: 'Punjab' },
-  { prefixes: ['17'], state: 'Himachal Pradesh' },
-  { prefixes: ['18', '19'], state: 'Jammu & Kashmir' },
-  { prefixes: ['20', '21', '22', '23', '24', '25', '26', '27', '28'], state: 'Uttar Pradesh' },
-  { prefixes: ['30', '31', '32', '33', '34'], state: 'Rajasthan' },
-  { prefixes: ['36', '37', '38', '39'], state: 'Gujarat' },
-  { prefixes: ['40', '41', '42', '43', '44'], state: 'Maharashtra' },
-  { prefixes: ['45', '46', '47', '48'], state: 'Madhya Pradesh' },
-  { prefixes: ['49'], state: 'Chhattisgarh' },
-  { prefixes: ['50'], state: 'Telangana' },
-  { prefixes: ['51', '52', '53'], state: 'Andhra Pradesh' },
-  { prefixes: ['56', '57', '58', '59'], state: 'Karnataka' },
-  { prefixes: ['60', '61', '62', '63', '64'], state: 'Tamil Nadu' },
-  { prefixes: ['67', '68', '69'], state: 'Kerala' },
-  { prefixes: ['70', '71', '72', '73', '74'], state: 'West Bengal' },
-  { prefixes: ['75', '76', '77'], state: 'Odisha' },
-  { prefixes: ['78'], state: 'Assam' },
-  { prefixes: ['79'], state: 'North East India' },
-  { prefixes: ['80', '81', '82', '83', '84', '85'], state: 'Bihar' },
-];
 
 const INDIAN_STATES = [
   'West Bengal',
   'Andhra Pradesh',
+  'Arunachal Pradesh',
   'Assam',
   'Bihar',
   'Chhattisgarh',
   'Delhi',
+  'Goa',
   'Gujarat',
   'Haryana',
   'Himachal Pradesh',
+  'Jammu & Kashmir',
   'Jharkhand',
   'Karnataka',
   'Kerala',
   'Madhya Pradesh',
   'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
   'Odisha',
   'Punjab',
   'Rajasthan',
+  'Sikkim',
   'Tamil Nadu',
   'Telangana',
+  'Tripura',
   'Uttar Pradesh',
   'Uttarakhand',
 ];
-
-function lookupIndianPin(pin: string): PinLookupResult | null {
-  if (!/^\d{6}$/.test(pin)) return null;
-  if (EXACT_PIN_DIRECTORY[pin]) {
-    return EXACT_PIN_DIRECTORY[pin];
-  }
-  const prefix2 = pin.slice(0, 2);
-  const found = STATE_BY_PIN_PREFIX.find((entry) => entry.prefixes.includes(prefix2));
-  if (found) {
-    return { state: found.state };
-  }
-  return null;
-}
 
 function normalizeAddressType(label?: string): AddressTypeOption {
   const lower = (label ?? '').trim().toLowerCase();
@@ -156,8 +106,8 @@ export function MobileSavedAddressesPage() {
   const [landmark, setLandmark] = useState('');
   const [pincode, setPincode] = useState('');
   const [stateName, setStateName] = useState('West Bengal');
-  const [city, setCity] = useState('Paschim Medinipur');
-  const [area, setArea] = useState('Jalchak');
+  const [city, setCity] = useState('');
+  const [area, setArea] = useState('');
   const [addressType, setAddressType] = useState<AddressTypeOption>('Home');
   const [isDefault, setIsDefault] = useState(true);
   const [saveForFuture, setSaveForFuture] = useState(true);
@@ -165,6 +115,14 @@ export function MobileSavedAddressesPage() {
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const {
+    loading: pinLoading,
+    error: pinLookupError,
+    suggestions: pinSuggestions,
+    triggerLookup: triggerPinLookup,
+    resetLookup: resetPinLookup,
+  } = usePincodeSuggestions();
 
   // Auto-open Add New Address when query asks for it or when user has 0 saved addresses
   useEffect(() => {
@@ -195,13 +153,14 @@ export function MobileSavedAddressesPage() {
     setLandmark('');
     setPincode('');
     setStateName('West Bengal');
-    setCity('Paschim Medinipur');
-    setArea('Jalchak');
+    setCity('');
+    setArea('');
     setAddressType('Home');
     setIsDefault(true);
     setSaveForFuture(true);
     setInvalidFields({});
     setErrorMessage('');
+    resetPinLookup();
     setViewMode('form');
   }
 
@@ -214,17 +173,19 @@ export function MobileSavedAddressesPage() {
     setLandmark(addr.landmark ?? '');
     setPincode(addr.pincode);
     setStateName(addr.state || 'West Bengal');
-    setCity(addr.city || 'Paschim Medinipur');
-    setArea(addr.area || 'Jalchak');
+    setCity(addr.city || '');
+    setArea(addr.area || '');
     setAddressType(normalizeAddressType(addr.label));
     setIsDefault(addr.isDefault);
     setSaveForFuture(true);
     setInvalidFields({});
     setErrorMessage('');
+    resetPinLookup();
     setViewMode('form');
   }
 
   function closeForm() {
+    resetPinLookup();
     if (searchParams.get('mode') === 'add') {
       const next = new URLSearchParams(searchParams);
       next.delete('mode');
@@ -258,20 +219,30 @@ export function MobileSavedAddressesPage() {
     setPincode(digits);
     clearFieldError('pincode');
 
-    if (digits.length === 6) {
-      const lookup = lookupIndianPin(digits);
-      if (lookup) {
-        setStateName(lookup.state);
-        clearFieldError('state');
-        if (lookup.city) {
-          setCity(lookup.city);
-          clearFieldError('city');
-        }
-        if (lookup.area) {
-          setArea(lookup.area);
-          clearFieldError('area');
-        }
+    void triggerPinLookup(digits, (info) => {
+      setStateName(info.state);
+      clearFieldError('state');
+      if (info.district) {
+        setCity(info.district);
+        clearFieldError('city');
       }
+      if (info.locality) {
+        setArea(info.locality);
+        clearFieldError('area');
+      }
+    });
+  }
+
+  function handleSelectPinSuggestion(item: PincodeSuggestion) {
+    setArea(item.locality || item.postOffice);
+    clearFieldError('area');
+    if (item.district) {
+      setCity(item.district);
+      clearFieldError('city');
+    }
+    if (item.state) {
+      setStateName(item.state);
+      clearFieldError('state');
     }
   }
 
@@ -683,6 +654,17 @@ export function MobileSavedAddressesPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Live Server/API PIN Code Post Office & Locality Suggestions */}
+                <PincodeSuggestionsBox
+                  compact
+                  pincode={pincode}
+                  loading={pinLoading}
+                  error={pinLookupError}
+                  suggestions={pinSuggestions}
+                  selectedLocality={area}
+                  onSelectSuggestion={handleSelectPinSuggestion}
+                />
 
                 {/* 8. City / District * & 9. Area / Locality * (Side-by-Side) */}
                 <div className="grid grid-cols-2 gap-2">

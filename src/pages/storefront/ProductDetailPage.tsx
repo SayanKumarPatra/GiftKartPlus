@@ -74,6 +74,7 @@ export function ProductDetailPage() {
     status: locationStatus,
     errorCode: locationErrorCode,
     errorMessage: locationErrorMessage,
+    gpsAddressHint,
     serviceability,
     savedAddressEntries,
     requestCurrentLocation,
@@ -786,6 +787,7 @@ export function ProductDetailPage() {
                     status={locationStatus}
                     errorCode={locationErrorCode}
                     errorMessage={locationErrorMessage}
+                    gpsAddressHint={gpsAddressHint}
                     savedAddressEntries={savedAddressEntries}
                     onRequestGps={() => requestCurrentLocation(true)}
                     onLookupPincode={lookupManualPincode}

@@ -12,8 +12,31 @@ export type LocationErrorCode =
   | 'timeout'
   | 'accuracy_too_low'
   | 'reverse_geocode_failed'
+  | 'gps_needs_pincode'
   | 'invalid_pin'
-  | 'pin_not_found';
+  | 'pin_not_found'
+  | 'lookup_unavailable';
+
+export interface PincodeSuggestion {
+  postOffice: string;
+  locality: string;
+  block?: string;
+  district?: string;
+  state: string;
+  pincode: string;
+  branchType?: string;
+  deliveryStatus?: string;
+}
+
+export interface DetectedGpsAddressHint {
+  locality: string;
+  district?: string;
+  state: string;
+  formattedAddress: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+}
 
 export interface DeliveryLocationData {
   locality: string;
@@ -39,6 +62,7 @@ export interface PincodeLookupInfo {
   country: string;
   formattedAddress: string;
   postOffices?: string[];
+  suggestions?: PincodeSuggestion[];
 }
 
 export const DELIVERY_LOCATION_SYNC_EVENT = 'giftkart:delivery_location_changed';
@@ -326,11 +350,15 @@ export function getLocationErrorMessage(
         ? `GPS accuracy is too low (~${Math.round(accuracyMeters)}m). To avoid showing a wrong area, tap Retry Location or enter your 6-digit PIN code.`
         : 'GPS accuracy is too low to determine your exact area. Tap Retry Location or enter your 6-digit PIN code.';
     case 'reverse_geocode_failed':
-      return 'Could not verify your exact locality and PIN code from GPS. Tap Retry Location or enter your 6-digit PIN code manually.';
+      return 'Could not verify your exact locality from GPS. Tap Retry Location or enter your 6-digit PIN code manually.';
+    case 'gps_needs_pincode':
+      return 'Your current locality was detected via GPS, but no verified PIN code was found for these coordinates. Please enter your exact 6-digit PIN code above.';
     case 'invalid_pin':
-      return 'Please enter a valid 6-digit Indian PIN code (e.g., 721155).';
+      return 'Please enter a valid 6-digit Indian PIN code (e.g., 700001 or 721155).';
     case 'pin_not_found':
-      return 'This PIN code was not found in India Post records. Please check the PIN code and try again.';
+      return 'This PIN code was not found in India Post records. Please check the 6-digit PIN code and try again.';
+    case 'lookup_unavailable':
+      return 'PIN code lookup service is temporarily unavailable. Please try again in a moment.';
     default:
       return '';
   }

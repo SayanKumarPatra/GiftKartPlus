@@ -53,11 +53,13 @@ import {
 import {
   INDIAN_STATES,
   formatFullAddress,
-  lookupIndianPin,
   normalizeAddressType,
   pickSavedAddress,
   type AddressTypeOption,
 } from '../../utils/storefrontHelpers';
+import { usePincodeSuggestions } from '../../hooks/usePincodeSuggestions';
+import { PincodeSuggestionsBox } from '../../components/storefront/PincodeSuggestionsBox';
+import type { PincodeSuggestion } from '../../utils/locationHelpers';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
@@ -619,6 +621,14 @@ export function CheckoutPage() {
     };
   }, [items, productById, subtotalInr, giftWrapChargeInr, couponDiscount]);
 
+  const {
+    loading: pinLoading,
+    error: pinLookupError,
+    suggestions: pinSuggestions,
+    triggerLookup: triggerPinLookup,
+    resetLookup: resetPinLookup,
+  } = usePincodeSuggestions();
+
   function applySavedAddressToForm(addr: SavedAddress) {
     setSelectedAddressId(addr.id);
     setFullName(addr.fullName);
@@ -632,19 +642,27 @@ export function CheckoutPage() {
     setArea(addr.area || '');
     setAddressType(normalizeAddressType(addr.label));
     setFormErrors({});
+    resetPinLookup();
   }
 
   function handlePinChange(rawValue: string) {
     const cleanPin = rawValue.replace(/\D/g, '').slice(0, 6);
     setPincode(cleanPin);
-    if (cleanPin.length === 6) {
-      const match = lookupIndianPin(cleanPin);
-      if (match) {
-        setStateName(match.state);
-        if (match.city) setCity(match.city);
-        if (match.area) setArea(match.area);
-      }
+    if (formErrors.pincode) {
+      setFormErrors((prev) => ({ ...prev, pincode: '' }));
     }
+    void triggerPinLookup(cleanPin, (info) => {
+      setStateName(info.state);
+      if (info.district) setCity(info.district);
+      if (info.locality) setArea(info.locality);
+    });
+  }
+
+  function handleSelectPinSuggestion(item: PincodeSuggestion) {
+    setArea(item.locality || item.postOffice);
+    if (item.district) setCity(item.district);
+    if (item.state) setStateName(item.state);
+    setFormErrors((prev) => ({ ...prev, area: '', city: '', state: '', pincode: '' }));
   }
 
   async function handleContinueFromStep1(e: React.FormEvent) {
@@ -1070,10 +1088,11 @@ export function CheckoutPage() {
                         </label>
                         <input
                           type="text"
+                          inputMode="numeric"
                           maxLength={6}
                           value={pincode}
                           onChange={(e) => handlePinChange(e.target.value)}
-                          placeholder="721155"
+                          placeholder="700001 / 721155"
                           className="mt-1 h-10 w-full rounded-xl border border-[#DFD2F2] bg-white px-3.5 font-mono text-sm text-[#1E1035] focus:border-[#6A11CB] focus:outline-none"
                         />
                         {formErrors.pincode && (
@@ -1090,7 +1109,10 @@ export function CheckoutPage() {
                           onChange={(e) => setStateName(e.target.value)}
                           className="mt-1 h-10 w-full rounded-xl border border-[#DFD2F2] bg-white px-3 text-sm font-medium text-[#1E1035] focus:border-[#6A11CB] focus:outline-none"
                         >
-                          {INDIAN_STATES.map((st) => (
+                          {(!INDIAN_STATES.includes(stateName) && stateName
+                            ? [stateName, ...INDIAN_STATES]
+                            : INDIAN_STATES
+                          ).map((st) => (
                             <option key={st} value={st}>
                               {st}
                             </option>
@@ -1100,6 +1122,19 @@ export function CheckoutPage() {
                           <p className="mt-1 text-xs text-[#C81E68]">{formErrors.state}</p>
                         )}
                       </div>
+
+                      {(pinLoading || pinLookupError || pinSuggestions.length > 0) && (
+                        <div className="sm:col-span-2">
+                          <PincodeSuggestionsBox
+                            pincode={pincode}
+                            loading={pinLoading}
+                            error={pinLookupError}
+                            suggestions={pinSuggestions}
+                            selectedLocality={area}
+                            onSelectSuggestion={handleSelectPinSuggestion}
+                          />
+                        </div>
+                      )}
 
                       <div>
                         <label className="block text-xs font-bold text-[#2B0B4E]">

@@ -43,6 +43,9 @@ import {
   useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
+import { usePincodeSuggestions } from '../../hooks/usePincodeSuggestions';
+import { PincodeSuggestionsBox } from './PincodeSuggestionsBox';
+import type { PincodeSuggestion } from '../../utils/locationHelpers';
 import { services } from '../../services/registry';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
@@ -178,6 +181,12 @@ export function MobileCheckoutPage() {
   const [pincode, setPincode] = useState(
     () => initialSavedAddress?.pincode || ''
   );
+  const [resolvedCity, setResolvedCity] = useState(
+    () => initialSavedAddress?.city || ''
+  );
+  const [resolvedState, setResolvedState] = useState(
+    () => initialSavedAddress?.state || ''
+  );
   const [saveForFuture, setSaveForFuture] = useState(true);
   const [activeAddressId, setActiveAddressId] = useState<string | null>(
     () => initialSavedAddress?.id ?? routeState?.selectedAddressId ?? null
@@ -186,6 +195,13 @@ export function MobileCheckoutPage() {
     Boolean(initialSavedAddress)
   );
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const {
+    loading: pinLoading,
+    error: pinLookupError,
+    suggestions: pinSuggestions,
+    triggerLookup: triggerPinLookup,
+    resetLookup: resetPinLookup,
+  } = usePincodeSuggestions();
 
   // Step 2 coupon state (synced from Cart router state when present)
   const [couponPanelOpen, setCouponPanelOpen] = useState(false);
@@ -232,9 +248,12 @@ export function MobileCheckoutPage() {
       setAddressLine1('');
       setLandmark('');
       setPincode('');
+      setResolvedCity('');
+      setResolvedState('');
+      resetPinLookup();
       setStep(1);
     }
-  }, [customerAccount]);
+  }, [customerAccount, resetPinLookup]);
 
   // Auto-fill Email/Name/Phone from Login Account whenever available
   useEffect(() => {
@@ -267,6 +286,8 @@ export function MobileCheckoutPage() {
     setAddressLine1(preferred.addressLine1 || '');
     setLandmark(preferred.area || '');
     setPincode(preferred.pincode || '');
+    setResolvedCity(preferred.city || '');
+    setResolvedState(preferred.state || '');
     setAddressPrefilled(true);
     setStep(2);
   }, [savedAddresses, addressPrefilled, routeState?.selectedAddressId, customerAccount]);
@@ -397,7 +418,32 @@ export function MobileCheckoutPage() {
     setAddressLine1(addr.addressLine1);
     setLandmark(addr.area || '');
     setPincode(addr.pincode);
+    setResolvedCity(addr.city || '');
+    setResolvedState(addr.state || '');
     setFormErrors({});
+    resetPinLookup();
+  }
+
+  function handlePinInputChange(rawValue: string) {
+    const digits = rawValue.replace(/\D/g, '').slice(0, 6);
+    setPincode(digits);
+    if (formErrors.pincode) {
+      setFormErrors((prev) => ({ ...prev, pincode: '' }));
+    }
+    void triggerPinLookup(digits, (info) => {
+      if (info.district) setResolvedCity(info.district);
+      if (info.state) setResolvedState(info.state);
+      if (info.locality) setLandmark(info.locality);
+    });
+  }
+
+  function handleSelectPinSuggestion(item: PincodeSuggestion) {
+    setLandmark(item.locality || item.postOffice);
+    if (item.district) setResolvedCity(item.district);
+    if (item.state) setResolvedState(item.state);
+    if (formErrors.pincode) {
+      setFormErrors((prev) => ({ ...prev, pincode: '' }));
+    }
   }
 
   async function handleStep1Continue(e: React.FormEvent) {
@@ -435,8 +481,8 @@ export function MobileCheckoutPage() {
     // Save address for future orders if checked
     if (saveForFuture) {
       const existing = savedAddresses.find((a) => a.id === activeAddressId);
-      const city = existing?.city || matchedZone?.name || 'Jalchak';
-      const state = existing?.state || matchedZone?.state || 'West Bengal';
+      const city = resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
+      const state = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
       const deliveryZoneId = existing?.deliveryZoneId || matchedZone?.id || 'zone-jalchak';
 
       const newId = existing?.id ?? `addr-${Date.now()}`;
@@ -512,8 +558,8 @@ export function MobileCheckoutPage() {
 
     const existing = savedAddresses.find((a) => a.id === activeAddressId);
     const zoneId = existing?.deliveryZoneId || matchedZone?.id || 'zone-jalchak';
-    const zoneName = existing?.city || matchedZone?.name || 'Jalchak';
-    const zoneState = existing?.state || matchedZone?.state || 'West Bengal';
+    const zoneName = resolvedCity.trim() || existing?.city || matchedZone?.name || 'West Bengal';
+    const zoneState = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
 
     setSubmitting(true);
     try {
@@ -603,9 +649,9 @@ export function MobileCheckoutPage() {
 
   const displayCityState = (() => {
     const existing = savedAddresses.find((a) => a.id === activeAddressId);
-    const city = existing?.city || matchedZone?.name || 'Jalchak';
-    const state = existing?.state || matchedZone?.state || 'West Bengal';
-    return `${translatePlace(city)}, ${translatePlace(state)}`;
+    const city = resolvedCity.trim() || existing?.city || matchedZone?.name || '';
+    const state = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
+    return city ? `${translatePlace(city)}, ${translatePlace(state)}` : translatePlace(state);
   })();
 
   const localizedStepLabels: { step: CheckoutStep; label: string }[] = [
@@ -951,12 +997,7 @@ export function MobileCheckoutPage() {
                       maxLength={6}
                       required
                       value={pincode}
-                      onChange={(e) => {
-                        setPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
-                        if (formErrors.pincode) {
-                          setFormErrors((prev) => ({ ...prev, pincode: '' }));
-                        }
-                      }}
+                      onChange={(e) => handlePinInputChange(e.target.value)}
                       placeholder={t('pincode')}
                       className="mt-0.5 w-full bg-transparent text-[13.5px] font-bold tabular-nums text-[#2B0B4E] placeholder:font-normal placeholder:text-[#9D8CB5] focus:outline-none"
                     />
@@ -967,6 +1008,15 @@ export function MobileCheckoutPage() {
                     {formErrors.pincode}
                   </p>
                 )}
+                <PincodeSuggestionsBox
+                  compact
+                  pincode={pincode}
+                  loading={pinLoading}
+                  error={pinLookupError}
+                  suggestions={pinSuggestions}
+                  selectedLocality={landmark}
+                  onSelectSuggestion={handleSelectPinSuggestion}
+                />
               </div>
             </div>
 

@@ -47,10 +47,12 @@ import {
   getCustomerOrderStatusLabel,
   getOrderStatusBadgeClasses,
   getOrderTimelineStepIndex,
-  lookupIndianPin,
   normalizeAddressType,
   type AddressTypeOption,
 } from '../../utils/storefrontHelpers';
+import { usePincodeSuggestions } from '../../hooks/usePincodeSuggestions';
+import { PincodeSuggestionsBox } from '../../components/storefront/PincodeSuggestionsBox';
+import type { PincodeSuggestion } from '../../utils/locationHelpers';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ProductImage } from '../../components/ui/ProductImage';
@@ -631,6 +633,13 @@ export function SavedAddressesPage() {
   const [saveForFuture, setSaveForFuture] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const {
+    loading: pinLoading,
+    error: pinLookupError,
+    suggestions: pinSuggestions,
+    triggerLookup: triggerPinLookup,
+    resetLookup: resetPinLookup,
+  } = usePincodeSuggestions();
 
   useEffect(() => {
     if (customerAccount?.email && !editingId && !email) {
@@ -653,6 +662,7 @@ export function SavedAddressesPage() {
     setIsDefault(addresses.length === 0);
     setSaveForFuture(true);
     setError(null);
+    resetPinLookup();
   }
 
   function startEditAddress(addr: SavedAddress) {
@@ -672,19 +682,23 @@ export function SavedAddressesPage() {
     setSaveForFuture(true);
     setError(null);
     setSavedBanner(null);
+    resetPinLookup();
   }
 
   function handlePinChange(raw: string) {
     const cleanPin = raw.replace(/\D/g, '').slice(0, 6);
     setPincode(cleanPin);
-    if (cleanPin.length === 6) {
-      const match = lookupIndianPin(cleanPin);
-      if (match) {
-        setStateName(match.state);
-        if (match.city) setCity(match.city);
-        if (match.area) setArea(match.area);
-      }
-    }
+    void triggerPinLookup(cleanPin, (info) => {
+      setStateName(info.state);
+      if (info.district) setCity(info.district);
+      if (info.locality) setArea(info.locality);
+    });
+  }
+
+  function handleSelectPinSuggestion(item: PincodeSuggestion) {
+    setArea(item.locality || item.postOffice);
+    if (item.district) setCity(item.district);
+    if (item.state) setStateName(item.state);
   }
 
   async function handleSaveAddress(e: React.FormEvent) {
@@ -989,11 +1003,12 @@ export function SavedAddressesPage() {
                 </label>
                 <input
                   type="text"
+                  inputMode="numeric"
                   required
                   maxLength={6}
                   value={pincode}
                   onChange={(e) => handlePinChange(e.target.value)}
-                  placeholder="721155"
+                  placeholder="700001 / 721155"
                   className="mt-1 h-10 w-full rounded-xl border border-[#DFD2F2] bg-white px-3 font-mono text-sm focus:border-[#6A11CB] focus:outline-none"
                 />
               </div>
@@ -1007,13 +1022,29 @@ export function SavedAddressesPage() {
                   onChange={(e) => setStateName(e.target.value)}
                   className="mt-1 h-10 w-full rounded-xl border border-[#DFD2F2] bg-white px-3 text-sm focus:border-[#6A11CB] focus:outline-none"
                 >
-                  {INDIAN_STATES.map((st) => (
+                  {(!INDIAN_STATES.includes(stateName) && stateName
+                    ? [stateName, ...INDIAN_STATES]
+                    : INDIAN_STATES
+                  ).map((st) => (
                     <option key={st} value={st}>
                       {st}
                     </option>
                   ))}
                 </select>
               </div>
+
+              {(pinLoading || pinLookupError || pinSuggestions.length > 0) && (
+                <div className="sm:col-span-2">
+                  <PincodeSuggestionsBox
+                    pincode={pincode}
+                    loading={pinLoading}
+                    error={pinLookupError}
+                    suggestions={pinSuggestions}
+                    selectedLocality={area}
+                    onSelectSuggestion={handleSelectPinSuggestion}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-[#2B0B4E]">

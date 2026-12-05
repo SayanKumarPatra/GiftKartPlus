@@ -2460,6 +2460,16 @@ async function startServer(): Promise<void> {
       pincode: string;
       country: string;
       postOffices: string[];
+      suggestions: Array<{
+        postOffice: string;
+        locality: string;
+        block?: string;
+        district: string;
+        state: string;
+        pincode: string;
+        branchType?: string;
+        deliveryStatus?: string;
+      }>;
     }>
   >();
   const reverseCache = new Map<
@@ -2469,11 +2479,23 @@ async function startServer(): Promise<void> {
       district: string;
       state: string;
       pincode: string;
+      formattedAddress: string;
       country: string;
       latitude: number;
       longitude: number;
       distanceMeters: number;
       verified: boolean;
+      needsPincode: boolean;
+      suggestions?: Array<{
+        postOffice: string;
+        locality: string;
+        block?: string;
+        district: string;
+        state: string;
+        pincode: string;
+        branchType?: string;
+        deliveryStatus?: string;
+      }>;
     }>
   >();
 
@@ -2572,6 +2594,39 @@ async function startServer(): Promise<void> {
     }
   }
 
+  function normalizeCleanField(value?: string | null): string {
+    const trimmed = String(value || '').trim().replace(/\s+/g, ' ');
+    if (!trimmed || trimmed.toUpperCase() === 'NA' || trimmed.toUpperCase() === 'N/A') {
+      return '';
+    }
+    return trimmed;
+  }
+
+  function buildFormattedAddress(parts: Array<string | undefined | null>): string {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const part of parts) {
+      const clean = normalizeCleanField(part);
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+    }
+    return out.join(', ');
+  }
+
+  interface ServerPincodeSuggestion {
+    postOffice: string;
+    locality: string;
+    block?: string;
+    district: string;
+    state: string;
+    pincode: string;
+    branchType?: string;
+    deliveryStatus?: string;
+  }
+
   async function lookupIndianPincodeServer(pincode: string): Promise<{
     found: boolean;
     unreachable?: boolean;
@@ -2582,6 +2637,7 @@ async function startServer(): Promise<void> {
       pincode: string;
       country: string;
       postOffices: string[];
+      suggestions: ServerPincodeSuggestion[];
     };
   }> {
     const now = Date.now();
@@ -2590,15 +2646,20 @@ async function startServer(): Promise<void> {
       return { found: true, data: cached.data };
     }
 
+    let primaryNetworkError = false;
+
+    // 1. Primary official India Post directory API
     try {
       const raw = (await fetchJsonWithTimeout(
         `https://api.postalpincode.in/pincode/${pincode}`,
-        6500
+        7000
       )) as Array<{
         Status?: string;
         PostOffice?: Array<{
           Name?: string;
+          Block?: string;
           District?: string;
+          Division?: string;
           State?: string;
           BranchType?: string;
           DeliveryStatus?: string;
@@ -2609,42 +2670,62 @@ async function startServer(): Promise<void> {
       const postOffices = Array.isArray(entry?.PostOffice) ? entry.PostOffice : [];
 
       if (entry?.Status === 'Success' && postOffices.length > 0) {
-        const preferred =
-          postOffices.find(
-            (po) =>
-              po.DeliveryStatus === 'Delivery' &&
-              (po.BranchType === 'Sub Post Office' || po.BranchType === 'Head Post Office')
-          ) ??
-          postOffices.find((po) => po.DeliveryStatus === 'Delivery') ??
-          postOffices[0];
+        const dedupedMap = new Map<string, ServerPincodeSuggestion>();
+        for (const po of postOffices) {
+          const name = normalizeCleanField(po.Name);
+          const district = normalizeCleanField(po.District) || normalizeCleanField(po.Division);
+          const state = normalizeCleanField(po.State);
+          const block = normalizeCleanField(po.Block);
+          const branchType = normalizeCleanField(po.BranchType);
+          const deliveryStatus = normalizeCleanField(po.DeliveryStatus);
+          if (!name || !state) continue;
+          const key = name.toLowerCase();
+          if (!dedupedMap.has(key)) {
+            dedupedMap.set(key, {
+              postOffice: name,
+              locality: name,
+              ...(block && block.toLowerCase() !== name.toLowerCase() ? { block } : {}),
+              district,
+              state,
+              pincode,
+              ...(branchType ? { branchType } : {}),
+              ...(deliveryStatus ? { deliveryStatus } : {}),
+            });
+          }
+        }
 
-        const verifiedKnown = SERVER_VERIFIED_FALLBACK_PINS[pincode];
-        const names = Array.from(
-          new Set(
-            postOffices
-              .map((po) => String(po.Name || '').trim())
-              .filter(Boolean)
-          )
-        );
+        const scoreSuggestion = (s: ServerPincodeSuggestion): number => {
+          const isDelivery = s.deliveryStatus === 'Delivery';
+          const isMainOffice =
+            s.branchType === 'Sub Post Office' || s.branchType === 'Head Post Office';
+          if (isDelivery && isMainOffice) return 0;
+          if (isDelivery) return 1;
+          if (isMainOffice) return 2;
+          return 3;
+        };
 
-        const primaryLocality =
-          (verifiedKnown &&
-          names.some((n) => n.toLowerCase() === verifiedKnown.locality.toLowerCase())
-            ? verifiedKnown.locality
-            : String(preferred?.Name || '').trim()) ||
-          String(preferred?.District || '').trim();
+        const suggestions = Array.from(dedupedMap.values()).sort((a, b) => {
+          const diff = scoreSuggestion(a) - scoreSuggestion(b);
+          return diff !== 0 ? diff : a.postOffice.localeCompare(b.postOffice);
+        });
 
-        const district = String(preferred?.District || '').trim();
-        const state = String(preferred?.State || '').trim();
+        if (suggestions.length > 0) {
+          const verifiedKnown = SERVER_VERIFIED_FALLBACK_PINS[pincode];
+          const primarySuggestion =
+            (verifiedKnown
+              ? suggestions.find(
+                  (s) => s.postOffice.toLowerCase() === verifiedKnown.locality.toLowerCase()
+                )
+              : undefined) ?? suggestions[0];
 
-        if (primaryLocality && state) {
           const result = {
-            locality: primaryLocality,
-            district,
-            state,
+            locality: primarySuggestion.locality,
+            district: primarySuggestion.district,
+            state: primarySuggestion.state,
             pincode,
             country: 'India',
-            postOffices: names,
+            postOffices: suggestions.map((s) => s.postOffice),
+            suggestions,
           };
           setBoundedCache(pincodeCache, pincode, {
             data: result,
@@ -2658,9 +2739,72 @@ async function startServer(): Promise<void> {
         return { found: false };
       }
     } catch {
-      // Upstream timeout or network outage — use verified exact fallback ONLY for known PINs
+      primaryNetworkError = true;
+    }
+
+    // 2. Secondary real postal API fallback (Zippopotam.us India dataset — allowlisted URL only)
+    if (primaryNetworkError) {
+      try {
+        const zippo = (await fetchJsonWithTimeout(
+          `https://api.zippopotam.us/IN/${pincode}`,
+          5000
+        )) as {
+          places?: Array<{
+            'place name'?: string;
+            state?: string;
+          }>;
+        };
+        const places = Array.isArray(zippo?.places) ? zippo.places : [];
+        const suggestions: ServerPincodeSuggestion[] = [];
+        const seen = new Set<string>();
+        for (const place of places) {
+          const name = normalizeCleanField(place['place name']);
+          const state = normalizeCleanField(place.state);
+          if (!name || !state) continue;
+          const key = name.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          suggestions.push({
+            postOffice: name,
+            locality: name,
+            district: '',
+            state,
+            pincode,
+          });
+        }
+        if (suggestions.length > 0) {
+          const result = {
+            locality: suggestions[0].locality,
+            district: suggestions[0].district,
+            state: suggestions[0].state,
+            pincode,
+            country: 'India',
+            postOffices: suggestions.map((s) => s.postOffice),
+            suggestions,
+          };
+          setBoundedCache(pincodeCache, pincode, {
+            data: result,
+            expiresAt: now + 1000 * 60 * 60 * 6, // 6h
+          });
+          return { found: true, data: result };
+        }
+      } catch (err) {
+        // Zippopotam returns HTTP 404 when a PIN genuinely does not exist
+        if (err instanceof Error && err.message === 'HTTP 404') {
+          return { found: false };
+        }
+      }
+
+      // 3. Verified exact fallback ONLY when both real upstream APIs are temporarily unreachable
       const fallback = SERVER_VERIFIED_FALLBACK_PINS[pincode];
       if (fallback) {
+        const suggestion: ServerPincodeSuggestion = {
+          postOffice: fallback.locality,
+          locality: fallback.locality,
+          district: fallback.district,
+          state: fallback.state,
+          pincode,
+        };
         return {
           found: true,
           data: {
@@ -2668,6 +2812,7 @@ async function startServer(): Promise<void> {
             pincode,
             country: 'India',
             postOffices: [fallback.locality],
+            suggestions: [suggestion],
           },
         };
       }
@@ -2754,6 +2899,16 @@ async function startServer(): Promise<void> {
       district: string;
       state: string;
       pincode: string;
+      formattedAddress: string;
+      distanceMeters: number;
+    } | null = null;
+
+    // Real reverse-geocoded address without a verified postal code (NEVER guess a PIN from coordinates)
+    let addressOnlyCandidate: {
+      locality: string;
+      district: string;
+      state: string;
+      formattedAddress: string;
       distanceMeters: number;
     } | null = null;
 
@@ -2769,6 +2924,7 @@ async function startServer(): Promise<void> {
         )) as {
           status?: string;
           results?: Array<{
+            formatted_address?: string;
             address_components?: Array<{ long_name?: string; types?: string[] }>;
             geometry?: { location?: { lat?: number; lng?: number } };
           }>;
@@ -2779,7 +2935,7 @@ async function startServer(): Promise<void> {
             const comps = item.address_components ?? [];
             const findComp = (...types: string[]) =>
               comps.find((c) => types.some((t) => c.types?.includes(t)))?.long_name?.trim() || '';
-            const postcode = findComp('postal_code');
+            const postcode = findComp('postal_code').replace(/\D/g, '');
             const locality =
               findComp('sublocality_level_1', 'sublocality', 'neighborhood') ||
               findComp('locality') ||
@@ -2792,10 +2948,31 @@ async function startServer(): Promise<void> {
               Number.isFinite(resLat) && Number.isFinite(resLon)
                 ? serverHaversineMeters(lat, lon, resLat, resLon)
                 : 0;
+            const formatted =
+              normalizeCleanField(item.formatted_address) ||
+              buildFormattedAddress([locality, district, state]);
 
-            if (/^[1-9]\d{5}$/.test(postcode) && locality && state && dist <= MAX_ALLOWED_DISTANCE_METERS) {
-              candidate = { locality, district, state, pincode: postcode, distanceMeters: Math.round(dist) };
-              break;
+            if (dist <= MAX_ALLOWED_DISTANCE_METERS && locality && state) {
+              if (!addressOnlyCandidate) {
+                addressOnlyCandidate = {
+                  locality,
+                  district,
+                  state,
+                  formattedAddress: formatted,
+                  distanceMeters: Math.round(dist),
+                };
+              }
+              if (/^[1-9]\d{5}$/.test(postcode)) {
+                candidate = {
+                  locality,
+                  district,
+                  state,
+                  pincode: postcode,
+                  formattedAddress: formatted,
+                  distanceMeters: Math.round(dist),
+                };
+                break;
+              }
             }
           }
         }
@@ -2815,7 +2992,9 @@ async function startServer(): Promise<void> {
         )) as {
           lat?: string;
           lon?: string;
+          display_name?: string;
           address?: {
+            road?: string;
             neighbourhood?: string;
             suburb?: string;
             village?: string;
@@ -2840,31 +3019,46 @@ async function startServer(): Promise<void> {
             : 0;
 
         const postcodeRaw = String(addr.postcode || '').replace(/\D/g, '').trim();
-        const locality = (
+        const locality = normalizeCleanField(
           addr.village ||
-          addr.hamlet ||
-          addr.suburb ||
-          addr.neighbourhood ||
-          addr.town ||
-          addr.city_district ||
-          addr.city ||
-          ''
-        ).trim();
-        const district = (addr.state_district || addr.county || addr.city || '').trim();
-        const state = (addr.state || '').trim();
+            addr.hamlet ||
+            addr.suburb ||
+            addr.neighbourhood ||
+            addr.town ||
+            addr.city_district ||
+            addr.city ||
+            ''
+        );
+        const district = normalizeCleanField(addr.state_district || addr.county || addr.city || '');
+        const state = normalizeCleanField(addr.state || '');
+        const formatted = buildFormattedAddress([
+          addr.road,
+          locality,
+          addr.county,
+          district,
+          state,
+        ]);
 
-        if (
-          dist <= MAX_ALLOWED_DISTANCE_METERS &&
-          state &&
-          /^[1-9]\d{5}$/.test(postcodeRaw)
-        ) {
-          candidate = {
-            locality,
-            district,
-            state,
-            pincode: postcodeRaw,
-            distanceMeters: Math.round(dist),
-          };
+        if (dist <= MAX_ALLOWED_DISTANCE_METERS && state) {
+          if (locality && !addressOnlyCandidate) {
+            addressOnlyCandidate = {
+              locality,
+              district,
+              state,
+              formattedAddress: formatted || buildFormattedAddress([locality, district, state]),
+              distanceMeters: Math.round(dist),
+            };
+          }
+          if (/^[1-9]\d{5}$/.test(postcodeRaw)) {
+            candidate = {
+              locality,
+              district,
+              state,
+              pincode: postcodeRaw,
+              formattedAddress: formatted || buildFormattedAddress([locality, district, state]),
+              distanceMeters: Math.round(dist),
+            };
+          }
         }
       } catch {
         // Fall through to Photon
@@ -2884,6 +3078,7 @@ async function startServer(): Promise<void> {
             geometry?: { coordinates?: [number, number] };
             properties?: {
               name?: string;
+              street?: string;
               locality?: string;
               district?: string;
               city?: string;
@@ -2903,41 +3098,77 @@ async function startServer(): Promise<void> {
               ? serverHaversineMeters(lat, lon, Number(coords[1]), Number(coords[0]))
               : 0;
           const postcodeRaw = String(props.postcode || '').replace(/\D/g, '').trim();
-          const locality = (
-            props.locality ||
-            props.district ||
-            props.name ||
-            props.city ||
-            ''
-          ).trim();
-          const district = (props.county || props.city || '').trim();
-          const state = (props.state || '').trim();
+          const locality = normalizeCleanField(
+            props.locality || props.district || props.name || props.city || ''
+          );
+          const district = normalizeCleanField(props.county || props.city || '');
+          const state = normalizeCleanField(props.state || '');
+          const formatted = buildFormattedAddress([
+            props.street,
+            locality,
+            district,
+            state,
+          ]);
 
-          if (
-            dist <= MAX_ALLOWED_DISTANCE_METERS &&
-            state &&
-            /^[1-9]\d{5}$/.test(postcodeRaw)
-          ) {
-            candidate = {
-              locality,
-              district,
-              state,
-              pincode: postcodeRaw,
-              distanceMeters: Math.round(dist),
-            };
-            break;
+          if (dist <= MAX_ALLOWED_DISTANCE_METERS && state) {
+            if (locality && !addressOnlyCandidate) {
+              addressOnlyCandidate = {
+                locality,
+                district,
+                state,
+                formattedAddress: formatted || buildFormattedAddress([locality, district, state]),
+                distanceMeters: Math.round(dist),
+              };
+            }
+            if (/^[1-9]\d{5}$/.test(postcodeRaw)) {
+              candidate = {
+                locality,
+                district,
+                state,
+                pincode: postcodeRaw,
+                formattedAddress: formatted || buildFormattedAddress([locality, district, state]),
+                distanceMeters: Math.round(dist),
+              };
+              break;
+            }
           }
         }
       } catch {
-        // No further fallback — never fabricate location or guess PIN from city
+        // No further fallback — never fabricate location or guess PIN from coordinates
       }
     }
 
+    // Helper to return honest reverse-geocoded address without guessing any PIN code
+    const sendAddressOnlyResponse = (addrOnly: NonNullable<typeof addressOnlyCandidate>) => {
+      const payload = {
+        locality: addrOnly.locality,
+        district: addrOnly.district,
+        state: addrOnly.state,
+        pincode: '',
+        formattedAddress: addrOnly.formattedAddress,
+        country: 'India',
+        latitude: lat,
+        longitude: lon,
+        distanceMeters: addrOnly.distanceMeters,
+        verified: true,
+        needsPincode: true,
+      };
+      setBoundedCache(reverseCache, cacheKey, {
+        data: payload,
+        expiresAt: now + 1000 * 60 * 10,
+      });
+      res.json(payload);
+    };
+
     if (!candidate) {
+      if (addressOnlyCandidate) {
+        sendAddressOnlyResponse(addressOnlyCandidate);
+        return;
+      }
       res.status(422).json({
         code: 'REVERSE_GEOCODE_FAILED',
         error:
-          'Could not verify an exact nearby locality and 6-digit PIN code from your GPS coordinates. Please enter your PIN code manually.',
+          'Could not verify an exact nearby locality from your GPS coordinates. Please enter your 6-digit PIN code manually.',
       });
       return;
     }
@@ -2947,13 +3178,17 @@ async function startServer(): Promise<void> {
     if (pinCheck.found && pinCheck.data) {
       const geocodeStateNorm = candidate.state.toLowerCase();
       const postStateNorm = pinCheck.data.state.toLowerCase();
-      // Reject if PIN belongs to a completely different state than GPS coordinates
+      // Reject mismatched PIN — return honest locality without guessing a PIN
       if (
         geocodeStateNorm &&
         postStateNorm &&
         !geocodeStateNorm.includes(postStateNorm) &&
         !postStateNorm.includes(geocodeStateNorm)
       ) {
+        if (addressOnlyCandidate) {
+          sendAddressOnlyResponse(addressOnlyCandidate);
+          return;
+        }
         res.status(422).json({
           code: 'LOCATION_MISMATCH',
           error:
@@ -2962,24 +3197,29 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      // If OSM returned a specific village/suburb, use it (preferring exact official Post Office match);
-      // if OSM only had block/county level (common in rural India), use India Post's verified locality for this exact GPS PIN.
       const matchedOffice = candidate.locality
         ? pinCheck.data.postOffices.find(
             (po) => po.toLowerCase() === candidate!.locality.toLowerCase()
           )
         : undefined;
       const finalLocality = matchedOffice || candidate.locality || pinCheck.data.locality;
+      const finalDistrict = pinCheck.data.district || candidate.district;
+      const finalState = pinCheck.data.state || candidate.state;
       const finalPayload = {
         locality: finalLocality,
-        district: pinCheck.data.district || candidate.district,
-        state: pinCheck.data.state || candidate.state,
+        district: finalDistrict,
+        state: finalState,
         pincode: candidate.pincode,
+        formattedAddress:
+          candidate.formattedAddress ||
+          buildFormattedAddress([finalLocality, finalDistrict, finalState]),
         country: 'India',
         latitude: lat,
         longitude: lon,
         distanceMeters: candidate.distanceMeters,
         verified: true,
+        needsPincode: false,
+        suggestions: pinCheck.data.suggestions,
       };
       setBoundedCache(reverseCache, cacheKey, {
         data: finalPayload,
@@ -2990,7 +3230,11 @@ async function startServer(): Promise<void> {
     }
 
     if (!pinCheck.found && !pinCheck.unreachable) {
-      // India Post explicitly says this PIN does not exist — reject it
+      // India Post explicitly says this PIN does not exist — never use it; show honest locality if available
+      if (addressOnlyCandidate) {
+        sendAddressOnlyResponse(addressOnlyCandidate);
+        return;
+      }
       res.status(422).json({
         code: 'PIN_NOT_FOUND',
         error:
@@ -3014,11 +3258,15 @@ async function startServer(): Promise<void> {
       district: candidate.district,
       state: candidate.state,
       pincode: candidate.pincode,
+      formattedAddress:
+        candidate.formattedAddress ||
+        buildFormattedAddress([candidate.locality, candidate.district, candidate.state]),
       country: 'India',
       latitude: lat,
       longitude: lon,
       distanceMeters: candidate.distanceMeters,
       verified: true,
+      needsPincode: false,
     };
     setBoundedCache(reverseCache, cacheKey, {
       data: verifiedPayload,

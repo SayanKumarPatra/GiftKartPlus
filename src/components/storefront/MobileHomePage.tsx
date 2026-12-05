@@ -97,6 +97,7 @@ export function MobileHomePage() {
     status: locationStatus,
     errorCode: locationErrorCode,
     errorMessage: locationErrorMessage,
+    gpsAddressHint,
     savedAddressEntries,
     requestCurrentLocation,
     lookupManualPincode,
@@ -832,10 +833,10 @@ export function MobileHomePage() {
         />
       </div>
 
-      {/* Accurate Delivery Location Modal (Priority 1 Saved Addresses / 2 GPS / 3 Manual PIN) */}
+      {/* Accurate Delivery Location Modal (Keyboard-safe top-anchored scrollable dialog) */}
       {locationPopupOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 lg:hidden"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3.5 pt-3 pb-3 lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mobile-location-permission-title"
@@ -844,8 +845,8 @@ export function MobileHomePage() {
             className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
             onClick={() => setLocationPopupOpen(false)}
           />
-          <div className="relative z-10 max-h-[85dvh] w-full max-w-[360px] overflow-y-auto rounded-3xl border border-[#EFE3FF] bg-white px-4 pt-4 pb-5 shadow-[0_24px_54px_-16px_rgba(43,11,78,0.45)]">
-            <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[380px] flex-col overflow-hidden rounded-3xl border border-[#EFE3FF] bg-white shadow-[0_24px_54px_-16px_rgba(43,11,78,0.45)]">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#F4ECFF] px-4 py-3">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#6A11CB]">
                   <MapPin className="h-4 w-4 stroke-[2.2]" />
@@ -867,18 +868,21 @@ export function MobileHomePage() {
               </button>
             </div>
 
-            <DeliveryLocationEditorPanel
-              currentLocation={deliveryLocation}
-              status={locationStatus}
-              errorCode={locationErrorCode}
-              errorMessage={locationErrorMessage}
-              savedAddressEntries={savedAddressEntries}
-              onRequestGps={() => requestCurrentLocation(true)}
-              onLookupPincode={lookupManualPincode}
-              onConfirmPincode={confirmManualPincode}
-              onSelectSavedAddress={selectSavedAddress}
-              onApplied={() => setLocationPopupOpen(false)}
-            />
+            <div className="overflow-y-auto overscroll-contain px-4 pt-3 pb-5">
+              <DeliveryLocationEditorPanel
+                currentLocation={deliveryLocation}
+                status={locationStatus}
+                errorCode={locationErrorCode}
+                errorMessage={locationErrorMessage}
+                gpsAddressHint={gpsAddressHint}
+                savedAddressEntries={savedAddressEntries}
+                onRequestGps={() => requestCurrentLocation(true)}
+                onLookupPincode={lookupManualPincode}
+                onConfirmPincode={confirmManualPincode}
+                onSelectSavedAddress={selectSavedAddress}
+                onApplied={() => setLocationPopupOpen(false)}
+              />
+            </div>
           </div>
         </div>
       )}

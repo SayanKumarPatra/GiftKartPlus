@@ -164,6 +164,7 @@ export function MobileProductDetailPage({
     status: locationStatus,
     errorCode: locationErrorCode,
     errorMessage: locationErrorMessage,
+    gpsAddressHint,
     serviceability,
     savedAddressEntries,
     requestCurrentLocation,
@@ -1333,53 +1334,58 @@ export function MobileProductDetailPage({
             className="fixed inset-0 bg-[#1E1035]/50 backdrop-blur-xs"
             onClick={() => setDeliveryModalOpen(false)}
           />
-          <div className="relative z-10 max-h-[85dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl border-t border-[#EFE3FF] bg-white px-4 pb-6 pt-3 shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DFCEF5]" />
+          <div className="relative z-10 flex max-h-[calc(100dvh-1rem)] w-full max-w-[460px] flex-col overflow-hidden rounded-t-3xl border-t border-[#EFE3FF] bg-white shadow-[0_-18px_40px_rgba(30,16,53,0.25)]">
+            <div className="shrink-0 border-b border-[#F4ECFF] px-4 pb-3 pt-2.5">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#DFCEF5]" />
 
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-[#6A11CB]" aria-hidden="true" />
-                <h3
-                  id="pdp-delivery-sheet-title"
-                  className="text-[16px] font-extrabold text-[#111111]"
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5 text-[#6A11CB]" aria-hidden="true" />
+                  <h3
+                    id="pdp-delivery-sheet-title"
+                    className="text-[16px] font-extrabold text-[#111111]"
+                  >
+                    Delivery Location &amp; PIN Code
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryModalOpen(false)}
+                  aria-label="Close delivery editor"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
                 >
-                  Delivery Location & PIN Code
-                </h3>
+                  <X className="h-4 w-4 stroke-[2.3]" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setDeliveryModalOpen(false)}
-                aria-label="Close delivery editor"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6EEFF] text-[#6A11CB] active:bg-[#EAD9FF]"
-              >
-                <X className="h-4 w-4 stroke-[2.3]" />
-              </button>
             </div>
 
-            <DeliveryLocationEditorPanel
-              currentLocation={deliveryLocation}
-              status={locationStatus}
-              errorCode={locationErrorCode}
-              errorMessage={locationErrorMessage}
-              savedAddressEntries={savedAddressEntries}
-              onRequestGps={() => requestCurrentLocation(true)}
-              onLookupPincode={lookupManualPincode}
-              onConfirmPincode={confirmManualPincode}
-              onSelectSavedAddress={selectSavedAddress}
-              onApplied={(appliedLabel) => {
-                setDeliveryModalOpen(false);
-                pushToast({
-                  title:
-                    appliedLabel === 'GPS Location'
-                      ? 'Delivery location updated from GPS'
-                      : `Delivery location updated`,
-                  description:
-                    appliedLabel === 'GPS Location' ? undefined : appliedLabel,
-                  variant: 'success',
-                  compact: true,
-                });
-              }}
-            />
+            <div className="overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
+              <DeliveryLocationEditorPanel
+                currentLocation={deliveryLocation}
+                status={locationStatus}
+                errorCode={locationErrorCode}
+                errorMessage={locationErrorMessage}
+                gpsAddressHint={gpsAddressHint}
+                savedAddressEntries={savedAddressEntries}
+                onRequestGps={() => requestCurrentLocation(true)}
+                onLookupPincode={lookupManualPincode}
+                onConfirmPincode={confirmManualPincode}
+                onSelectSavedAddress={selectSavedAddress}
+                onApplied={(appliedLabel) => {
+                  setDeliveryModalOpen(false);
+                  pushToast({
+                    title:
+                      appliedLabel === 'GPS Location'
+                        ? 'Delivery location updated from GPS'
+                        : `Delivery location updated`,
+                    description:
+                      appliedLabel === 'GPS Location' ? undefined : appliedLabel,
+                    variant: 'success',
+                    compact: true,
+                  });
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

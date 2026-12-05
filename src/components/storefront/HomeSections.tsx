@@ -28,6 +28,7 @@ export function DesktopDeliveryLocationBar() {
     status,
     errorCode,
     errorMessage,
+    gpsAddressHint,
     serviceability,
     savedAddressEntries,
     requestCurrentLocation,
@@ -79,13 +80,14 @@ export function DesktopDeliveryLocationBar() {
           </button>
 
           {dropdownOpen && (
-            <div className="absolute left-0 top-full z-30 mt-1 w-80 rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-xl shadow-[#2B0B4E]/12">
+            <div className="absolute left-0 top-full z-40 mt-1 max-h-[min(78vh,560px)] w-[360px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-xl shadow-[#2B0B4E]/15">
               <DeliveryLocationEditorPanel
                 compact
                 currentLocation={deliveryLocation}
                 status={status}
                 errorCode={errorCode}
                 errorMessage={errorMessage}
+                gpsAddressHint={gpsAddressHint}
                 savedAddressEntries={savedAddressEntries}
                 onRequestGps={() => requestCurrentLocation(true)}
                 onLookupPincode={lookupManualPincode}
