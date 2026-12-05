@@ -150,6 +150,14 @@ async function ensureDecodedAudioBuffer(ctx: AudioContext): Promise<AudioBuffer 
 }
 
 /**
+ * Returns a fresh clone of the cached Lottie JSON synchronously if already preloaded.
+ */
+export function getCachedMobileOrderSuccessLottieData(): Record<string, unknown> | null {
+  if (!lottieDataCache) return null;
+  return JSON.parse(JSON.stringify(lottieDataCache)) as Record<string, unknown>;
+}
+
+/**
  * Loads and caches the user-provided Lottie JSON animation data.
  * Returns a fresh clone for each mount so lottie-web mutations never affect replays.
  */
@@ -158,7 +166,7 @@ export async function loadMobileOrderSuccessLottieData(): Promise<Record<string,
     return JSON.parse(JSON.stringify(lottieDataCache)) as Record<string, unknown>;
   }
   if (!lottieFetchPromise) {
-    lottieFetchPromise = fetch(MOBILE_ORDER_SUCCESS_LOTTIE_URL, { cache: 'force-cache' })
+    lottieFetchPromise = fetch(MOBILE_ORDER_SUCCESS_LOTTIE_URL)
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status} while loading ${MOBILE_ORDER_SUCCESS_LOTTIE_URL}`);

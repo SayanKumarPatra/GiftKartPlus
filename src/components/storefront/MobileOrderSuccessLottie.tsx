@@ -1,6 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import lottie, { type AnimationItem } from 'lottie-web';
-import { loadMobileOrderSuccessLottieData } from '../../utils/orderSuccessSound';
+import {
+  getCachedMobileOrderSuccessLottieData,
+  loadMobileOrderSuccessLottieData,
+} from '../../utils/orderSuccessSound';
 
 interface MobileOrderSuccessLottieProps {
   orderKey: string;
@@ -8,35 +12,65 @@ interface MobileOrderSuccessLottieProps {
 }
 
 /**
- * Smooth 60fps vector Lottie animation player for Mobile Order Success screen.
- * Uses the user-provided Lottie JSON asset via lottie-web SVG renderer.
+ * Compact, smooth 60fps vector Lottie animation player for Mobile Order Confirmation.
+ * Initializes synchronously when preloaded on Checkout and explicitly starts playback from frame 0.
  */
 export function MobileOrderSuccessLottie({
   orderKey,
   label,
 }: MobileOrderSuccessLottieProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     let anim: AnimationItem | null = null;
+    setFailed(false);
 
-    void loadMobileOrderSuccessLottieData().then((animationData) => {
-      if (!active || !containerRef.current || !animationData) return;
+    const mountAnimation = (animationData: Record<string, unknown> | null) => {
+      if (!active || !containerRef.current) return;
+      if (!animationData) {
+        setFailed(true);
+        return;
+      }
 
-      containerRef.current.innerHTML = '';
-      anim = lottie.loadAnimation({
-        container: containerRef.current,
-        renderer: 'svg',
-        loop: false,
-        autoplay: true,
-        animationData,
-        rendererSettings: {
-          preserveAspectRatio: 'xMidYMid meet',
-          progressiveLoad: false,
-        },
-      });
-    });
+      try {
+        containerRef.current.innerHTML = '';
+        anim = lottie.loadAnimation({
+          container: containerRef.current,
+          renderer: 'svg',
+          loop: false,
+          autoplay: true,
+          animationData,
+          rendererSettings: {
+            preserveAspectRatio: 'xMidYMid meet',
+            progressiveLoad: false,
+          },
+        });
+        anim.addEventListener('DOMLoaded', () => {
+          if (active && anim && anim.isPaused) {
+            anim.goToAndPlay(0, true);
+          }
+        });
+        anim.addEventListener('data_failed', () => {
+          console.error('[GiftKart OrderAnimation] Lottie data_failed event triggered.');
+          if (active) setFailed(true);
+        });
+        if (anim.isPaused) {
+          anim.goToAndPlay(0, true);
+        }
+      } catch (err) {
+        console.error('[GiftKart OrderAnimation] Failed to initialize Lottie animation:', err);
+        if (active) setFailed(true);
+      }
+    };
+
+    const cached = getCachedMobileOrderSuccessLottieData();
+    if (cached) {
+      mountAnimation(cached);
+    } else {
+      void loadMobileOrderSuccessLottieData().then(mountAnimation);
+    }
 
     return () => {
       active = false;
@@ -47,11 +81,23 @@ export function MobileOrderSuccessLottie({
     };
   }, [orderKey]);
 
+  if (failed) {
+    return (
+      <div
+        role="img"
+        aria-label={label}
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#22B51E] ring-[7px] ring-[#EAF8E8] lg:hidden"
+      >
+        <Check className="h-7 w-7 text-white stroke-[3.4]" aria-hidden="true" />
+      </div>
+    );
+  }
+
   return (
     <div
       role="img"
       aria-label={label}
-      className="relative -my-6 flex h-[212px] w-[212px] items-center justify-center overflow-visible min-[390px]:h-[228px] min-[390px]:w-[228px] lg:hidden"
+      className="relative -my-7 flex h-[144px] w-[144px] items-center justify-center overflow-visible lg:hidden"
     >
       <div
         ref={containerRef}

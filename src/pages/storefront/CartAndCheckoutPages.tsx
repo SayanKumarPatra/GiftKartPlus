@@ -69,6 +69,7 @@ import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
+import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
 import { playMobileOrderSuccessSound } from '../../utils/orderSuccessSound';
 
 function normalizePhoneDigits(raw?: string): string {
@@ -1693,13 +1694,20 @@ export function OrderConfirmationPage() {
         );
 
   return (
-    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-white px-4 pb-28 pt-7 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:px-0 lg:pb-12 lg:pt-8">
+    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-white px-3.5 pb-24 pt-4 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:px-0 lg:pb-12 lg:pt-8">
       <div className="mx-auto flex w-full max-w-[460px] flex-col items-center text-center lg:max-w-[540px]">
         {/* 1. Order Confirmed Section */}
+        {/* Mobile Green Checkmark Lottie Animation (User-Provided Lottie JSON) */}
+        <MobileOrderSuccessLottie
+          orderKey={order.orderNumber}
+          label={t('orderConfirmedTitle')}
+        />
+
+        {/* Desktop Green Success Checkmark (Unchanged for Desktop >= 1024px) */}
         <div
           role="img"
           aria-label={t('orderConfirmedTitle')}
-          className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-[#22B51E] ring-[9px] ring-[#EAF8E8]"
+          className="hidden h-[68px] w-[68px] items-center justify-center rounded-full bg-[#22B51E] ring-[9px] ring-[#EAF8E8] lg:flex"
         >
           <Check
             className="h-9 w-9 text-white stroke-[3.4]"
@@ -1707,11 +1715,11 @@ export function OrderConfirmationPage() {
           />
         </div>
 
-        <div className="mt-5">
-          <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-[#230B44] sm:text-[28px]">
+        <div className="mt-1.5 lg:mt-5">
+          <h1 className="text-[20px] font-extrabold leading-tight tracking-[-0.02em] text-[#230B44] min-[390px]:text-[21px] lg:text-[28px]">
             {t('orderConfirmedTitle')}
           </h1>
-          <p className="mt-1.5 text-[14px] leading-[1.5] text-[#554B68]">
+          <p className="mt-1 text-[12px] leading-[1.4] text-[#554B68] min-[390px]:text-[12.5px] lg:mt-1.5 lg:text-[14px] lg:leading-[1.5]">
             {language === 'en' ? (
               <>
                 Thank you for shopping with{' '}
@@ -1725,27 +1733,27 @@ export function OrderConfirmationPage() {
           </p>
         </div>
 
-        {/* 2, 3 & 4. Unified Order Summary Card */}
-        <div className="mt-6 w-full overflow-hidden rounded-[18px] border border-[#E7DFF2] bg-white text-left">
+        {/* 2, 3 & 4. Unified Compact Order Summary Card */}
+        <div className="mt-3.5 w-full overflow-hidden rounded-[14px] border border-[#E7DFF2] bg-white text-left lg:mt-6 lg:rounded-[18px]">
           {/* Order Items Header */}
-          <div className="flex items-center gap-2.5 border-b border-[#EFE8FA] bg-[#FAF6FF] px-4 py-3">
+          <div className="flex items-center gap-2 border-b border-[#EFE8FA] bg-[#FAF6FF] px-3 py-2 lg:gap-2.5 lg:px-4 lg:py-3">
             <ShoppingBag
-              className="h-[19px] w-[19px] shrink-0 text-[#6A11CB] stroke-[2.1]"
+              className="h-4 w-4 shrink-0 text-[#6A11CB] stroke-[2.1] lg:h-[19px] lg:w-[19px]"
               aria-hidden="true"
             />
-            <h2 className="text-[15.5px] font-extrabold tracking-[-0.01em] text-[#230B44]">
+            <h2 className="text-[13.5px] font-extrabold tracking-[-0.01em] text-[#230B44] lg:text-[15.5px]">
               {t('orderItems')} ({totalProductCount})
             </h2>
           </div>
 
-          {/* Order Items List */}
-          <ul className="divide-y divide-[#F1EBF8] px-4">
+          {/* Order Items List (Compact Single-Row Product Items) */}
+          <ul className="divide-y divide-[#F1EBF8] px-3 lg:px-4">
             {order.items.map((item, idx) => (
               <li
                 key={`${item.productSkuSnapshot}-${idx}`}
-                className="flex items-center gap-3.5 py-3.5"
+                className="flex items-center gap-2.5 py-2.5 lg:gap-3.5 lg:py-3.5"
               >
-                <div className="h-[62px] w-[68px] shrink-0 overflow-hidden rounded-[10px] border border-[#EFEAF6] bg-[#F7F6FA]">
+                <div className="h-11 w-12 shrink-0 overflow-hidden rounded-[8px] border border-[#EFEAF6] bg-[#F7F6FA] lg:h-[62px] lg:w-[68px] lg:rounded-[10px]">
                   <ProductImage
                     src={item.imageSnapshot}
                     alt={item.productNameSnapshot}
@@ -1754,95 +1762,97 @@ export function OrderConfirmationPage() {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-[14.5px] font-bold leading-snug text-[#230B44]">
-                    {localizeEntity(item.productNameSnapshot, 'name')}
-                  </p>
-                  <p className="mt-1 text-[13px] font-medium text-[#655B7A]">
-                    {t('qtyShort')}: {item.quantity}
-                  </p>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 lg:block">
+                    <p className="text-[12.5px] font-bold leading-snug text-[#230B44] lg:line-clamp-2 lg:text-[14.5px]">
+                      {localizeEntity(item.productNameSnapshot, 'name')}
+                    </p>
+                    <span className="shrink-0 text-[11px] font-medium text-[#655B7A] lg:mt-1 lg:block lg:text-[13px]">
+                      {t('qtyShort')}: {item.quantity}
+                    </span>
+                  </div>
                 </div>
-                <span className="shrink-0 pl-1 text-right text-[15.5px] font-extrabold tabular-nums text-[#F0127A]">
+                <span className="shrink-0 pl-1 text-right text-[13.5px] font-extrabold tabular-nums text-[#F0127A] lg:text-[15.5px]">
                   {formatInr(item.lineTotalInr)}
                 </span>
               </li>
             ))}
           </ul>
 
-          {/* Order Information Rows */}
-          <div className="divide-y divide-[#F1EBF8] border-t border-[#EFE8FA] px-4">
-            <div className="flex items-start gap-2.5 py-3 sm:gap-3">
-              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+          {/* Order Information Rows (Compact Single Rows) */}
+          <div className="divide-y divide-[#F1EBF8] border-t border-[#EFE8FA] px-3 lg:px-4">
+            <div className="flex items-start gap-2 py-2 lg:gap-3 lg:py-3">
+              <div className="flex w-[118px] shrink-0 items-center gap-1.5 text-[#5C5170] min-[390px]:w-[126px] lg:w-[162px] lg:gap-2">
                 <MapPin
-                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#230B44] stroke-[1.85] lg:h-[17px] lg:w-[17px]"
                   aria-hidden="true"
                 />
-                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                <span className="whitespace-nowrap text-[11.5px] font-medium leading-tight min-[390px]:text-[12px] lg:text-[13px]">
                   {t('deliveryAddress')}
                 </span>
               </div>
               <span
                 aria-hidden="true"
-                className="mt-0.5 h-4 w-px shrink-0 bg-[#E6DDF2]"
+                className="mt-0.5 h-3.5 w-px shrink-0 bg-[#E6DDF2] lg:h-4"
               />
-              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[13px]">
+              <span className="min-w-0 flex-1 break-words text-right text-[11.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[12px] lg:text-[13px]">
                 {fullDeliveryAddress}
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5 py-3 sm:gap-3">
-              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+            <div className="flex items-center gap-2 py-2 lg:gap-3 lg:py-3">
+              <div className="flex w-[118px] shrink-0 items-center gap-1.5 text-[#5C5170] min-[390px]:w-[126px] lg:w-[162px] lg:gap-2">
                 <CreditCard
-                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#230B44] stroke-[1.85] lg:h-[17px] lg:w-[17px]"
                   aria-hidden="true"
                 />
-                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                <span className="whitespace-nowrap text-[11.5px] font-medium leading-tight min-[390px]:text-[12px] lg:text-[13px]">
                   {t('paymentMethod')}
                 </span>
               </div>
               <span
                 aria-hidden="true"
-                className="h-4 w-px shrink-0 bg-[#E6DDF2]"
+                className="h-3.5 w-px shrink-0 bg-[#E6DDF2] lg:h-4"
               />
-              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[13px]">
+              <span className="min-w-0 flex-1 text-right text-[11.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[12px] lg:text-[13px]">
                 {translatePaymentMethod(
                   order.paymentMethod || 'Cash on Delivery (COD)'
                 )}
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5 py-3 sm:gap-3">
-              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+            <div className="flex items-center gap-2 py-2 lg:gap-3 lg:py-3">
+              <div className="flex w-[118px] shrink-0 items-center gap-1.5 text-[#5C5170] min-[390px]:w-[126px] lg:w-[162px] lg:gap-2">
                 <Calendar
-                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#230B44] stroke-[1.85] lg:h-[17px] lg:w-[17px]"
                   aria-hidden="true"
                 />
-                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                <span className="whitespace-nowrap text-[11.5px] font-medium leading-tight min-[390px]:text-[12px] lg:text-[13px]">
                   {t('orderDateTime')}
                 </span>
               </div>
               <span
                 aria-hidden="true"
-                className="h-4 w-px shrink-0 bg-[#E6DDF2]"
+                className="h-3.5 w-px shrink-0 bg-[#E6DDF2] lg:h-4"
               />
-              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold tabular-nums leading-snug text-[#230B44] min-[390px]:text-[13px]">
+              <span className="min-w-0 flex-1 text-right text-[11.5px] font-bold tabular-nums leading-snug text-[#230B44] min-[390px]:text-[12px] lg:text-[13px]">
                 {formattedOrderDateTime}
               </span>
             </div>
           </div>
 
           {/* Grand Total Highlighted Lavender Row */}
-          <div className="px-3.5 pb-3.5 pt-2">
-            <div className="flex items-center justify-between gap-3 rounded-[12px] bg-[#F2E7FB] px-4 py-3.5">
-              <div className="flex items-center gap-2.5">
+          <div className="px-2.5 pb-2.5 pt-1.5 lg:px-3.5 lg:pb-3.5 lg:pt-2">
+            <div className="flex items-center justify-between gap-2 rounded-[10px] bg-[#F2E7FB] px-3 py-2.5 lg:gap-3 lg:rounded-[12px] lg:px-4 lg:py-3.5">
+              <div className="flex items-center gap-2 lg:gap-2.5">
                 <Tag
-                  className="h-[18px] w-[18px] shrink-0 text-[#230B44] stroke-[2]"
+                  className="h-4 w-4 shrink-0 text-[#230B44] stroke-[2] lg:h-[18px] lg:w-[18px]"
                   aria-hidden="true"
                 />
-                <span className="text-[16px] font-extrabold tracking-[-0.01em] text-[#230B44]">
+                <span className="text-[14px] font-extrabold tracking-[-0.01em] text-[#230B44] lg:text-[16px]">
                   {t('grandTotal')}
                 </span>
               </div>
-              <span className="text-[21px] font-extrabold leading-none tabular-nums text-[#F0127A]">
+              <span className="text-[17.5px] font-extrabold leading-none tabular-nums text-[#F0127A] lg:text-[21px]">
                 {formatInr(order.grandTotalInr)}
               </span>
             </div>
@@ -1850,7 +1860,7 @@ export function OrderConfirmationPage() {
         </div>
 
         {/* Single Action Option: My Orders (Unchanged Purple-Pink Style) */}
-        <div className="mt-5 w-full">
+        <div className="mt-3.5 w-full lg:mt-5">
           <Link
             to="/my-orders"
             className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-[48px] w-full text-[15px]`}
