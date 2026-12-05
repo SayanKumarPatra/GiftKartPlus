@@ -156,7 +156,7 @@ function CompactOrderStatusBadge({
 
 export function MobileOrdersPage() {
   const { customerAccount } = useAuth();
-  const { data: rawOrders } = useCustomerOrders(
+  const { data: rawOrders, refresh: refreshOrders } = useCustomerOrders(
     customerAccount?.id,
     customerAccount?.email
   );
@@ -190,6 +190,9 @@ export function MobileOrdersPage() {
         order={selectedOrder.rawOrder}
         storeSettings={storeSettings}
         onBack={() => setSelectedOrderId(null)}
+        onOrderUpdated={() => {
+          refreshOrders();
+        }}
       />
     );
   }

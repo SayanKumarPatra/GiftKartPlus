@@ -216,6 +216,7 @@ export function OrderDetailsPage() {
           order={order}
           storeSettings={storeSettings}
           onBack={() => navigate('/my-orders')}
+          onOrderUpdated={(updated) => setOrder(updated)}
         />
       </div>
 
