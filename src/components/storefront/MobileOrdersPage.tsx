@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Package,
+  Star,
   Truck,
   XCircle,
 } from 'lucide-react';
@@ -11,16 +12,23 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   useCustomerOrders,
+  useProductReviews,
   useStoreSettings,
 } from '../../hooks/useStoreData';
-import type { DemoOrder, OrderFulfillmentStatus } from '../../types';
+import type {
+  DemoOrder,
+  OrderFulfillmentStatus,
+  ProductReview,
+} from '../../types';
 import { ProductImage } from '../ui/ProductImage';
 import { EmptyOrdersView } from './EmptyOrdersView';
 import { MobileOrderDetailsView } from './MobileOrderDetailsView';
-import { formatInr } from '../../utils/format';
 import {
-  normalizeOrderStatus,
-} from '../../utils/orderLifecycle';
+  ProductReviewModal,
+  type ReviewModalTarget,
+} from './ProductReviewModal';
+import { formatInr } from '../../utils/format';
+import { normalizeOrderStatus } from '../../utils/orderLifecycle';
 import type { TranslationKey } from '../../i18n/translations';
 
 type DisplayOrderStatus =
@@ -44,7 +52,10 @@ interface MobileOrderViewModel {
 
 interface OrderLocalizationHelpers {
   t: (key: TranslationKey) => string;
-  localizeEntity: (fallback: string, field: 'name' | 'shortDescription' | 'description') => string;
+  localizeEntity: (
+    fallback: string,
+    field: 'name' | 'shortDescription' | 'description'
+  ) => string;
 }
 
 function mapFulfillmentToDisplayStatus(
@@ -160,12 +171,15 @@ export function MobileOrdersPage() {
     customerAccount?.id,
     customerAccount?.email
   );
+  const { data: allReviews, refresh: refreshReviews } = useProductReviews();
   const { data: storeSettings } = useStoreSettings();
   const { language, t, localizeEntity } = useLanguage();
   const [searchParams] = useSearchParams();
 
   const previewParam = searchParams.get('view');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [draftRatings, setDraftRatings] = useState<Record<string, number>>({});
+  const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
 
   const isEmptyPreview = previewParam === 'empty';
 
@@ -177,6 +191,19 @@ export function MobileOrdersPage() {
     };
     return rawOrders.map((order) => toMobileOrderViewModel(order, loc));
   }, [rawOrders, customerAccount, isEmptyPreview, t, localizeEntity]);
+
+  const reviewByOrderProduct = useMemo(() => {
+    const map = new Map<string, ProductReview>();
+    for (const review of allReviews) {
+      if (review.orderId && review.productId) {
+        const key = `${review.orderId}::${review.productId}`;
+        if (!map.has(key)) {
+          map.set(key, review);
+        }
+      }
+    }
+    return map;
+  }, [allReviews]);
 
   const selectedOrder = selectedOrderId
     ? ordersSource.find((o) => o.id === selectedOrderId) ?? null
@@ -210,19 +237,13 @@ export function MobileOrdersPage() {
         <EmptyOrdersView />
       ) : (
         /* COMPACT MOBILE MY ORDERS LIST */
-        <section
-          aria-label="My Orders"
-          className="w-full px-3.5 pt-0.5"
-        >
+        <section aria-label="My Orders" className="w-full px-3.5 pt-0.5">
           {/* 1. My Orders Header Banner (Dedicated Box Icon Container + Heading & Subtitle) */}
           <div className="flex items-center gap-3 rounded-[16px] bg-[#F4E9FE] px-3.5 py-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#E7D5FC] bg-white text-[#7A18D6] shadow-[0_2px_8px_rgba(106,17,203,0.08)]">
               <Package className="h-5 w-5 stroke-[2.1]" aria-hidden="true" />
             </div>
-            <span
-              aria-hidden="true"
-              className="h-7 w-px shrink-0 bg-[#DFC9F9]"
-            />
+            <span aria-hidden="true" className="h-7 w-px shrink-0 bg-[#DFC9F9]" />
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-[19px] font-extrabold leading-tight tracking-[-0.015em] text-[#230B44] min-[390px]:text-[20px]">
                 {t('myOrders')}
@@ -235,64 +256,248 @@ export function MobileOrdersPage() {
             </div>
           </div>
 
-          {/* 2. Flat Divider-Separated Order List (No Cards, No Filter Tabs, No Progress Tracker) */}
+          {/* 2. Flat Divider-Separated Order List */}
           <div className="mt-2 divide-y divide-[#E7DDF4] border-b border-[#E7DDF4]">
-            {ordersSource.map((order) => (
-              <button
-                key={order.id}
-                type="button"
-                onClick={() => setSelectedOrderId(order.id)}
-                aria-label={`View details for ${order.orderIdLabel}`}
-                className="flex w-full items-center gap-2.5 py-3 text-left transition-colors active:bg-[#FAF5FF] min-[390px]:gap-3"
-              >
-                {/* Left: Uniform Compact Product Image */}
-                <div className="h-[56px] w-[60px] shrink-0 overflow-hidden rounded-[10px] border border-[#EFE8F6] bg-[#F7F6FA] min-[390px]:h-[60px] min-[390px]:w-[66px]">
-                  <ProductImage
-                    src={order.productImage}
-                    alt={order.primaryProductName}
-                    aspectClass="h-full w-full"
-                    eager
-                  />
-                </div>
+            {ordersSource.map((order) => {
+              // Non-delivered orders stay 100% unchanged
+              if (
+                order.displayStatus !== 'Delivered' ||
+                order.rawOrder.items.length === 0
+              ) {
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => setSelectedOrderId(order.id)}
+                    aria-label={`View details for ${order.orderIdLabel}`}
+                    className="flex w-full items-center gap-2.5 py-3 text-left transition-colors active:bg-[#FAF5FF] min-[390px]:gap-3"
+                  >
+                    {/* Left: Uniform Compact Product Image */}
+                    <div className="h-[56px] w-[60px] shrink-0 overflow-hidden rounded-[10px] border border-[#EFE8F6] bg-[#F7F6FA] min-[390px]:h-[60px] min-[390px]:w-[66px]">
+                      <ProductImage
+                        src={order.productImage}
+                        alt={order.primaryProductName}
+                        aspectClass="h-full w-full"
+                        eager
+                      />
+                    </div>
 
-                {/* Middle: Product Name, Quantity & Price */}
-                <div className="min-w-0 flex-1">
-                  <h2 className="line-clamp-2 break-words text-[13px] font-extrabold leading-[1.28] text-[#230B44] min-[390px]:text-[13.5px]">
-                    {order.primaryProductName}
-                    {order.extraItemsCount > 0
-                      ? ` +${order.extraItemsCount}`
-                      : ''}
-                  </h2>
-                  <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
-                    <span className="font-medium text-[#5F5473]">
-                      {t('qtyShort')}:{' '}
-                      <span className="font-extrabold text-[#230B44]">
-                        {order.totalQuantity}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="h-3 w-px shrink-0 bg-[#D8CCE8]"
-                    />
-                    <span className="font-extrabold tabular-nums text-[#230B44]">
-                      {formatInr(order.grandTotalInr)}
-                    </span>
+                    {/* Middle: Product Name, Quantity & Price */}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="line-clamp-2 break-words text-[13px] font-extrabold leading-[1.28] text-[#230B44] min-[390px]:text-[13.5px]">
+                        {order.primaryProductName}
+                        {order.extraItemsCount > 0
+                          ? ` +${order.extraItemsCount}`
+                          : ''}
+                      </h2>
+                      <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
+                        <span className="font-medium text-[#5F5473]">
+                          {t('qtyShort')}:{' '}
+                          <span className="font-extrabold text-[#230B44]">
+                            {order.totalQuantity}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-px shrink-0 bg-[#D8CCE8]"
+                        />
+                        <span className="font-extrabold tabular-nums text-[#230B44]">
+                          {formatInr(order.grandTotalInr)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right: Status Badge & Arrow Icon */}
+                    <div className="flex shrink-0 items-center gap-1 min-[390px]:gap-1.5">
+                      <CompactOrderStatusBadge
+                        status={order.displayStatus}
+                        t={t}
+                      />
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-[#7A18D6] stroke-[2.4]"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+                );
+              }
+
+              // Delivered order: render each delivered product with its own isolated Review Section below a thin divider
+              const isSingleItemOrder = order.rawOrder.items.length === 1;
+
+              return order.rawOrder.items.map((item, itemIdx) => {
+                const reviewKey = `${order.id}::${item.productId}`;
+                const existingReview = reviewByOrderProduct.get(reviewKey);
+                const selectedRating = existingReview
+                  ? existingReview.rating
+                  : (draftRatings[reviewKey] ?? 5);
+                const localizedItemName = localizeEntity(
+                  item.productNameSnapshot,
+                  'name'
+                );
+                const displayPriceInr = isSingleItemOrder
+                  ? order.grandTotalInr
+                  : item.lineTotalInr;
+
+                return (
+                  <div
+                    key={`${order.id}-${item.productId}-${itemIdx}`}
+                    className="w-full"
+                  >
+                    {/* Delivered Product Row */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderId(order.id)}
+                      aria-label={`View details for ${localizedItemName}`}
+                      className="flex w-full items-center gap-2.5 py-3 text-left transition-colors active:bg-[#FAF5FF] min-[390px]:gap-3"
+                    >
+                      <div className="h-[56px] w-[60px] shrink-0 overflow-hidden rounded-[10px] border border-[#EFE8F6] bg-[#F7F6FA] min-[390px]:h-[60px] min-[390px]:w-[66px]">
+                        <ProductImage
+                          src={item.imageSnapshot}
+                          alt={localizedItemName}
+                          aspectClass="h-full w-full"
+                          eager
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <h2 className="line-clamp-2 break-words text-[13px] font-extrabold leading-[1.28] text-[#230B44] min-[390px]:text-[13.5px]">
+                          {localizedItemName}
+                        </h2>
+                        <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
+                          <span className="font-medium text-[#5F5473]">
+                            {t('qtyShort')}:{' '}
+                            <span className="font-extrabold text-[#230B44]">
+                              {item.quantity}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="h-3 w-px shrink-0 bg-[#D8CCE8]"
+                          />
+                          <span className="font-extrabold tabular-nums text-[#230B44]">
+                            {formatInr(displayPriceInr)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1 min-[390px]:gap-1.5">
+                        <CompactOrderStatusBadge status="Delivered" t={t} />
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-[#7A18D6] stroke-[2.4]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+
+                    {/* Thin Divider Line between Delivered Product and Review Section */}
+                    <div className="border-t border-[#DFD8EA]" />
+
+                    {/* Compact Delivered Product Review Section (No extra card, box, or background) */}
+                    <div className="pb-3 pt-2.5">
+                      <p className="text-[13px] font-bold leading-snug text-[#1D1030] min-[390px]:text-[13.5px]">
+                        We are glad you loved the product!
+                      </p>
+
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        {/* 5 Interactive Green Stars */}
+                        <div
+                          role="radiogroup"
+                          aria-label={`Rate ${localizedItemName}`}
+                          className="flex items-center gap-0.5 min-[390px]:gap-1"
+                        >
+                          {[1, 2, 3, 4, 5].map((starValue) => {
+                            const isFilled = starValue <= selectedRating;
+                            return (
+                              <button
+                                key={starValue}
+                                type="button"
+                                role="radio"
+                                aria-checked={starValue === selectedRating}
+                                aria-label={`${starValue} out of 5 stars for ${localizedItemName}`}
+                                disabled={Boolean(existingReview)}
+                                onClick={() => {
+                                  if (existingReview) return;
+                                  setDraftRatings((prev) => ({
+                                    ...prev,
+                                    [reviewKey]: starValue,
+                                  }));
+                                }}
+                                className={`flex h-9 w-7 items-center justify-center transition-transform min-[390px]:w-8 ${
+                                  existingReview
+                                    ? 'cursor-default'
+                                    : 'cursor-pointer active:scale-90'
+                                }`}
+                              >
+                                <Star
+                                  className={`h-[24px] w-[24px] transition-colors min-[390px]:h-[26px] min-[390px]:w-[26px] ${
+                                    isFilled
+                                      ? 'fill-[#0D9B55] text-[#0D9B55]'
+                                      : 'fill-transparent text-[#B8C7BE] stroke-[1.7]'
+                                  }`}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Add Photos/Comment Button (or Reviewed status preventing duplicate reviews) */}
+                        {existingReview ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#BDE7CE] bg-[#F1FBF5] px-2.5 py-2 text-[12px] font-bold leading-none text-[#118448] min-[390px]:px-3 min-[390px]:text-[12.5px]">
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 shrink-0 stroke-[2.2]"
+                              aria-hidden="true"
+                            />
+                            <span>Reviewed</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReviewTarget({
+                                orderId: order.id,
+                                orderNumber: order.rawOrder.orderNumber,
+                                productId: item.productId,
+                                productName: item.productNameSnapshot,
+                                productImage: item.imageSnapshot,
+                                customerId:
+                                  customerAccount?.id ||
+                                  order.rawOrder.customerAccountId,
+                                customerEmail:
+                                  customerAccount?.email ||
+                                  order.rawOrder.customer.email,
+                                customerPhone:
+                                  customerAccount?.phone ||
+                                  order.rawOrder.customer.phone,
+                                authorName:
+                                  customerAccount?.fullName ||
+                                  order.rawOrder.customer.fullName,
+                                initialRating: selectedRating,
+                              })
+                            }
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-[8px] border-[1.4px] border-[#A8168E] bg-white px-3 py-2 text-[12px] font-bold leading-none text-[#A8168E] transition-all active:scale-[0.98] active:bg-[#FDF2FA] min-[390px]:px-3.5 min-[390px]:text-[13px]"
+                          >
+                            Add Photos/Comment
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-
-                {/* Right: Status Badge & Arrow Icon */}
-                <div className="flex shrink-0 items-center gap-1 min-[390px]:gap-1.5">
-                  <CompactOrderStatusBadge status={order.displayStatus} t={t} />
-                  <ChevronRight
-                    className="h-4 w-4 shrink-0 text-[#7A18D6] stroke-[2.4]"
-                    aria-hidden="true"
-                  />
-                </div>
-              </button>
-            ))}
+                );
+              });
+            })}
           </div>
         </section>
       )}
+
+      {/* Per-Product Verified Review Flow Modal */}
+      <ProductReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onSubmitted={() => {
+          refreshReviews();
+        }}
+      />
     </div>
   );
 }

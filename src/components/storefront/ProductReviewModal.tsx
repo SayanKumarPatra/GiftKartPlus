@@ -16,6 +16,7 @@ export interface ReviewModalTarget {
   customerEmail?: string;
   customerPhone?: string;
   authorName: string;
+  initialRating?: number;
   existingReview?: ProductReview;
 }
 
@@ -100,7 +101,11 @@ export function ProductReviewModal({
 
   useEffect(() => {
     if (!target) return;
-    setRating(target.existingReview?.rating ?? 5);
+    const clampedInitial =
+      typeof target.initialRating === 'number'
+        ? Math.min(5, Math.max(1, Math.round(target.initialRating)))
+        : 5;
+    setRating(target.existingReview?.rating ?? clampedInitial);
     setHoverRating(0);
     setComment(target.existingReview?.comment ?? '');
     setPhotos(target.existingReview?.photos ?? []);
@@ -172,6 +177,25 @@ export function ProductReviewModal({
     setSubmitting(true);
     setError(null);
     try {
+      if (!target.existingReview) {
+        const existingForProduct = await services.community.listReviews(
+          target.productId
+        );
+        const duplicate = existingForProduct.find(
+          (rev) =>
+            rev.orderId === target.orderId && rev.productId === target.productId
+        );
+        if (duplicate) {
+          setError(
+            language === 'bn'
+              ? 'এই অর্ডারের এই প্রোডাক্টটির জন্য আপনার রিভিউ ইতিমধ্যেই জমা দেওয়া হয়েছে।'
+              : 'You have already submitted a review for this product in this order.'
+          );
+          onSubmitted?.(existingForProduct);
+          return;
+        }
+      }
+
       const nowIso = new Date().toISOString();
       const reviewPayload: ProductReview = {
         id:
