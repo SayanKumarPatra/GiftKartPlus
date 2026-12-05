@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Briefcase,
@@ -75,12 +75,14 @@ import {
   isOrderReceiptAvailable,
   resolveOrderReceipt,
 } from '../../utils/orderReceiptPdf';
+import { MobileOrderDetailsView } from '../../components/storefront/MobileOrderDetailsView';
 
 /* ============================================================================
  * #14 ORDER DETAILS PAGE (/order/:orderNumber)
  * ========================================================================== */
 export function OrderDetailsPage() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const navigate = useNavigate();
   const { customerAccount } = useAuth();
   const {
     language,
@@ -207,7 +209,18 @@ export function OrderDetailsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
+    <>
+      {/* Mobile (< 1024px): Redesigned Compact Mobile Order Details View */}
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
+        <MobileOrderDetailsView
+          order={order}
+          storeSettings={storeSettings}
+          onBack={() => navigate('/my-orders')}
+        />
+      </div>
+
+      {/* Desktop (>= 1024px): Unchanged Desktop Order Details Page */}
+      <div className="mx-auto hidden max-w-4xl space-y-5 sm:space-y-6 lg:block">
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#6E5B85]">
         <Link to="/" className="hover:text-[#6A11CB]">{t('home')}</Link>
@@ -585,7 +598,8 @@ export function OrderDetailsPage() {
           });
         }}
       />
-    </div>
+      </div>
+    </>
   );
 }
 
