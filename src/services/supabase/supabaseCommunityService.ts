@@ -1,4 +1,7 @@
-import type { ICommunityDataService } from '../local/localCommunityService';
+import type {
+  CreateReviewResult,
+  ICommunityDataService,
+} from '../local/localCommunityService';
 import {
   ORDER_ADDRESS_CHANGE_ROW_LABEL,
   ORDER_ADDRESS_CHANGE_ROW_PREFIX,
@@ -19,6 +22,10 @@ import {
   mapProductReviewRow,
   mapSavedAddressRow,
 } from './supabaseMappers';
+
+// Process-level concurrency guard preventing simultaneous double-submissions
+// for the same (customer_id, order_id, product_id) tuple.
+const inFlightReviewLocks = new Map<string, Promise<CreateReviewResult>>();
 
 export class SupabaseCommunityDataService implements ICommunityDataService {
   private readonly fallback = new LocalCommunityDataService();
@@ -293,6 +300,183 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
     }
 
     return ((data ?? []) as Record<string, unknown>[]).map(mapProductReviewRow);
+  }
+
+  async getCustomerOrderProductReview(
+    orderId: string,
+    productId: string
+  ): Promise<ProductReview | null> {
+    if (!orderId || !productId) return null;
+    const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+
+    let query = client
+      .from('product_reviews')
+      .select('*')
+      .eq('order_id', orderId)
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (uid) {
+      query = query.eq('customer_id', uid);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        reportSchemaNotInitializedOnce('product_reviews');
+        return null;
+      }
+      throw new Error(error.message || 'Failed to check existing review.');
+    }
+
+    const row = Array.isArray(data) ? data[0] : null;
+    return row ? mapProductReviewRow(row as Record<string, unknown>) : null;
+  }
+
+  /**
+   * Strict non-overwriting review creation:
+   *  1. Enforces in-flight concurrency lock per (customer_id, order_id, product_id)
+   *  2. Checks database BEFORE inserting — returns duplicate=true if already reviewed
+   *  3. Uses strict INSERT (NEVER UPSERT) so existing reviews can never be silently overwritten
+   *  4. Gracefully catches PostgreSQL unique constraint violation (23505) on concurrent races
+   */
+  async createReview(review: ProductReview): Promise<CreateReviewResult> {
+    const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+    if (!uid) {
+      throw new Error('Please sign in to submit a product review.');
+    }
+
+    const orderId = (review.orderId ?? '').trim();
+    const productId = (review.productId ?? '').trim();
+    if (!orderId || !productId) {
+      throw new Error('Order ID and Product ID are required to submit a review.');
+    }
+
+    const ratingNum = Math.round(Number(review.rating) || 0);
+    if (ratingNum < 1 || ratingNum > 5) {
+      throw new Error('Please select a rating between 1 and 5 stars.');
+    }
+
+    const trimmedComment = (review.comment ?? '').trim();
+    if (trimmedComment.length > 500) {
+      throw new Error('Comment cannot exceed 500 characters.');
+    }
+
+    const sanitizedPhotos = (Array.isArray(review.photos) ? review.photos : [])
+      .filter((url) => typeof url === 'string' && url.trim().length > 0)
+      .slice(0, 5);
+
+    const lockKey = `${uid}::${orderId}::${productId}`;
+    const existingInFlight = inFlightReviewLocks.get(lockKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const run = (async (): Promise<CreateReviewResult> => {
+      // Step 1: Check database first for existing review by (customer_id, order_id, product_id)
+      const existing = await this.getCustomerOrderProductReview(orderId, productId);
+      if (existing) {
+        const reviews = await this.listReviews();
+        return {
+          created: false,
+          duplicate: true,
+          review: existing,
+          reviews,
+        };
+      }
+
+      // Step 2: Strict INSERT (never UPSERT) so Postgres unique index guards concurrent races
+      const nowIso = new Date().toISOString();
+      const reviewId =
+        review.id?.trim() ||
+        `rev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      const payload = {
+        id: reviewId,
+        product_id: productId,
+        product_name: (review.productName ?? '').trim(),
+        order_id: orderId,
+        order_number: review.orderNumber?.trim() || null,
+        customer_id: uid,
+        customer_email: review.customerEmail?.trim().toLowerCase() ?? null,
+        customer_phone: review.customerPhone?.trim() ?? null,
+        author_name: review.authorName.trim() || 'Verified Customer',
+        rating: ratingNum,
+        comment: trimmedComment,
+        photos: sanitizedPhotos,
+        verified_purchase: true,
+        is_approved: true,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const { data, error } = await client
+        .from('product_reviews')
+        .insert(payload)
+        .select('*')
+        .single();
+
+      if (error) {
+        if (isSupabaseSchemaMissingError(error)) {
+          throw new Error(SCHEMA_MIGRATION_HINT);
+        }
+        // PostgreSQL unique_violation (23505): another request already inserted for this order+product
+        if (
+          error.code === '23505' ||
+          error.message.toLowerCase().includes('duplicate key')
+        ) {
+          const racedExisting =
+            (await this.getCustomerOrderProductReview(orderId, productId)) ??
+            review;
+          const reviews = await this.listReviews();
+          storeEvents.emit('community');
+          return {
+            created: false,
+            duplicate: true,
+            review: racedExisting,
+            reviews,
+          };
+        }
+        if (error.code === '42501') {
+          throw new Error(
+            'Reviews can only be submitted after your order for this product has been delivered.'
+          );
+        }
+        throw new Error(error.message || 'Failed to submit review.');
+      }
+
+      const createdReview = data
+        ? mapProductReviewRow(data as Record<string, unknown>)
+        : {
+            ...review,
+            id: reviewId,
+            customerId: uid,
+            rating: ratingNum,
+            comment: trimmedComment,
+            photos: sanitizedPhotos,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+      storeEvents.emit('community');
+      const reviews = await this.listReviews();
+      return {
+        created: true,
+        duplicate: false,
+        review: createdReview,
+        reviews,
+      };
+    })();
+
+    inFlightReviewLocks.set(lockKey, run);
+    try {
+      return await run;
+    } finally {
+      inFlightReviewLocks.delete(lockKey);
+    }
   }
 
   async upsertReview(review: ProductReview): Promise<ProductReview[]> {

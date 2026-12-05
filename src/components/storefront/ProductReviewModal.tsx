@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { Camera, CheckCircle2, Loader2, Star, Trash2, X } from 'lucide-react';
 import type { ProductReview } from '../../types';
 import { services } from '../../services/registry';
+import {
+  isSupabaseConfigured,
+  uploadReviewPhotoToSupabaseStorage,
+  validateReviewImageFile,
+} from '../../lib/supabase';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../ui/ProductImage';
@@ -34,7 +39,8 @@ const RATING_LABEL_KEYS = {
   5: 'ratingExcellent',
 } as const;
 
-const MAX_PHOTOS = 3;
+const MAX_PHOTOS = 5;
+const MAX_COMMENT_CHARS = 500;
 
 async function compressReviewPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -143,18 +149,21 @@ export function ProductReviewModal({
     try {
       const nextPhotos: string[] = [];
       for (const file of files.slice(0, remainingSlots)) {
-        if (!file.type.startsWith('image/')) {
-          setError('Please choose JPG, PNG, or WebP photos only.');
+        const validationErr = validateReviewImageFile(file);
+        if (validationErr) {
+          setError(validationErr);
           continue;
         }
-        const compressed = await compressReviewPhoto(file);
-        nextPhotos.push(compressed);
+        const photoUrl = isSupabaseConfigured()
+          ? await uploadReviewPhotoToSupabaseStorage(file)
+          : await compressReviewPhoto(file);
+        nextPhotos.push(photoUrl);
       }
       if (nextPhotos.length > 0) {
         setPhotos((prev) => [...prev, ...nextPhotos].slice(0, MAX_PHOTOS));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to process photo.');
+      setError(err instanceof Error ? err.message : 'Failed to upload photo.');
     } finally {
       setUploadingPhoto(false);
     }
@@ -169,33 +178,14 @@ export function ProductReviewModal({
       setError('Please select a star rating.');
       return;
     }
-    if (trimmedComment.length < 3) {
-      setError('Please write a short comment about your experience.');
+    if (trimmedComment.length > MAX_COMMENT_CHARS) {
+      setError(`Comment must be ${MAX_COMMENT_CHARS} characters or less.`);
       return;
     }
 
     setSubmitting(true);
     setError(null);
     try {
-      if (!target.existingReview) {
-        const existingForProduct = await services.community.listReviews(
-          target.productId
-        );
-        const duplicate = existingForProduct.find(
-          (rev) =>
-            rev.orderId === target.orderId && rev.productId === target.productId
-        );
-        if (duplicate) {
-          setError(
-            language === 'bn'
-              ? 'এই অর্ডারের এই প্রোডাক্টটির জন্য আপনার রিভিউ ইতিমধ্যেই জমা দেওয়া হয়েছে।'
-              : 'You have already submitted a review for this product in this order.'
-          );
-          onSubmitted?.(existingForProduct);
-          return;
-        }
-      }
-
       const nowIso = new Date().toISOString();
       const reviewPayload: ProductReview = {
         id:
@@ -219,12 +209,31 @@ export function ProductReviewModal({
         updatedAt: nowIso,
       };
 
+      if (!target.existingReview) {
+        const result = await services.community.createReview(reviewPayload);
+        if (result.duplicate) {
+          setError(
+            language === 'bn'
+              ? 'এই অর্ডারের এই প্রোডাক্টটির জন্য আপনার রিভিউ ইতিমধ্যেই জমা দেওয়া হয়েছে।'
+              : 'You have already submitted a review for this product in this order.'
+          );
+          onSubmitted?.(result.reviews);
+          return;
+        }
+        pushToast({
+          title: t('customerReviews'),
+          description: t('reviewPublishedToast'),
+          variant: 'success',
+        });
+        onSubmitted?.(result.reviews);
+        onClose();
+        return;
+      }
+
       const updatedReviews = await services.community.upsertReview(reviewPayload);
       pushToast({
-        title: target.existingReview ? t('editYourReview') : t('customerReviews'),
-        description: target.existingReview
-          ? t('reviewUpdatedToast')
-          : t('reviewPublishedToast'),
+        title: t('editYourReview'),
+        description: t('reviewUpdatedToast'),
         variant: 'success',
       });
       onSubmitted?.(updatedReviews);
@@ -320,15 +329,15 @@ export function ProductReviewModal({
                     <Star
                       className={`h-8 w-8 transition-colors ${
                         filled
-                          ? 'fill-amber-400 text-amber-400 drop-shadow-[0_2px_6px_rgba(251,191,36,0.45)]'
-                          : 'text-[#D6C5EC]'
+                          ? 'fill-[#0D9B55] text-[#0D9B55]'
+                          : 'fill-transparent text-[#0D9B55]/40 stroke-[1.7]'
                       }`}
                     />
                   </button>
                 );
               })}
             </div>
-            <p className="mt-1 text-[12px] font-extrabold text-[#6A11CB]">
+            <p className="mt-1 text-[12px] font-extrabold text-[#0E8A4B]">
               {activeStar} / 5 · {t(RATING_LABEL_KEYS[activeStar as 1 | 2 | 3 | 4 | 5] ?? 'ratingExcellent')}
             </p>
           </div>
@@ -340,18 +349,18 @@ export function ProductReviewModal({
                 htmlFor="verified-review-comment"
                 className="text-[12px] font-bold text-[#2B0B4E]"
               >
-                {t('yourFeedbackLabel')} *
+                {t('yourFeedbackLabel')}
               </label>
               <span className="text-[11px] tabular-nums text-[#7A6894]">
-                {comment.length}/600
+                {comment.length}/{MAX_COMMENT_CHARS}
               </span>
             </div>
             <textarea
               id="verified-review-comment"
               rows={3}
-              maxLength={600}
+              maxLength={MAX_COMMENT_CHARS}
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onChange={(e) => setComment(e.target.value.slice(0, MAX_COMMENT_CHARS))}
               placeholder={t('feedbackPlaceholder')}
               className="mt-1.5 w-full rounded-xl border border-[#DFD2F2] bg-[#FAF8FC] px-3 py-2.5 text-[13px] text-[#2B0B4E] placeholder:text-[#8E7AA6] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
             />

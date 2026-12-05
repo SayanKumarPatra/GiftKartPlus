@@ -141,6 +141,25 @@ export async function removeOldCustomerAvatar(
   }
 }
 
+export const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB max per review photo
+
+export function validateReviewImageFile(file: File): string | null {
+  const mime = (file.type || '').toLowerCase();
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const validExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
+
+  if (!AVATAR_ALLOWED_MIME_TYPES.has(mime) && !validExt) {
+    return 'Please choose a valid JPG, PNG, WebP, or GIF photo.';
+  }
+  if (file.size <= 0) {
+    return 'The selected photo file appears to be empty.';
+  }
+  if (file.size > REVIEW_PHOTO_MAX_BYTES) {
+    return 'Each photo must be 5 MB or smaller.';
+  }
+  return null;
+}
+
 /**
  * Uploads an image File or Blob to Supabase Storage (giftkart-media bucket)
  * and returns its public HTTPS URL.
@@ -155,20 +174,25 @@ export async function uploadImageToSupabaseStorage(
     if (validationError) {
       throw new Error(validationError);
     }
+  } else if (folder === 'reviews') {
+    const validationError = validateReviewImageFile(file);
+    if (validationError) {
+      throw new Error(validationError);
+    }
   }
 
   const client = getSupabaseClient();
-  const safeExt = (file.name.split('.').pop() || 'webp')
+  const safeExt = (file.name.split('.').pop() || 'jpg')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
     .slice(0, 6);
-  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt || 'webp'}`;
+  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt || 'jpg'}`;
   const path = ownerScope ? `${folder}/${ownerScope}/${uniqueName}` : `${folder}/${uniqueName}`;
 
   const { error } = await client.storage.from(SUPABASE_MEDIA_BUCKET).upload(path, file, {
     cacheControl: '31536000',
     upsert: folder !== 'avatars' && folder !== 'reviews',
-    contentType: file.type || 'image/webp',
+    contentType: file.type || 'image/jpeg',
   });
   if (error) {
     throw new Error(error.message || 'Image upload to Supabase Storage failed.');
@@ -176,3 +200,28 @@ export async function uploadImageToSupabaseStorage(
   const { data } = client.storage.from(SUPABASE_MEDIA_BUCKET).getPublicUrl(path);
   return data.publicUrl;
 }
+
+/**
+ * Uploads a customer's review photo to Supabase Storage under
+ * giftkart-media/reviews/<authenticatedUserId>/... and returns its public HTTPS URL.
+ */
+export async function uploadReviewPhotoToSupabaseStorage(
+  file: File
+): Promise<string> {
+  const validationError = validateReviewImageFile(file);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+  const client = getSupabaseClient();
+  const { data: sessionData } = await client.auth.getSession();
+  let uid = sessionData.session?.user?.id ?? null;
+  if (!uid) {
+    const { data: userData } = await client.auth.getUser();
+    uid = userData.user?.id ?? null;
+  }
+  if (!uid) {
+    throw new Error('Please sign in to upload review photos.');
+  }
+  return uploadImageToSupabaseStorage('reviews', file, uid);
+}
+

@@ -21,6 +21,13 @@ import {
   type SavedAddress,
 } from '../../types';
 
+export interface CreateReviewResult {
+  created: boolean;
+  duplicate: boolean;
+  review: ProductReview;
+  reviews: ProductReview[];
+}
+
 export interface ICommunityDataService {
   listSavedAddresses(): Promise<SavedAddress[]>;
   saveAddress(address: SavedAddress): Promise<SavedAddress[]>;
@@ -31,6 +38,11 @@ export interface ICommunityDataService {
   subscribeNewsletter(email: string): Promise<{ added: boolean; subscriber: NewsletterSubscriber }>;
 
   listReviews(productId?: string): Promise<ProductReview[]>;
+  getCustomerOrderProductReview(
+    orderId: string,
+    productId: string
+  ): Promise<ProductReview | null>;
+  createReview(review: ProductReview): Promise<CreateReviewResult>;
   upsertReview(review: ProductReview): Promise<ProductReview[]>;
   deleteReview(reviewId: string): Promise<ProductReview[]>;
 }
@@ -129,6 +141,49 @@ export class LocalCommunityDataService implements ICommunityDataService {
       return all;
     }
     return all.filter((r) => r.productId === productId);
+  }
+
+  async getCustomerOrderProductReview(
+    orderId: string,
+    productId: string
+  ): Promise<ProductReview | null> {
+    if (!orderId || !productId) return null;
+    await ensureServerHydrated();
+    const all = getLiveStore().productReviews;
+    return (
+      all.find((r) => r.orderId === orderId && r.productId === productId) ?? null
+    );
+  }
+
+  async createReview(review: ProductReview): Promise<CreateReviewResult> {
+    if (!review.orderId || !review.productId) {
+      throw new Error('Order and product information are required to submit a review.');
+    }
+    const existing = await this.getCustomerOrderProductReview(
+      review.orderId,
+      review.productId
+    );
+    if (existing) {
+      const reviews = await this.listReviews();
+      return {
+        created: false,
+        duplicate: true,
+        review: existing,
+        reviews,
+      };
+    }
+
+    const reviews = await this.upsertReview(review);
+    const saved =
+      reviews.find(
+        (r) => r.orderId === review.orderId && r.productId === review.productId
+      ) ?? review;
+    return {
+      created: true,
+      duplicate: false,
+      review: saved,
+      reviews,
+    };
   }
 
   async upsertReview(review: ProductReview): Promise<ProductReview[]> {

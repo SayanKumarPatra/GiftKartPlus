@@ -29,6 +29,7 @@ import {
   OrderTrackingVehicleLottie,
   type VehicleMotionMode,
 } from './OrderTrackingVehicleLottie';
+import { MobileOrderDetailsReviewSection } from './MobileOrderDetailsReviewSection';
 import { formatInr } from '../../utils/format';
 import {
   normalizeOrderStatus,
@@ -741,6 +742,11 @@ export function MobileOrderDetailsView({
             </div>
           )}
         </section>
+
+        {/* 2B. Delivered Product Review System (Shown ONLY when Order Status === Delivered) */}
+        {stage === 'Delivered' && (
+          <MobileOrderDetailsReviewSection order={currentOrder} />
+        )}
 
         {/* 3. Order Information (Compact 4 Rows, Flat with Thin Dividers) */}
         <section
