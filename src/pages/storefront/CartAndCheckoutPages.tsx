@@ -67,10 +67,8 @@ import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
-import {
-  MOBILE_ORDER_SUCCESS_GIF_URL,
-  playMobileOrderSuccessSound,
-} from '../../utils/orderSuccessSound';
+import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
+import { playMobileOrderSuccessSound } from '../../utils/orderSuccessSound';
 
 function normalizePhoneDigits(raw?: string): string {
   if (!raw) return '';
@@ -1643,7 +1641,7 @@ export function OrderConfirmationPage() {
 
   useEffect(() => {
     if (!loading && order && navState?.orderJustPlaced) {
-      playMobileOrderSuccessSound(order.orderNumber);
+      void playMobileOrderSuccessSound(order.orderNumber);
     }
   }, [loading, order, navState?.orderJustPlaced]);
 
@@ -1674,15 +1672,11 @@ export function OrderConfirmationPage() {
   return (
     <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-gradient-to-b from-[#FDF9FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-28 pt-6 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:bg-none lg:px-0 lg:pb-12 lg:pt-6">
       <div className="mx-auto flex max-w-md flex-col items-center text-center">
-        {/* Mobile Order Success GIF Animation (User-Provided Transparent GIF) */}
-        <div className="flex h-[142px] w-[142px] items-center justify-center min-[390px]:h-[150px] min-[390px]:w-[150px] lg:hidden">
-          <img
-            src={`${MOBILE_ORDER_SUCCESS_GIF_URL}?o=${encodeURIComponent(order.orderNumber)}`}
-            alt={t('orderConfirmedTitle')}
-            decoding="async"
-            className="h-full w-full select-none object-contain"
-          />
-        </div>
+        {/* Mobile Order Success Lottie Animation (User-Provided Lottie JSON) */}
+        <MobileOrderSuccessLottie
+          orderKey={order.orderNumber}
+          label={t('orderConfirmedTitle')}
+        />
 
         {/* Desktop Order Placed Celebration Animation (Unchanged for Desktop >= 1024px) */}
         <div className="relative hidden h-32 w-32 items-center justify-center lg:flex">

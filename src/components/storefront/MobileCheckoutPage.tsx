@@ -60,6 +60,7 @@ import {
 } from '../ui/CheckoutActionIcons';
 import {
   playMobileOrderSuccessSound,
+  preloadMobileOrderSuccessAssets,
   primeMobileOrderSuccessSound,
 } from '../../utils/orderSuccessSound';
 import { formatInr } from '../../utils/format';
@@ -225,6 +226,11 @@ export function MobileCheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const lastAccountIdRef = useRef<string | undefined>(customerAccount?.id);
+
+  // Preload mobile order success Lottie JSON and MP3 audio early for zero playback delay
+  useEffect(() => {
+    preloadMobileOrderSuccessAssets();
+  }, []);
 
   // Enforce mandatory customer login before checkout / ordering
   useEffect(() => {
@@ -607,7 +613,7 @@ export function MobileCheckoutPage() {
       });
 
       clearCart();
-      playMobileOrderSuccessSound(created.orderNumber);
+      void playMobileOrderSuccessSound(created.orderNumber);
       pushToast({
         title: `${t('orderPlacedPrefix')} ${created.orderNumber} ${t('orderPlacedSuffix')}`,
         description: t('codOrderConfirmedDesc'),
