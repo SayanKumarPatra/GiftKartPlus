@@ -5,6 +5,7 @@ import {
   BadgePercent,
   Ban,
   Briefcase,
+  Calendar,
   Check,
   ChevronRight,
   CreditCard,
@@ -17,6 +18,7 @@ import {
   PackageCheck,
   Plus,
   ShieldCheck,
+  ShoppingBag,
   Tag,
   Ticket,
   Trash2,
@@ -67,7 +69,6 @@ import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
-import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
 import { playMobileOrderSuccessSound } from '../../utils/orderSuccessSound';
 
 function normalizePhoneDigits(raw?: string): string {
@@ -1574,23 +1575,6 @@ export function CheckoutPage() {
   );
 }
 
-const ORDER_BURST_PARTICLES: {
-  tx: string;
-  ty: string;
-  color: string;
-  size: string;
-  shape: string;
-}[] = [
-  { tx: '-58px', ty: '-48px', color: '#6A11CB', size: 'h-2.5 w-2.5', shape: 'rounded-full' },
-  { tx: '58px', ty: '-46px', color: '#FF4D8D', size: 'h-2.5 w-2.5', shape: 'rounded-full' },
-  { tx: '-70px', ty: '6px', color: '#F59E0B', size: 'h-2 w-3.5', shape: 'rounded-full' },
-  { tx: '70px', ty: '8px', color: '#16A34A', size: 'h-2 w-3.5', shape: 'rounded-full' },
-  { tx: '-46px', ty: '54px', color: '#FF4D8D', size: 'h-2.5 w-2.5', shape: 'rounded-xs' },
-  { tx: '48px', ty: '52px', color: '#6A11CB', size: 'h-2.5 w-2.5', shape: 'rounded-xs' },
-  { tx: '0px', ty: '-68px', color: '#16A34A', size: 'h-2 w-2', shape: 'rounded-full' },
-  { tx: '12px', ty: '64px', color: '#F59E0B', size: 'h-2 w-2', shape: 'rounded-full' },
-];
-
 export function OrderConfirmationPage() {
   const { orderNumber } = useParams();
   const location = useLocation();
@@ -1647,8 +1631,8 @@ export function OrderConfirmationPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12">
-        <div className="h-72 animate-pulse rounded-[28px] bg-[#F5ECFF]" />
+      <div className="mx-auto max-w-md bg-white px-4 py-12">
+        <div className="h-72 animate-pulse rounded-[18px] bg-[#F5ECFF]" />
       </div>
     );
   }
@@ -1669,141 +1653,204 @@ export function OrderConfirmationPage() {
     );
   }
 
+  const totalProductCount = order.items.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const addressParts = [
+    order.customer.addressLine1,
+    order.customer.addressLine2,
+    translatePlace(order.customer.city),
+    order.customer.state ? translatePlace(order.customer.state) : '',
+  ]
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean);
+
+  const uniqueAddressParts = addressParts.filter(
+    (part, index) =>
+      index === 0 ||
+      !addressParts
+        .slice(0, index)
+        .some((prev) => prev.toLowerCase() === part.toLowerCase())
+  );
+
+  const fullDeliveryAddress = order.customer.pincode
+    ? `${uniqueAddressParts.join(', ')} - ${order.customer.pincode}`
+    : uniqueAddressParts.join(', ');
+
+  const formattedOrderDateTime =
+    language === 'bn'
+      ? formatDate(order.createdAt, {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : formatDateTime(order.createdAt).replace(/\b(am|pm)\b/i, (meridiem) =>
+          meridiem.toUpperCase()
+        );
+
   return (
-    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-gradient-to-b from-[#FDF9FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-28 pt-6 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:bg-none lg:px-0 lg:pb-12 lg:pt-6">
-      <div className="mx-auto flex max-w-md flex-col items-center text-center">
-        {/* Mobile Order Success Lottie Animation (User-Provided Lottie JSON) */}
-        <MobileOrderSuccessLottie
-          orderKey={order.orderNumber}
-          label={t('orderConfirmedTitle')}
-        />
-
-        {/* Desktop Order Placed Celebration Animation (Unchanged for Desktop >= 1024px) */}
-        <div className="relative hidden h-32 w-32 items-center justify-center lg:flex">
-          {/* Concentric Expanding Success Ripples */}
-          <span
+    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-white px-4 pb-28 pt-7 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:px-0 lg:pb-12 lg:pt-8">
+      <div className="mx-auto flex w-full max-w-[460px] flex-col items-center text-center lg:max-w-[540px]">
+        {/* 1. Order Confirmed Section */}
+        <div
+          role="img"
+          aria-label={t('orderConfirmedTitle')}
+          className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-[#22B51E] ring-[9px] ring-[#EAF8E8]"
+        >
+          <Check
+            className="h-9 w-9 text-white stroke-[3.4]"
             aria-hidden="true"
-            className="gk-anim-order-ripple-1 absolute h-20 w-20 rounded-full border-2 border-[#16A34A]/45 bg-[#DCFCE7]/50"
           />
-          <span
-            aria-hidden="true"
-            className="gk-anim-order-ripple-2 absolute h-20 w-20 rounded-full border-2 border-[#6A11CB]/30 bg-[#EBD8FF]/35"
-          />
-
-          {/* Celebratory Confetti Burst Particles */}
-          {ORDER_BURST_PARTICLES.map((particle, idx) => (
-            <span
-              key={idx}
-              aria-hidden="true"
-              style={
-                {
-                  '--tx': particle.tx,
-                  '--ty': particle.ty,
-                  backgroundColor: particle.color,
-                } as React.CSSProperties
-              }
-              className={`gk-anim-confetti absolute ${particle.size} ${particle.shape}`}
-            />
-          ))}
-
-          {/* Blooming Success Circle with Self-Drawing Checkmark */}
-          <div className="gk-anim-order-pop relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#22C55E] to-[#16A34A] shadow-[0_14px_30px_-6px_rgba(22,163,74,0.52)] ring-[6px] ring-[#DCFCE7]">
-            <svg
-              viewBox="0 0 48 48"
-              fill="none"
-              aria-hidden="true"
-              className="h-10 w-10"
-            >
-              <path
-                d="M12.5 24.8L20.5 32.8L35.8 16.5"
-                stroke="#FFFFFF"
-                strokeWidth="4.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="gk-anim-check-draw"
-              />
-            </svg>
-          </div>
         </div>
 
-        {/* Title & Confirmation Copy */}
-        <div className="gk-anim-slide-up-1 mt-1.5 lg:mt-2">
-          <h1 className="text-[24px] font-extrabold tracking-[-0.02em] text-[#2B0B4E]">
+        <div className="mt-5">
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-[#230B44] sm:text-[28px]">
             {t('orderConfirmedTitle')}
           </h1>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#5B4775]">
-            {t('orderConfirmedDesc')}
+          <p className="mt-1.5 text-[14px] leading-[1.5] text-[#554B68]">
+            {language === 'en' ? (
+              <>
+                Thank you for shopping with{' '}
+                <span className="font-bold text-[#230B44]">GiftKart</span>.
+                <br />
+                Your order has been placed successfully.
+              </>
+            ) : (
+              t('orderConfirmedDesc')
+            )}
           </p>
         </div>
 
-        {/* Compact Order Summary Card (No Tracking ID) */}
-        <div className="gk-anim-slide-up-2 mt-6 w-full rounded-[22px] border border-[#EBD8FF] bg-white p-4 text-left shadow-[0_10px_28px_-14px_rgba(106,17,203,0.18)]">
-          <ul className="divide-y divide-[#F3E9FF]">
+        {/* 2, 3 & 4. Unified Order Summary Card */}
+        <div className="mt-6 w-full overflow-hidden rounded-[18px] border border-[#E7DFF2] bg-white text-left">
+          {/* Order Items Header */}
+          <div className="flex items-center gap-2.5 border-b border-[#EFE8FA] bg-[#FAF6FF] px-4 py-3">
+            <ShoppingBag
+              className="h-[19px] w-[19px] shrink-0 text-[#6A11CB] stroke-[2.1]"
+              aria-hidden="true"
+            />
+            <h2 className="text-[15.5px] font-extrabold tracking-[-0.01em] text-[#230B44]">
+              {t('orderItems')} ({totalProductCount})
+            </h2>
+          </div>
+
+          {/* Order Items List */}
+          <ul className="divide-y divide-[#F1EBF8] px-4">
             {order.items.map((item, idx) => (
               <li
                 key={`${item.productSkuSnapshot}-${idx}`}
-                className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                className="flex items-center gap-3.5 py-3.5"
               >
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#F2E6FF] bg-[#FAF6FF]">
+                <div className="h-[62px] w-[68px] shrink-0 overflow-hidden rounded-[10px] border border-[#EFEAF6] bg-[#F7F6FA]">
                   <ProductImage
                     src={item.imageSnapshot}
                     alt={item.productNameSnapshot}
-                    aspectClass="aspect-square"
+                    aspectClass="h-full w-full"
+                    eager
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-[13.5px] font-extrabold leading-snug text-[#2B0B4E]">
+                  <p className="line-clamp-2 text-[14.5px] font-bold leading-snug text-[#230B44]">
                     {localizeEntity(item.productNameSnapshot, 'name')}
                   </p>
-                  <p className="mt-0.5 text-[12px] font-semibold text-[#6E5B85]">
+                  <p className="mt-1 text-[13px] font-medium text-[#655B7A]">
                     {t('qtyShort')}: {item.quantity}
                   </p>
                 </div>
-                <span className="shrink-0 text-[14.5px] font-extrabold tabular-nums text-[#FF1F7A]">
+                <span className="shrink-0 pl-1 text-right text-[15.5px] font-extrabold tabular-nums text-[#F0127A]">
                   {formatInr(item.lineTotalInr)}
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="mt-3.5 space-y-2 border-t border-[#EFE3FF] pt-3 text-[12.5px]">
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-[#6E5B85]">{t('deliveryAddress')}</span>
-              <span className="max-w-[65%] text-right font-semibold leading-snug text-[#2B0B4E]">
-                {order.customer.addressLine1}, {translatePlace(order.customer.city)} - {order.customer.pincode}
+          {/* Order Information Rows */}
+          <div className="divide-y divide-[#F1EBF8] border-t border-[#EFE8FA] px-4">
+            <div className="flex items-start gap-2.5 py-3 sm:gap-3">
+              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+                <MapPin
+                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                  {t('deliveryAddress')}
+                </span>
+              </div>
+              <span
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-px shrink-0 bg-[#E6DDF2]"
+              />
+              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[13px]">
+                {fullDeliveryAddress}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[#6E5B85]">{t('paymentMethod')}</span>
-              <span className="font-bold text-[#2B0B4E]">
-                {translatePaymentMethod(order.paymentMethod || 'Cash on Delivery (COD)')}
+
+            <div className="flex items-center gap-2.5 py-3 sm:gap-3">
+              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+                <CreditCard
+                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                  {t('paymentMethod')}
+                </span>
+              </div>
+              <span
+                aria-hidden="true"
+                className="h-4 w-px shrink-0 bg-[#E6DDF2]"
+              />
+              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold leading-snug text-[#230B44] min-[390px]:text-[13px]">
+                {translatePaymentMethod(
+                  order.paymentMethod || 'Cash on Delivery (COD)'
+                )}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[#6E5B85]">{t('orderDate')}</span>
-              <span className="font-semibold text-[#2B0B4E]">
-                {language === 'bn'
-                  ? formatDate(order.createdAt, {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : formatDateTime(order.createdAt)}
+
+            <div className="flex items-center gap-2.5 py-3 sm:gap-3">
+              <div className="flex w-[134px] shrink-0 items-center gap-2 text-[#5C5170] min-[390px]:w-[146px] sm:w-[162px]">
+                <Calendar
+                  className="h-[17px] w-[17px] shrink-0 text-[#230B44] stroke-[1.8]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12.5px] font-medium leading-snug min-[390px]:text-[13px]">
+                  {t('orderDateTime')}
+                </span>
+              </div>
+              <span
+                aria-hidden="true"
+                className="h-4 w-px shrink-0 bg-[#E6DDF2]"
+              />
+              <span className="min-w-0 flex-1 text-right text-[12.5px] font-bold tabular-nums leading-snug text-[#230B44] min-[390px]:text-[13px]">
+                {formattedOrderDateTime}
               </span>
             </div>
-            <div className="flex items-center justify-between border-t border-[#EFE3FF] pt-2.5 text-[15px] font-extrabold text-[#2B0B4E]">
-              <span>{t('grandTotal')}</span>
-              <span className="tabular-nums text-[#6A11CB]">
+          </div>
+
+          {/* Grand Total Highlighted Lavender Row */}
+          <div className="px-3.5 pb-3.5 pt-2">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] bg-[#F2E7FB] px-4 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <Tag
+                  className="h-[18px] w-[18px] shrink-0 text-[#230B44] stroke-[2]"
+                  aria-hidden="true"
+                />
+                <span className="text-[16px] font-extrabold tracking-[-0.01em] text-[#230B44]">
+                  {t('grandTotal')}
+                </span>
+              </div>
+              <span className="text-[21px] font-extrabold leading-none tabular-nums text-[#F0127A]">
                 {formatInr(order.grandTotalInr)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Single Action Option: My Orders */}
-        <div className="gk-anim-slide-up-3 mt-5 w-full">
+        {/* Single Action Option: My Orders (Unchanged Purple-Pink Style) */}
+        <div className="mt-5 w-full">
           <Link
             to="/my-orders"
             className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-[48px] w-full text-[15px]`}
