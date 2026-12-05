@@ -892,7 +892,7 @@ export function MobileOrderDetailsView({
         </section>
 
         {/* 5. Bottom Two Action Buttons (Strict Status-Based Logic) */}
-        <div className="grid grid-cols-2 gap-2 pt-2.5">
+        <div className="grid grid-cols-2 gap-2.5 pt-2.5">
           {canCancelOrder ? (
             <button
               type="button"
@@ -901,13 +901,13 @@ export function MobileOrderDetailsView({
                 setCancelError(null);
                 setCancelModalOpen(true);
               }}
-              className="flex h-[42px] items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#E11D48] bg-white px-2.5 text-[12px] font-extrabold text-[#E11D48] transition-colors active:bg-[#FFF1F2] disabled:opacity-60 min-[390px]:text-[12.5px]"
+              className="inline-flex h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-2 text-[13px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 disabled:cursor-not-allowed disabled:opacity-45 min-[390px]:gap-2 min-[390px]:text-[13.5px]"
             >
               <XCircle
-                className="h-4 w-4 shrink-0 stroke-[2.2]"
+                className="h-[17px] w-[17px] shrink-0 stroke-[2.1] text-[#9F2089]"
                 aria-hidden="true"
               />
-              <span className="whitespace-nowrap">
+              <span className="truncate">
                 {language === 'bn'
                   ? 'অর্ডার বাতিল'
                   : language === 'hi'
@@ -918,13 +918,13 @@ export function MobileOrderDetailsView({
           ) : (
             <Link
               to="/contact"
-              className="flex h-[42px] items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#8B2CE2] bg-white px-2.5 text-[12px] font-extrabold text-[#7A18D6] transition-colors active:bg-[#FAF5FF] min-[390px]:text-[12.5px]"
+              className="inline-flex h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-2 text-[13px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 min-[390px]:gap-2 min-[390px]:text-[13.5px]"
             >
               <Headset
-                className="h-4 w-4 shrink-0 stroke-[2.1]"
+                className="h-[17px] w-[17px] shrink-0 stroke-[2.1] text-[#9F2089]"
                 aria-hidden="true"
               />
-              <span className="whitespace-nowrap">
+              <span className="truncate">
                 {language === 'bn'
                   ? 'সাহায্য প্রয়োজন?'
                   : language === 'hi'
@@ -938,20 +938,20 @@ export function MobileOrderDetailsView({
             type="button"
             disabled={downloadingInvoice}
             onClick={() => void handleDownloadInvoice()}
-            className="flex h-[42px] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#EB1B80] to-[#7D18D4] px-2.5 text-[12px] font-extrabold text-white shadow-[0_4px_12px_rgba(125,24,212,0.24)] transition-opacity active:opacity-90 disabled:opacity-60 min-[390px]:text-[12.5px]"
+            className="inline-flex h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-2 text-[13px] font-bold leading-none tracking-[-0.01em] text-white whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#861973] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/45 disabled:cursor-not-allowed disabled:opacity-45 min-[390px]:gap-2 min-[390px]:text-[13.5px]"
           >
             {downloadingInvoice ? (
               <Loader2
-                className="h-4 w-4 shrink-0 animate-spin"
+                className="h-[17px] w-[17px] shrink-0 animate-spin text-white"
                 aria-hidden="true"
               />
             ) : (
               <Download
-                className="h-4 w-4 shrink-0 stroke-[2.2]"
+                className="h-[17px] w-[17px] shrink-0 stroke-[2.1] text-white"
                 aria-hidden="true"
               />
             )}
-            <span className="whitespace-nowrap">
+            <span className="truncate">
               {downloadingInvoice
                 ? language === 'bn'
                   ? 'ডাউনলোড হচ্ছে...'
@@ -1027,9 +1027,12 @@ export function MobileOrderDetailsView({
               </div>
               <a
                 href={helplineTelHref}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#6A11CB] px-3 text-[11.5px] font-extrabold text-white shadow-xs active:opacity-90"
+                className="inline-flex h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-3 text-[12.5px] font-bold leading-none tracking-[-0.01em] text-white whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#861973] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/45"
               >
-                <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                <PhoneCall
+                  className="h-[15px] w-[15px] shrink-0 stroke-[2.1] text-white"
+                  aria-hidden="true"
+                />
                 <span>
                   {language === 'bn'
                     ? 'কল করুন'
@@ -1040,22 +1043,31 @@ export function MobileOrderDetailsView({
               </a>
             </div>
 
-            <div className="mt-3.5 grid grid-cols-2 gap-2">
+            <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setAddressHelpModalOpen(false)}
-                className="flex h-[40px] items-center justify-center rounded-full border-[1.5px] border-[#D8C5F2] bg-white px-3 text-[12px] font-extrabold text-[#4E3E66] active:bg-[#FAF5FF]"
+                className="inline-flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-2.5 text-[12.5px] font-bold leading-none tracking-[-0.01em] text-[#9F2089] whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#FDF4FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/35 min-[390px]:text-[13px]"
               >
-                {language === 'bn' ? 'বন্ধ করুন' : language === 'hi' ? 'बंद करें' : 'Close'}
+                <X
+                  className="h-[16px] w-[16px] shrink-0 stroke-[2.2] text-[#9F2089]"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {language === 'bn' ? 'বন্ধ করুন' : language === 'hi' ? 'बंद करें' : 'Close'}
+                </span>
               </button>
 
               <Link
                 to="/contact"
                 onClick={() => setAddressHelpModalOpen(false)}
-                className="flex h-[40px] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#EB1B80] to-[#7D18D4] px-3 text-[12px] font-extrabold text-white shadow-[0_4px_12px_rgba(125,24,212,0.25)] active:opacity-90"
+                className="inline-flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-2.5 text-[12.5px] font-bold leading-none tracking-[-0.01em] text-white whitespace-nowrap transition-colors duration-150 active:scale-[0.985] active:bg-[#861973] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9F2089]/45 min-[390px]:text-[13px]"
               >
-                <Headset className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
-                <span className="whitespace-nowrap">
+                <Headset
+                  className="h-[16px] w-[16px] shrink-0 stroke-[2.1] text-white"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
                   {language === 'bn'
                     ? 'হেল্প পেজে যান'
                     : language === 'hi'
