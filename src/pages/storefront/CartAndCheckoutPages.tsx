@@ -1777,11 +1777,11 @@ export function OrderConfirmationPage() {
         <div className="gk-anim-slide-up-3 mt-5 w-full">
           <Link
             to="/my-orders"
-            className="flex h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#6A11CB] via-[#A21CAF] to-[#FF247A] px-6 text-[16px] font-extrabold text-white shadow-[0_8px_22px_-4px_rgba(162,28,175,0.48)] transition-transform active:scale-[0.985]"
+            className={`${PLACE_ORDER_ACTION_BUTTON_CLASS} h-[48px] w-full text-[15px]`}
           >
             <Package className="h-[19px] w-[19px] shrink-0 stroke-[2.2]" />
             <span>{t('myOrders')}</span>
-            <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.5]" />
+            <ChevronRight className="h-5 w-5 shrink-0 stroke-[2.4]" />
           </Link>
         </div>
       </div>
