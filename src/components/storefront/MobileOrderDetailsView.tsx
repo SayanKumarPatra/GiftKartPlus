@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -21,6 +21,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { services } from '../../services/registry';
@@ -70,6 +71,10 @@ interface MobileOrderDetailsViewProps {
   storeSettings: StoreSettings | null;
   onBack: () => void;
   onOrderUpdated?: (updatedOrder: DemoOrder) => void;
+  focusReviewOrderId?: string | null;
+  focusReviewProductId?: string | null;
+  focusReviewActive?: boolean;
+  initialReviewRating?: number | null;
 }
 
 function mapCanonicalToStage(status: OrderFulfillmentStatus): TimelineStage {
@@ -213,7 +218,12 @@ export function MobileOrderDetailsView({
   storeSettings,
   onBack,
   onOrderUpdated,
+  focusReviewOrderId,
+  focusReviewProductId,
+  focusReviewActive,
+  initialReviewRating,
 }: MobileOrderDetailsViewProps) {
+  const { customerAccount } = useAuth();
   const {
     language,
     t,
@@ -269,6 +279,76 @@ export function MobileOrderDetailsView({
 
   // Strict delivery gate: Invoice download is allowed ONLY when actual status is Delivered
   const isInvoiceDownloadAllowed = isOrderReceiptAvailable(currentOrder);
+
+  // Strict security validation for Review Section & Product-Specific Navigation:
+  // 1) Customer must be logged in & own this order
+  // 2) Order ID (when passed in URL) must match currentOrder.id
+  // 3) Product ID (when passed in URL) must belong to currentOrder.items
+  // 4) Order status from database must be Delivered
+  const isAuthenticatedOwner = useMemo(() => {
+    if (!customerAccount) return false;
+    if (
+      currentOrder.customerAccountId &&
+      currentOrder.customerAccountId === customerAccount.id
+    ) {
+      return true;
+    }
+    const accountEmail = customerAccount.email?.trim().toLowerCase();
+    const orderEmail = currentOrder.customer.email?.trim().toLowerCase();
+    return Boolean(accountEmail && orderEmail && accountEmail === orderEmail);
+  }, [
+    customerAccount,
+    currentOrder.customerAccountId,
+    currentOrder.customer.email,
+  ]);
+
+  const orderIdMatches =
+    !focusReviewOrderId || focusReviewOrderId === currentOrder.id;
+
+  const matchedReviewItem = useMemo(() => {
+    if (!focusReviewProductId) return null;
+    return (
+      currentOrder.items.find(
+        (item) => item.productId === focusReviewProductId
+      ) ?? null
+    );
+  }, [currentOrder.items, focusReviewProductId]);
+
+  const hasExplicitReviewQuery = Boolean(
+    focusReviewActive || focusReviewProductId || focusReviewOrderId
+  );
+  const hasInvalidReviewQuery =
+    hasExplicitReviewQuery &&
+    (!orderIdMatches || (Boolean(focusReviewProductId) && !matchedReviewItem));
+
+  const isValidTargetedReview = Boolean(
+    isAuthenticatedOwner &&
+      isInvoiceDownloadAllowed &&
+      stage === 'Delivered' &&
+      orderIdMatches &&
+      matchedReviewItem
+  );
+
+  const shouldShowReviewSection = Boolean(
+    stage === 'Delivered' &&
+      isInvoiceDownloadAllowed &&
+      isAuthenticatedOwner &&
+      !hasInvalidReviewQuery
+  );
+
+  // For multi-product orders opened via a specific product's review CTA, show that exact product first
+  const displayedOrderItems = useMemo(() => {
+    if (!isValidTargetedReview || !matchedReviewItem || currentOrder.items.length <= 1) {
+      return currentOrder.items;
+    }
+    const targetItems = currentOrder.items.filter(
+      (item) => item.productId === matchedReviewItem.productId
+    );
+    const otherItems = currentOrder.items.filter(
+      (item) => item.productId !== matchedReviewItem.productId
+    );
+    return [...targetItems, ...otherItems];
+  }, [currentOrder.items, isValidTargetedReview, matchedReviewItem]);
 
   // Strict cancellation rule: ONLY when status is "Order Placed" (New Order)
   const canCancelOrder =
@@ -603,7 +683,7 @@ export function MobileOrderDetailsView({
           className="border-b border-[#E7DAF7] py-2"
         >
           <ul className="divide-y divide-[#F3ECFB]">
-            {currentOrder.items.map((item, idx) => {
+            {displayedOrderItems.map((item, idx) => {
               const localizedName = localizeEntity(
                 item.productNameSnapshot,
                 'name'
@@ -790,9 +870,18 @@ export function MobileOrderDetailsView({
           )}
         </section>
 
-        {/* 2B. Delivered Product Review System (Shown ONLY when Order Status === Delivered) */}
-        {stage === 'Delivered' && (
-          <MobileOrderDetailsReviewSection order={currentOrder} />
+        {/* 2B. Delivered Product Review System (Shown ONLY when Verified Owner + Order Status === Delivered + Valid Target) */}
+        {shouldShowReviewSection && (
+          <MobileOrderDetailsReviewSection
+            order={currentOrder}
+            targetProductId={
+              isValidTargetedReview ? matchedReviewItem?.productId ?? null : null
+            }
+            shouldFocusTarget={Boolean(isValidTargetedReview && focusReviewActive)}
+            initialRatingForTarget={
+              isValidTargetedReview ? initialReviewRating ?? null : null
+            }
+          />
         )}
 
         {/* 3. Order Information (Compact 4 Rows, Flat with Thin Dividers) */}

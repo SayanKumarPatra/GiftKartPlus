@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronRight,
@@ -23,10 +23,6 @@ import type {
 import { ProductImage } from '../ui/ProductImage';
 import { EmptyOrdersView } from './EmptyOrdersView';
 import { MobileOrderDetailsView } from './MobileOrderDetailsView';
-import {
-  ProductReviewModal,
-  type ReviewModalTarget,
-} from './ProductReviewModal';
 import { formatInr } from '../../utils/format';
 import { normalizeOrderStatus } from '../../utils/orderLifecycle';
 import type { TranslationKey } from '../../i18n/translations';
@@ -171,17 +167,52 @@ export function MobileOrdersPage() {
     customerAccount?.id,
     customerAccount?.email
   );
-  const { data: allReviews, refresh: refreshReviews } = useProductReviews();
+  const { data: allReviews } = useProductReviews();
   const { data: storeSettings } = useStoreSettings();
   const { language, t, localizeEntity } = useLanguage();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const previewParam = searchParams.get('view');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [draftRatings, setDraftRatings] = useState<Record<string, number>>({});
-  const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
 
   const isEmptyPreview = previewParam === 'empty';
+
+  function navigateToProductReview(
+    order: DemoOrder,
+    productId: string,
+    selectedStar?: number
+  ) {
+    if (!customerAccount) return;
+    const ownsOrder =
+      (Boolean(order.customerAccountId) &&
+        order.customerAccountId === customerAccount.id) ||
+      (Boolean(customerAccount.email) &&
+        Boolean(order.customer.email) &&
+        order.customer.email.trim().toLowerCase() ===
+          customerAccount.email.trim().toLowerCase());
+
+    if (
+      !ownsOrder ||
+      normalizeOrderStatus(order.fulfillmentStatus) !== 'Delivered' ||
+      !order.items.some((it) => it.productId === productId)
+    ) {
+      return;
+    }
+    const params = new URLSearchParams({
+      orderId: order.id,
+      productId,
+      review: '1',
+    });
+    if (
+      typeof selectedStar === 'number' &&
+      selectedStar >= 1 &&
+      selectedStar <= 5
+    ) {
+      params.set('rating', String(Math.round(selectedStar)));
+    }
+    navigate(`/order/${encodeURIComponent(order.orderNumber)}?${params.toString()}`);
+  }
 
   const ordersSource = useMemo<MobileOrderViewModel[]>(() => {
     if (isEmptyPreview || !customerAccount) return [];
@@ -330,7 +361,7 @@ export function MobileOrdersPage() {
                 const existingReview = reviewByOrderProduct.get(reviewKey);
                 const selectedRating = existingReview
                   ? existingReview.rating
-                  : (draftRatings[reviewKey] ?? 5);
+                  : 5;
                 const localizedItemName = localizeEntity(
                   item.productNameSnapshot,
                   'name'
@@ -400,9 +431,9 @@ export function MobileOrdersPage() {
                       </p>
 
                       <div className="mt-1.5 flex items-center justify-between gap-2">
-                        {/* 5 Interactive Green Stars */}
+                        {/* 5 Interactive Green Stars -> Navigate to Product-Specific Order Details Review Section */}
                         <div
-                          role="radiogroup"
+                          role="group"
                           aria-label={`Rate ${localizedItemName}`}
                           className="flex items-center gap-0.5 min-[390px]:gap-1"
                         >
@@ -412,22 +443,15 @@ export function MobileOrdersPage() {
                               <button
                                 key={starValue}
                                 type="button"
-                                role="radio"
-                                aria-checked={starValue === selectedRating}
-                                aria-label={`${starValue} out of 5 stars for ${localizedItemName}`}
-                                disabled={Boolean(existingReview)}
-                                onClick={() => {
-                                  if (existingReview) return;
-                                  setDraftRatings((prev) => ({
-                                    ...prev,
-                                    [reviewKey]: starValue,
-                                  }));
-                                }}
-                                className={`flex h-9 w-7 items-center justify-center transition-transform min-[390px]:w-8 ${
-                                  existingReview
-                                    ? 'cursor-default'
-                                    : 'cursor-pointer active:scale-90'
-                                }`}
+                                aria-label={`Rate ${starValue} out of 5 stars for ${localizedItemName}`}
+                                onClick={() =>
+                                  navigateToProductReview(
+                                    order.rawOrder,
+                                    item.productId,
+                                    existingReview ? undefined : starValue
+                                  )
+                                }
+                                className="flex h-9 w-7 cursor-pointer items-center justify-center transition-transform active:scale-90 min-[390px]:w-8"
                               >
                                 <Star
                                   className={`h-[24px] w-[24px] transition-colors min-[390px]:h-[26px] min-[390px]:w-[26px] ${
@@ -441,39 +465,32 @@ export function MobileOrdersPage() {
                           })}
                         </div>
 
-                        {/* Add Photos/Comment Button (or Reviewed status preventing duplicate reviews) */}
+                        {/* Add Photos/Comment Button -> Navigate to Product-Specific Order Details Review Section */}
                         {existingReview ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#BDE7CE] bg-[#F1FBF5] px-2.5 py-2 text-[12px] font-bold leading-none text-[#118448] min-[390px]:px-3 min-[390px]:text-[12.5px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigateToProductReview(
+                                order.rawOrder,
+                                item.productId
+                              )
+                            }
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#BDE7CE] bg-[#F1FBF5] px-2.5 py-2 text-[12px] font-bold leading-none text-[#118448] transition-colors active:bg-[#E3F7EB] min-[390px]:px-3 min-[390px]:text-[12.5px]"
+                          >
                             <CheckCircle2
                               className="h-3.5 w-3.5 shrink-0 stroke-[2.2]"
                               aria-hidden="true"
                             />
                             <span>Reviewed</span>
-                          </span>
+                          </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() =>
-                              setReviewTarget({
-                                orderId: order.id,
-                                orderNumber: order.rawOrder.orderNumber,
-                                productId: item.productId,
-                                productName: item.productNameSnapshot,
-                                productImage: item.imageSnapshot,
-                                customerId:
-                                  customerAccount?.id ||
-                                  order.rawOrder.customerAccountId,
-                                customerEmail:
-                                  customerAccount?.email ||
-                                  order.rawOrder.customer.email,
-                                customerPhone:
-                                  customerAccount?.phone ||
-                                  order.rawOrder.customer.phone,
-                                authorName:
-                                  customerAccount?.fullName ||
-                                  order.rawOrder.customer.fullName,
-                                initialRating: selectedRating,
-                              })
+                              navigateToProductReview(
+                                order.rawOrder,
+                                item.productId
+                              )
                             }
                             className="shrink-0 cursor-pointer whitespace-nowrap rounded-[8px] border-[1.4px] border-[#A8168E] bg-white px-3 py-2 text-[12px] font-bold leading-none text-[#A8168E] transition-all active:scale-[0.98] active:bg-[#FDF2FA] min-[390px]:px-3.5 min-[390px]:text-[13px]"
                           >
@@ -489,15 +506,6 @@ export function MobileOrdersPage() {
           </div>
         </section>
       )}
-
-      {/* Per-Product Verified Review Flow Modal */}
-      <ProductReviewModal
-        target={reviewTarget}
-        onClose={() => setReviewTarget(null)}
-        onSubmitted={() => {
-          refreshReviews();
-        }}
-      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Briefcase,
@@ -82,8 +82,18 @@ import { MobileOrderDetailsView } from '../../components/storefront/MobileOrderD
  * ========================================================================== */
 export function OrderDetailsPage() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { customerAccount } = useAuth();
+
+  const reviewOrderIdParam = searchParams.get('orderId')?.trim() || null;
+  const reviewProductIdParam = searchParams.get('productId')?.trim() || null;
+  const focusReviewParam = searchParams.get('review') === '1';
+  const rawRatingParam = Number(searchParams.get('rating'));
+  const initialReviewRatingParam =
+    Number.isInteger(rawRatingParam) && rawRatingParam >= 1 && rawRatingParam <= 5
+      ? rawRatingParam
+      : null;
   const {
     language,
     t,
@@ -217,6 +227,10 @@ export function OrderDetailsPage() {
           storeSettings={storeSettings}
           onBack={() => navigate('/my-orders')}
           onOrderUpdated={(updated) => setOrder(updated)}
+          focusReviewOrderId={reviewOrderIdParam}
+          focusReviewProductId={reviewProductIdParam}
+          focusReviewActive={focusReviewParam}
+          initialReviewRating={initialReviewRatingParam}
         />
       </div>
 

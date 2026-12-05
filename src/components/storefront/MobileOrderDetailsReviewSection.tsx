@@ -110,6 +110,8 @@ interface SingleDeliveredProductReviewProps {
   item: OrderItemSnapshot;
   showProductHeader: boolean;
   cachedReview?: ProductReview;
+  shouldAutoFocus?: boolean;
+  initialRating?: number | null;
   onReviewSaved: () => void;
   onOpenLightbox: (url: string) => void;
 }
@@ -119,6 +121,8 @@ function SingleDeliveredProductReview({
   item,
   showProductHeader,
   cachedReview,
+  shouldAutoFocus,
+  initialRating,
   onReviewSaved,
   onOpenLightbox,
 }: SingleDeliveredProductReviewProps) {
@@ -126,11 +130,19 @@ function SingleDeliveredProductReview({
   const { language, localizeEntity } = useLanguage();
   const { pushToast } = useToast();
 
+  const validInitialRating =
+    typeof initialRating === 'number' &&
+    Number.isInteger(initialRating) &&
+    initialRating >= 1 &&
+    initialRating <= 5
+      ? initialRating
+      : 0;
+
   const [checkingExisting, setCheckingExisting] = useState(!cachedReview);
   const [submittedReview, setSubmittedReview] = useState<ProductReview | null>(
     cachedReview ?? null
   );
-  const [rating, setRating] = useState<number>(0);
+  const [rating, setRating] = useState<number>(validInitialRating);
   const [comment, setComment] = useState<string>('');
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhotoItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -138,12 +150,53 @@ function SingleDeliveredProductReview({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [isHighlightActive, setIsHighlightActive] = useState(false);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const hasAutoFocusedRef = useRef<string | null>(null);
   const submitLockRef = useRef(false);
   const pendingPhotosRef = useRef<PendingPhotoItem[]>([]);
   pendingPhotosRef.current = pendingPhotos;
 
   const localizedProductName = localizeEntity(item.productNameSnapshot, 'name');
+
+  // Pre-select star rating when customer clicked one of the 5 Green Stars on My Orders
+  useEffect(() => {
+    if (!submittedReview && validInitialRating > 0) {
+      setRating(validInitialRating);
+    }
+  }, [validInitialRating, order.id, item.productId, submittedReview]);
+
+  // Smooth scroll & temporary highlight pulse on the existing Review Section (reverts cleanly to normal)
+  useEffect(() => {
+    if (!shouldAutoFocus || checkingExisting) return;
+    const focusKey = `${order.id}::${item.productId}::${validInitialRating}`;
+    if (hasAutoFocusedRef.current === focusKey) return;
+
+    const scrollTimer = window.setTimeout(() => {
+      hasAutoFocusedRef.current = focusKey;
+      containerRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      setIsHighlightActive(true);
+    }, 140);
+
+    const clearHighlightTimer = window.setTimeout(() => {
+      setIsHighlightActive(false);
+    }, 2350);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [
+    shouldAutoFocus,
+    checkingExisting,
+    order.id,
+    item.productId,
+    validInitialRating,
+  ]);
 
   // Revoke any object URLs on unmount to keep mobile memory clean
   useEffect(() => {
@@ -419,7 +472,14 @@ function SingleDeliveredProductReview({
     const savedDate = formatReviewDate(submittedReview.createdAt, language);
 
     return (
-      <div className="rounded-[14px] border border-[#D8EEDF] bg-[#F7FDF9] p-3">
+      <div
+        ref={containerRef}
+        className={`rounded-[14px] border border-[#D8EEDF] bg-[#F7FDF9] p-3 transition-shadow duration-500 ${
+          isHighlightActive
+            ? 'ring-2 ring-[#0D9B55]/65 ring-offset-2 shadow-[0_0_0_6px_rgba(13,155,85,0.12)]'
+            : ''
+        }`}
+      >
         {showProductHeader && (
           <div className="mb-2 flex items-center gap-2 border-b border-[#E1F3E7] pb-2">
             <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[7px] border border-[#E5E0EE] bg-white">
@@ -525,10 +585,18 @@ function SingleDeliveredProductReview({
   const ratingWord = rating > 0 ? RATING_LABELS[rating]?.[language] ?? '' : '';
 
   return (
-    <form
-      onSubmit={(e) => void handleSubmitReview(e)}
-      className="rounded-[14px] border border-[#E8DCFA] bg-[#FAF6FF]/75 p-3"
+    <div
+      ref={containerRef}
+      className={`rounded-[14px] transition-shadow duration-500 ${
+        isHighlightActive
+          ? 'ring-2 ring-[#0D9B55]/65 ring-offset-2 shadow-[0_0_0_6px_rgba(13,155,85,0.12)]'
+          : ''
+      }`}
     >
+      <form
+        onSubmit={(e) => void handleSubmitReview(e)}
+        className="rounded-[14px] border border-[#E8DCFA] bg-[#FAF6FF]/75 p-3"
+      >
       {showProductHeader && (
         <div className="mb-2.5 flex items-center gap-2 border-b border-[#EAE0F8] pb-2">
           <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[7px] border border-[#E5D9F6] bg-white">
@@ -719,16 +787,23 @@ function SingleDeliveredProductReview({
             : 'Submit Review'}
         </span>
       </button>
-    </form>
+      </form>
+    </div>
   );
 }
 
 interface MobileOrderDetailsReviewSectionProps {
   order: DemoOrder;
+  targetProductId?: string | null;
+  shouldFocusTarget?: boolean;
+  initialRatingForTarget?: number | null;
 }
 
 export function MobileOrderDetailsReviewSection({
   order,
+  targetProductId,
+  shouldFocusTarget,
+  initialRatingForTarget,
 }: MobileOrderDetailsReviewSectionProps) {
   const { data: allReviews, refresh: refreshReviews } = useProductReviews();
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -755,7 +830,14 @@ export function MobileOrderDetailsReviewSection({
     return list;
   }, [order.items]);
 
-  if (uniqueOrderItems.length === 0) return null;
+  // When navigated from a specific product's Green Stars / Add Photos/Comment button,
+  // isolate strictly to that exact Product ID
+  const displayedOrderItems = useMemo(() => {
+    if (!targetProductId) return uniqueOrderItems;
+    return uniqueOrderItems.filter((item) => item.productId === targetProductId);
+  }, [uniqueOrderItems, targetProductId]);
+
+  if (displayedOrderItems.length === 0) return null;
 
   const hasMultipleProducts = uniqueOrderItems.length > 1;
 
@@ -765,19 +847,27 @@ export function MobileOrderDetailsReviewSection({
       className="border-b border-[#E7DAF7] py-2.5"
     >
       <div className="space-y-3">
-        {uniqueOrderItems.map((item) => (
-          <SingleDeliveredProductReview
-            key={`${order.id}-${item.productId}`}
-            order={order}
-            item={item}
-            showProductHeader={hasMultipleProducts}
-            cachedReview={reviewByProductId.get(item.productId)}
-            onReviewSaved={() => {
-              refreshReviews();
-            }}
-            onOpenLightbox={(url) => setLightboxUrl(url)}
-          />
-        ))}
+        {displayedOrderItems.map((item) => {
+          const isTargetedItem =
+            Boolean(targetProductId) && item.productId === targetProductId;
+          return (
+            <SingleDeliveredProductReview
+              key={`${order.id}-${item.productId}`}
+              order={order}
+              item={item}
+              showProductHeader={hasMultipleProducts}
+              cachedReview={reviewByProductId.get(item.productId)}
+              shouldAutoFocus={Boolean(shouldFocusTarget && isTargetedItem)}
+              initialRating={
+                isTargetedItem ? initialRatingForTarget ?? null : null
+              }
+              onReviewSaved={() => {
+                refreshReviews();
+              }}
+              onOpenLightbox={(url) => setLightboxUrl(url)}
+            />
+          );
+        })}
       </div>
 
       {/* Lightbox Preview for Submitted Review Photos */}
