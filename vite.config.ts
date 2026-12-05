@@ -26,6 +26,7 @@ export default defineConfig(() => {
         'react-router-dom',
         'lucide-react',
         'jspdf',
+        'qrcode',
         '@supabase/supabase-js',
       ],
     },

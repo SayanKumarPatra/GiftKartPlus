@@ -1,18 +1,42 @@
 import type { jsPDF as JsPdfDocument } from 'jspdf';
 import type { DemoOrder, OrderReceiptRecord, StoreSettings } from '../types';
-import { BRAND_ASSETS } from '../config/appConfig';
-import { formatDateTime } from './format';
 import {
-  getStatusDisplayLabel,
   normalizeOrderStatus,
   normalizePaymentStatus,
 } from './orderLifecycle';
 import { normalizeOfficialContactFields } from './storefrontHelpers';
 
-function formatPdfRs(amount: number): string {
-  const rounded = Math.round(Number(amount) || 0);
-  return `Rs. ${rounded.toLocaleString('en-IN')}`;
-}
+/**
+ * Official GiftKart Master Receipt Constants (strictly matching Reference Template)
+ */
+export const RECEIPT_LOGO_URL =
+  '/assets/aistudio/GiftKart_Gift_Cart_Logo_604a8052.png';
+export const GOOGLE_REVIEW_URL =
+  'https://g.page/r/CcQff11HnPMHEAE/review';
+export const OFFICIAL_RECEIPT_WEBSITE = 'giftkarts.vercel.app';
+export const OFFICIAL_RECEIPT_ADDRESS = 'Jalchak, West Bengal, India';
+export const OFFICIAL_RECEIPT_PHONE = '+91 9239505791';
+export const OFFICIAL_RECEIPT_EMAIL = 'hello.giftkart@gmail.com';
+
+// Exact SVG paths from the Reference HTML template
+const ICON_SVGS = {
+  pin: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  phone:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+  mail: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  user: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  cart: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11L20 7H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>',
+  headset:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="14" width="4" height="6" rx="1.5"/><rect x="17.5" y="14" width="4" height="6" rx="1.5"/><path d="M19.5 20c0 1.5-2 2-5 2"/></svg>',
+  globe:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+} as const;
+
+type ReceiptIconKey = keyof typeof ICON_SVGS;
+
+let cachedQrDataUrl: string | null = null;
+let cachedIconPngs: Partial<Record<ReceiptIconKey, string>> = {};
+let cachedGoogleWordmarkPng: { dataUrl: string; aspect: number } | null = null;
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? '')
@@ -35,8 +59,34 @@ function isSafeImageSrc(url?: string): boolean {
 }
 
 /**
+ * Generates a real, ISO/IEC 18004 scannable QR code PNG data URL for GiftKart's
+ * Google Review URL using the `qrcode` library (never an AI image).
+ */
+export async function generateGoogleReviewQrDataUrl(): Promise<string> {
+  if (cachedQrDataUrl) return cachedQrDataUrl;
+  const qrModule = (await import('qrcode')) as typeof import('qrcode') & {
+    default?: typeof import('qrcode');
+  };
+  const toDataURL = qrModule.toDataURL ?? qrModule.default?.toDataURL;
+  if (typeof toDataURL !== 'function') {
+    throw new Error('QR code generator is unavailable');
+  }
+  const dataUrl = await toDataURL(GOOGLE_REVIEW_URL, {
+    errorCorrectionLevel: 'M',
+    margin: 1,
+    width: 512,
+    color: {
+      dark: '#000000',
+      light: '#FFFFFF',
+    },
+  });
+  cachedQrDataUrl = dataUrl;
+  return dataUrl;
+}
+
+/**
  * Returns true ONLY when the order's Delivery Status is Delivered / Delivery Completed.
- * Used as the strict customer eligibility gate across storefront & receipt views.
+ * Used as the strict customer eligibility gate across desktop storefront & receipt views.
  */
 export function isOrderReceiptAvailable(order?: DemoOrder | null): boolean {
   if (!order) return false;
@@ -94,7 +144,6 @@ export function resolveOrderPaidAmountInr(order: DemoOrder): number {
 
 /**
  * Single source of truth for Receipt Record metadata used by Customer & Admin Panel.
- * Preserves persisted receiptNumber & issuedAt while staying synced with latest real payment & delivery data.
  */
 export function resolveOrderReceipt(order: DemoOrder): OrderReceiptRecord {
   const paymentStatus = normalizePaymentStatus(order);
@@ -103,10 +152,12 @@ export function resolveOrderReceipt(order: DemoOrder): OrderReceiptRecord {
   const existing = order.receipt;
 
   return {
-    receiptNumber: existing?.receiptNumber || buildOrderReceiptNumber(order.orderNumber),
+    receiptNumber:
+      existing?.receiptNumber || buildOrderReceiptNumber(order.orderNumber),
     orderId: order.id,
     orderNumber: order.orderNumber,
-    issuedAt: existing?.issuedAt || deliveredAt || order.updatedAt || order.createdAt,
+    issuedAt:
+      existing?.issuedAt || deliveredAt || order.updatedAt || order.createdAt,
     deliveredAt,
     deliveryStatus: 'Delivered',
     paymentMethod: order.paymentMethod || 'Cash on Delivery (COD)',
@@ -116,69 +167,375 @@ export function resolveOrderReceipt(order: DemoOrder): OrderReceiptRecord {
   };
 }
 
-function formatReceiptDateLabel(raw?: string): string {
+/**
+ * Formats timestamps cleanly to match reference layout: "05 Dec 2026, 05:49 PM".
+ */
+export function formatReceiptDateTime(raw?: string): string {
   if (!raw) return '';
-  const parsed = Date.parse(raw);
-  if (!Number.isNaN(parsed)) {
-    return formatDateTime(new Date(parsed).toISOString());
-  }
-  return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+
+  const datePart = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+
+  const timePart = new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+    .format(date)
+    .replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+
+  return `${datePart}, ${timePart}`;
 }
 
-async function loadImageAsCanvasDataUrl(
-  src: string,
-  options?: { size?: number; format?: 'jpeg' | 'png'; fillBackground?: boolean }
-): Promise<string | null> {
-  if (!isSafeImageSrc(src)) return null;
-  const format = options?.format || 'jpeg';
-  const size = options?.size || 96;
-  const fillBackground = options?.fillBackground ?? format === 'jpeg';
+/**
+ * Builds clean, deduplicated full delivery address string with PIN code.
+ */
+export function buildCleanDeliveryAddress(order: DemoOrder): string {
+  const parts = [
+    order.customer.addressLine1,
+    order.customer.addressLine2,
+    order.customer.city,
+    order.customer.state,
+  ]
+    .map((p) => (p ?? '').trim())
+    .filter(Boolean);
 
-  if (format === 'jpeg' && src.startsWith('data:image/jpeg')) {
-    return src;
-  }
-  if (format === 'png' && src.startsWith('data:image/png')) {
-    return src;
-  }
+  const uniqueParts = parts.filter(
+    (part, index) =>
+      index === 0 ||
+      !parts
+        .slice(0, index)
+        .some((prev) => prev.toLowerCase() === part.toLowerCase())
+  );
+
+  const base = uniqueParts.join(', ');
+  const pin = (order.customer.pincode || '').trim();
+  if (base && pin) return `${base} - ${pin}`;
+  return base || pin;
+}
+
+function formatInrNumber(amount: number): string {
+  return Math.round(Math.max(0, Number(amount) || 0)).toLocaleString('en-IN');
+}
+
+function resolveReceiptStoreInfo(storeSettings?: StoreSettings | null) {
+  const resolvedContact = normalizeOfficialContactFields({
+    supportEmail: storeSettings?.supportEmail,
+    supportPhone: storeSettings?.supportPhone,
+    contactVersion: storeSettings?.contactVersion,
+    socialLinks: storeSettings?.socialLinks,
+  });
+
+  return {
+    address: OFFICIAL_RECEIPT_ADDRESS,
+    phone: resolvedContact.supportPhone || OFFICIAL_RECEIPT_PHONE,
+    email: resolvedContact.supportEmail || OFFICIAL_RECEIPT_EMAIL,
+    website: OFFICIAL_RECEIPT_WEBSITE,
+    logoUrl: RECEIPT_LOGO_URL,
+  };
+}
+
+interface LoadedImageResult {
+  dataUrl: string;
+  width: number;
+  height: number;
+  format: 'PNG' | 'JPEG';
+}
+
+async function loadImagePreservingAspect(
+  src: string,
+  options?: { maxDim?: number; format?: 'png' | 'jpeg'; fillWhite?: boolean }
+): Promise<LoadedImageResult | null> {
+  if (!isSafeImageSrc(src)) return null;
+  const maxDim = options?.maxDim ?? 420;
+  const format = options?.format ?? 'png';
+  const fillWhite = options?.fillWhite ?? format === 'jpeg';
 
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const timeout = window.setTimeout(() => resolve(null), 4000);
+    const timeout = window.setTimeout(() => resolve(null), 5000);
+
     img.onload = () => {
       window.clearTimeout(timeout);
       try {
+        const natW = img.naturalWidth || img.width || 1;
+        const natH = img.naturalHeight || img.height || 1;
+        const scale = Math.min(1, maxDim / Math.max(natW, natH));
+        const targetW = Math.max(1, Math.round(natW * scale));
+        const targetH = Math.max(1, Math.round(natH * scale));
+
         const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
+        canvas.width = targetW;
+        canvas.height = targetH;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           resolve(null);
           return;
         }
-        if (fillBackground) {
+        if (fillWhite) {
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, size, size);
+          ctx.fillRect(0, 0, targetW, targetH);
         }
-        const ratio = Math.min(size / img.width, size / img.height);
-        const w = img.width * ratio;
-        const h = img.height * ratio;
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        resolve(
-          format === 'png'
-            ? canvas.toDataURL('image/png')
-            : canvas.toDataURL('image/jpeg', 0.88)
-        );
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        resolve({
+          dataUrl:
+            format === 'png'
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.92),
+          width: targetW,
+          height: targetH,
+          format: format === 'png' ? 'PNG' : 'JPEG',
+        });
       } catch {
         resolve(null);
       }
     };
+
     img.onerror = () => {
       window.clearTimeout(timeout);
       resolve(null);
     };
+
     img.src = src;
   });
+}
+
+async function svgStringToPngDataUrl(
+  svgMarkup: string,
+  size = 128
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+        svgMarkup
+      )}`;
+      const img = new Image();
+      const timeout = window.setTimeout(() => resolve(null), 3000);
+      img.onload = () => {
+        window.clearTimeout(timeout);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        window.clearTimeout(timeout);
+        resolve(null);
+      };
+      img.src = encoded;
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function loadAllReceiptIcons(): Promise<
+  Partial<Record<ReceiptIconKey, string>>
+> {
+  const keys = Object.keys(ICON_SVGS) as ReceiptIconKey[];
+  const missing = keys.filter((k) => !cachedIconPngs[k]);
+  if (missing.length > 0) {
+    const rendered = await Promise.all(
+      missing.map(async (key) => ({
+        key,
+        url: await svgStringToPngDataUrl(ICON_SVGS[key], 128),
+      }))
+    );
+    for (const item of rendered) {
+      if (item.url) {
+        cachedIconPngs[item.key] = item.url;
+      }
+    }
+  }
+  return cachedIconPngs;
+}
+
+/**
+ * Renders a crisp high-DPI multicolor "Google" wordmark PNG matching Google brand palette.
+ */
+function renderGoogleWordmarkPng(): { dataUrl: string; aspect: number } | null {
+  if (cachedGoogleWordmarkPng) return cachedGoogleWordmarkPng;
+  try {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const fontPx = 112;
+    const fontSpec = `500 ${fontPx}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+    ctx.font = fontSpec;
+    const letters: Array<[string, string]> = [
+      ['G', '#4285F4'],
+      ['o', '#EA4335'],
+      ['o', '#FBBC04'],
+      ['g', '#4285F4'],
+      ['l', '#34A853'],
+      ['e', '#EA4335'],
+    ];
+    const tracking = -2.5;
+    let totalWidth = 12;
+    for (let i = 0; i < letters.length; i += 1) {
+      totalWidth += ctx.measureText(letters[i][0]).width;
+      if (i < letters.length - 1) totalWidth += tracking;
+    }
+    const width = Math.ceil(totalWidth + 12);
+    const height = Math.ceil(fontPx * 1.28);
+
+    canvas.width = width;
+    canvas.height = height;
+    const drawCtx = canvas.getContext('2d');
+    if (!drawCtx) return null;
+
+    drawCtx.clearRect(0, 0, width, height);
+    drawCtx.font = fontSpec;
+    drawCtx.textBaseline = 'alphabetic';
+
+    let x = 10;
+    const baseline = Math.round(fontPx * 0.96);
+    for (let i = 0; i < letters.length; i += 1) {
+      const [ch, color] = letters[i];
+      drawCtx.fillStyle = color;
+      drawCtx.fillText(ch, x, baseline);
+      x += drawCtx.measureText(ch).width + tracking;
+    }
+
+    cachedGoogleWordmarkPng = {
+      dataUrl: canvas.toDataURL('image/png'),
+      aspect: width / height,
+    };
+    return cachedGoogleWordmarkPng;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Draws a razor-sharp vector Indian Rupee symbol (₹) scaled cleanly to the font size.
+ * Returns the width consumed in mm so numbers align accurately right after it.
+ */
+function drawVectorRupeeSymbol(
+  doc: JsPdfDocument,
+  x: number,
+  baselineY: number,
+  fontSizePt: number,
+  bold: boolean
+): number {
+  const h = fontSizePt * 0.258;
+  const w = h * 0.62;
+  const top = baselineY - h;
+  const lw = h * (bold ? 0.135 : 0.105);
+
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(lw);
+  doc.setLineCap('round');
+  doc.setLineJoin('round');
+
+  // Two horizontal bars
+  doc.line(x, top + lw * 0.3, x + w, top + lw * 0.3);
+  doc.line(x, top + h * 0.31, x + w, top + h * 0.31);
+
+  // Curved shoulder using small smooth polyline segments
+  const pts: Array<[number, number]> = [
+    [x + w * 0.26, top + lw * 0.3],
+    [x + w * 0.56, top + h * 0.08],
+    [x + w * 0.69, top + h * 0.23],
+    [x + w * 0.68, top + h * 0.39],
+    [x + w * 0.52, top + h * 0.53],
+    [x + w * 0.12, top + h * 0.57],
+  ];
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    doc.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+  }
+
+  // Diagonal leg down to baseline
+  doc.line(x + w * 0.14, top + h * 0.57, x + w * 0.78, baselineY);
+
+  return w + fontSizePt * 0.04;
+}
+
+/**
+ * Draws a formatted Indian Rupee value (e.g. "₹349" or "-₹50") with crisp vector ₹ symbol.
+ */
+function drawInrAmount(
+  doc: JsPdfDocument,
+  amount: number,
+  x: number,
+  baselineY: number,
+  options: {
+    fontSize: number;
+    bold?: boolean;
+    align?: 'left' | 'center' | 'right';
+    negative?: boolean;
+  }
+): void {
+  const { fontSize, bold = false, align = 'left', negative = false } = options;
+  doc.setFont('helvetica', bold ? 'bold' : 'normal');
+  doc.setFontSize(fontSize);
+  doc.setTextColor(17, 17, 17);
+
+  const numStr = formatInrNumber(amount);
+  const numWidth = doc.getTextWidth(numStr);
+  const minusStr = negative && amount > 0 ? '-' : '';
+  const minusWidth = minusStr ? doc.getTextWidth(minusStr) : 0;
+  const rupeeW = fontSize * 0.258 * 0.62 + fontSize * 0.04;
+  const totalW = minusWidth + rupeeW + numWidth;
+
+  let startX = x;
+  if (align === 'center') {
+    startX = x - totalW / 2;
+  } else if (align === 'right') {
+    startX = x - totalW;
+  }
+
+  if (minusStr) {
+    doc.text(minusStr, startX, baselineY);
+    startX += minusWidth;
+  }
+  const consumed = drawVectorRupeeSymbol(doc, startX, baselineY, fontSize, bold);
+  doc.text(numStr, startX + consumed, baselineY);
+}
+
+/**
+ * Draws a crisp filled 5-point vector star (#FBBC04) centered at (cx, cy).
+ */
+function drawFivePointStar(
+  doc: JsPdfDocument,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number
+): void {
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    points.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
+  }
+  const deltas: Array<[number, number]> = [];
+  for (let i = 1; i < points.length; i += 1) {
+    deltas.push([points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]]);
+  }
+  doc.setFillColor(251, 188, 4);
+  doc.lines(deltas, points[0][0], points[0][1], [1, 1], 'F', true);
 }
 
 function triggerPdfBlobDownload(doc: JsPdfDocument, filename: string): void {
@@ -204,8 +561,9 @@ function triggerPdfBlobDownload(doc: JsPdfDocument, filename: string): void {
 }
 
 /**
- * Generates and downloads an official, GiftKart-branded A4 PDF Order Receipt
- * from 100% real Order & Payment records. Shared by both Customer & Admin Panel.
+ * Generates and downloads GiftKart's Official Pixel-Matched A4 Portrait Order Receipt PDF
+ * strictly following the Master Reference Template with 100% dynamic Supabase order data
+ * and a real scannable QR code pointing to https://g.page/r/CcQff11HnPMHEAE/review.
  */
 export async function downloadOrderReceiptPdf(
   order: DemoOrder,
@@ -213,555 +571,1031 @@ export async function downloadOrderReceiptPdf(
 ): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 14;
-  const contentWidth = pageWidth - margin * 2;
+  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
 
-  const brandName = storeSettings?.storeName || 'GiftKart';
-  const brandTagline = storeSettings?.tagline || 'Har Gift Mein Ek Kahani.';
-  const storeAddress = 'Jalchak, West Bengal, India';
-  const resolvedContact = normalizeOfficialContactFields({
-    supportEmail: storeSettings?.supportEmail,
-    supportPhone: storeSettings?.supportPhone,
-    contactVersion: storeSettings?.contactVersion,
-    socialLinks: storeSettings?.socialLinks,
-  });
-  const supportPhone = resolvedContact.supportPhone;
-  const supportEmail = resolvedContact.supportEmail;
-
+  const marginX = 10.5;
+  const contentWidth = pageWidth - marginX * 2; // 189mm
+  const storeInfo = resolveReceiptStoreInfo(storeSettings);
   const receipt = resolveOrderReceipt(order);
-  const currentStatus = getStatusDisplayLabel(order.fulfillmentStatus);
-  const paymentStatus = receipt.paymentStatus;
-  const paidAmountInr = receipt.paidAmountInr;
-  const deliveredDateLabel = formatReceiptDateLabel(receipt.deliveredAt);
-  const shipping = order.shippingDetails || {};
-  const paymentDetails = order.paymentDetails;
+  const orderDateLabel = formatReceiptDateTime(order.createdAt);
+  const deliveredDateLabel = formatReceiptDateTime(receipt.deliveredAt);
+  const fullDeliveryAddress = buildCleanDeliveryAddress(order);
 
-  // Preload brand logo + item thumbnails concurrently
-  const logoSrc = storeSettings?.logoUrl || BRAND_ASSETS.logo;
-  const [logoDataUrl, thumbnails] = await Promise.all([
-    loadImageAsCanvasDataUrl(logoSrc, { size: 128, format: 'png', fillBackground: false }),
+  // Load HD logo, QR code, exact reference SVG icons, Google logo & product photos concurrently
+  const [logoImg, qrDataUrl, icons, itemThumbs] = await Promise.all([
+    loadImagePreservingAspect(storeInfo.logoUrl, {
+      maxDim: 960,
+      format: 'png',
+      fillWhite: false,
+    }),
+    generateGoogleReviewQrDataUrl(),
+    loadAllReceiptIcons(),
     Promise.all(
       order.items.map((item) =>
         item.imageSnapshot
-          ? loadImageAsCanvasDataUrl(item.imageSnapshot, {
-              size: 112,
+          ? loadImagePreservingAspect(item.imageSnapshot, {
+              maxDim: 280,
               format: 'jpeg',
-              fillBackground: true,
+              fillWhite: true,
             })
           : Promise.resolve(null)
       )
     ),
   ]);
+  const googleWordmark = renderGoogleWordmarkPng();
 
-  // Official Store Header Banner (#6A11CB) + Pink Accent Strip (#FF4D8D)
-  doc.setFillColor(106, 17, 203);
-  doc.rect(0, 0, pageWidth, 40, 'F');
-  doc.setFillColor(255, 77, 141);
-  doc.rect(0, 40, pageWidth, 2.4, 'F');
+  // Pure white A4 page background
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-  // Brand Logo inside white rounded badge
-  let brandTextX = margin;
-  if (logoDataUrl) {
-    try {
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(margin, 8.5, 19, 19, 3.5, 3.5, 'F');
-      doc.addImage(logoDataUrl, 'PNG', margin + 1.5, 10, 16, 16);
-      brandTextX = margin + 23;
-    } catch {
-      brandTextX = margin;
+  // =========================================================================
+  // 1. HEADER SECTION
+  // =========================================================================
+  const headerTop = 10.5;
+  const colSplitX = marginX + contentWidth / 2; // 105mm
+  const leftColW = colSplitX - marginX - 4.5; // 90mm
+  const rightColX = colSplitX + 4.5; // 109.5mm
+  const rightColW = pageWidth - marginX - rightColX; // 90mm
+
+  // Left: Original GiftKart Purple-Pink Logo (aspect preserved)
+  let leftY = headerTop;
+  if (logoImg) {
+    const aspect = logoImg.width / Math.max(1, logoImg.height);
+    const maxLogoW = 73;
+    const maxLogoH = 25;
+    let drawW = maxLogoW;
+    let drawH = drawW / aspect;
+    if (drawH > maxLogoH) {
+      drawH = maxLogoH;
+      drawW = drawH * aspect;
     }
+    doc.addImage(logoImg.dataUrl, logoImg.format, marginX, leftY, drawW, drawH);
+    leftY += drawH + 4;
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(63, 10, 107);
+    doc.text('GiftKart', marginX, leftY + 12);
+    leftY += 20;
   }
 
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(19);
-  doc.text(brandName, brandTextX, 15.5);
-
+  // Left: Store Address, Mobile Number, Email with exact outline icons
+  const contactRows: Array<{ icon: ReceiptIconKey; text: string }> = [
+    { icon: 'pin', text: storeInfo.address },
+    { icon: 'phone', text: storeInfo.phone },
+    { icon: 'mail', text: storeInfo.email },
+  ];
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
-  doc.setTextColor(242, 232, 255);
-  doc.text(brandTagline, brandTextX, 20.5);
-
-  doc.setFontSize(7.8);
-  const addressLines = doc.splitTextToSize(storeAddress, 84);
-  doc.text(addressLines.slice(0, 2), brandTextX, 25.8);
-
-  const contactLine = [supportPhone, supportEmail].filter(Boolean).join('  |  ');
-  if (contactLine) {
-    doc.text(contactLine, brandTextX, 34.5);
+  doc.setFontSize(10);
+  doc.setTextColor(17, 17, 17);
+  for (const row of contactRows) {
+    const ic = icons[row.icon];
+    if (ic) {
+      doc.addImage(ic, 'PNG', marginX + 0.5, leftY - 3.6, 4.5, 4.5);
+    }
+    doc.text(row.text, marginX + 8.2, leftY);
+    leftY += 6.2;
   }
 
-  // Right Header: Official Order Receipt & Metadata
-  doc.setTextColor(255, 255, 255);
+  // Right: ORDER RECEIPT / TAX INVOICE + Grey Meta Box
+  const rightCenterX = rightColX + rightColW / 2;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11.5);
-  doc.text('OFFICIAL ORDER RECEIPT', pageWidth - margin, 12.5, { align: 'right' });
+  doc.setFontSize(21.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text('ORDER RECEIPT', rightCenterX, headerTop + 7.2, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text(`Receipt No: ${receipt.receiptNumber}`, pageWidth - margin, 18.2, { align: 'right' });
+  doc.setFontSize(13);
+  doc.text('TAX INVOICE', rightCenterX, headerTop + 13.4, { align: 'center' });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.3);
-  doc.text(`Order ID: ${order.orderNumber}`, pageWidth - margin, 23.2, { align: 'right' });
-  doc.text(`Order Date: ${formatDateTime(order.createdAt)}`, pageWidth - margin, 27.8, {
-    align: 'right',
-  });
-  if (deliveredDateLabel) {
-    doc.text(`Delivered On: ${deliveredDateLabel}`, pageWidth - margin, 32.4, {
-      align: 'right',
-    });
+  const metaRows: Array<[string, string]> = [
+    ['Receipt No', receipt.receiptNumber],
+    ['Order ID', order.orderNumber],
+    ['Order Date', orderDateLabel || '—'],
+    ...(deliveredDateLabel
+      ? ([['Delivery Date', deliveredDateLabel]] as Array<[string, string]>)
+      : ([['Delivery Date', '—']] as Array<[string, string]>)),
+  ];
+
+  const metaBoxTop = headerTop + 17;
+  const metaRowStep = 5.6;
+  const metaBoxH = metaRows.length * metaRowStep + 5.4;
+
+  doc.setFillColor(239, 239, 240);
+  doc.roundedRect(rightColX, metaBoxTop, rightColW, metaBoxH, 2.6, 2.6, 'F');
+
+  let metaY = metaBoxTop + 5.8;
+  doc.setFontSize(9.5);
+  doc.setTextColor(17, 17, 17);
+  for (const [label, value] of metaRows) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(label, rightColX + 4.2, metaY);
+    doc.setFont('helvetica', 'normal');
+    doc.text(':', rightColX + 31.8, metaY);
+    const clippedVal = doc.splitTextToSize(value, rightColW - 38)[0] || value;
+    doc.text(clippedVal, rightColX + 35, metaY);
+    metaY += metaRowStep;
+  }
+
+  const headerBottom = Math.max(leftY - 1.2, metaBoxTop + metaBoxH) + 3.8;
+
+  // Vertical divider inside header
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.line(colSplitX, headerTop + 0.5, colSplitX, headerBottom - 3.8);
+
+  // Solid black horizontal rule under header
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(0.45);
+  doc.line(marginX, headerBottom, marginX + contentWidth, headerBottom);
+
+  // =========================================================================
+  // 2. CUSTOMER DETAILS & DELIVERY ADDRESS (SIDE-BY-SIDE)
+  // =========================================================================
+  const infoTop = headerBottom + 4.5;
+  const barH = 8.4;
+
+  // Left bar: CUSTOMER DETAILS
+  doc.setFillColor(239, 239, 240);
+  doc.roundedRect(marginX, infoTop, leftColW, barH, 2.2, 2.2, 'F');
+  if (icons.user) {
+    doc.addImage(icons.user, 'PNG', marginX + 3.6, infoTop + 1.9, 4.6, 4.6);
   }
   doc.setFont('helvetica', 'bold');
-  doc.text(`Delivery Status: ${currentStatus}`, pageWidth - margin, 37, { align: 'right' });
+  doc.setFontSize(11.4);
+  doc.setTextColor(17, 17, 17);
+  doc.text('CUSTOMER DETAILS', marginX + 10.8, infoTop + 5.7);
 
-  let y = 48;
-
-  // Two-column info cards: Customer & Delivery | Payment & Order Info
-  const colGap = 5;
-  const colWidth = (contentWidth - colGap) / 2;
-
-  const fullAddress = [
-    order.customer.addressLine1,
-    order.customer.addressLine2,
-    `${order.customer.city}, ${order.customer.state} - ${order.customer.pincode}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-  const customerLines = [
-    `Customer: ${order.customer.fullName}`,
-    `Phone: ${order.customer.phone}`,
-    order.customer.email ? `Email: ${order.customer.email}` : '',
-    order.customer.deliveryZoneNameSnapshot
-      ? `Delivery Zone: ${order.customer.deliveryZoneNameSnapshot}`
-      : '',
-    `Delivery Address: ${fullAddress}`,
-  ].filter(Boolean);
-
-  const paymentSummaryLines = [
-    `Payment Method: ${receipt.paymentMethod}`,
-    `Payment Status: ${paymentStatus}`,
-    `Order Total: ${formatPdfRs(order.grandTotalInr)}`,
-    `Total Paid Amount: ${formatPdfRs(paidAmountInr)}`,
-    paymentDetails?.collectionDate
-      ? `Payment Date: ${formatReceiptDateLabel(paymentDetails.collectionDate)}`
-      : '',
-    shipping.courierName ? `Courier Partner: ${shipping.courierName}` : '',
-    shipping.trackingId ? `Tracking ID: ${shipping.trackingId}` : '',
-    deliveredDateLabel ? `Delivery Completed: ${deliveredDateLabel}` : '',
-  ].filter(Boolean);
-
-  doc.setFontSize(8.2);
-  const leftWrapped = customerLines.flatMap((line) => doc.splitTextToSize(line, colWidth - 8));
-  const rightWrapped = paymentSummaryLines.flatMap((line) =>
-    doc.splitTextToSize(line, colWidth - 8)
-  );
-  const cardHeight = Math.max(leftWrapped.length, rightWrapped.length) * 4.35 + 13;
-
-  // Left card — Customer & Delivery Address
-  doc.setFillColor(248, 242, 255);
-  doc.setDrawColor(235, 216, 255);
-  doc.roundedRect(margin, y, colWidth, cardHeight, 3, 3, 'FD');
+  // Right bar: DELIVERY ADDRESS
+  doc.setFillColor(239, 239, 240);
+  doc.roundedRect(rightColX, infoTop, rightColW, barH, 2.2, 2.2, 'F');
+  if (icons.pin) {
+    doc.addImage(icons.pin, 'PNG', rightColX + 3.6, infoTop + 1.9, 4.6, 4.6);
+  }
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.8);
-  doc.setTextColor(106, 17, 203);
-  doc.text('CUSTOMER & DELIVERY DETAILS', margin + 4, y + 6.5);
+  doc.setFontSize(11.4);
+  doc.setTextColor(17, 17, 17);
+  doc.text('DELIVERY ADDRESS', rightColX + 10.8, infoTop + 5.7);
+
+  // Left rows (strictly real fields; omit empty optional fields)
+  const customerRows: Array<[string, string]> = [
+    ['Name', order.customer.fullName?.trim() || '—'],
+    ['Phone', order.customer.phone?.trim() || '—'],
+    ...(order.customer.email?.trim()
+      ? ([['Email', order.customer.email.trim()]] as Array<[string, string]>)
+      : []),
+    ...(order.customer.deliveryZoneNameSnapshot?.trim()
+      ? ([['Delivery Zone', order.customer.deliveryZoneNameSnapshot.trim()]] as Array<
+          [string, string]
+        >)
+      : []),
+  ];
+
+  let custY = infoTop + barH + 5.2;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
-  doc.setTextColor(43, 11, 78);
-  doc.text(leftWrapped, margin + 4, y + 12);
+  doc.setFontSize(9.8);
+  doc.setTextColor(17, 17, 17);
+  const custValMaxW = leftColW - 34;
+  for (const [label, value] of customerRows) {
+    const wrapped = doc.splitTextToSize(value, custValMaxW);
+    doc.text(label, marginX + 2.2, custY);
+    doc.text(':', marginX + 29.8, custY);
+    doc.text(wrapped, marginX + 33, custY);
+    custY += wrapped.length * 4.9 + 0.6;
+  }
 
-  // Right card — Payment & Fulfillment Summary
-  const rightX = margin + colWidth + colGap;
-  doc.setFillColor(255, 244, 249);
-  doc.setDrawColor(235, 216, 255);
-  doc.roundedRect(rightX, y, colWidth, cardHeight, 3, 3, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.8);
-  doc.setTextColor(214, 41, 107);
-  doc.text('PAYMENT & DELIVERY SUMMARY', rightX + 4, y + 6.5);
+  // Right address paragraph
+  let addrY = infoTop + barH + 5.2;
+  const addrLines = fullDeliveryAddress
+    ? doc.splitTextToSize(fullDeliveryAddress, rightColW - 4.5)
+    : ['—'];
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
-  doc.setTextColor(43, 11, 78);
-  doc.text(rightWrapped, rightX + 4, y + 12);
+  doc.setFontSize(9.8);
+  doc.setTextColor(17, 17, 17);
+  doc.text(addrLines, rightColX + 2.2, addrY, { lineHeightFactor: 1.48 });
+  addrY += addrLines.length * 5.2;
 
-  y += cardHeight + 7;
+  const infoBottom = Math.max(custY, addrY) + 3.2;
 
-  // Purchased Items Table Header
-  doc.setFillColor(106, 17, 203);
-  doc.roundedRect(margin, y, contentWidth, 8.2, 1.5, 1.5, 'F');
-  doc.setTextColor(255, 255, 255);
+  // Vertical divider between Customer Details and Delivery Address
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.line(colSplitX, infoTop + 0.4, colSplitX, infoBottom - 3.2);
+
+  // Horizontal divider under Customer & Delivery
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(0.45);
+  doc.line(marginX, infoBottom, marginX + contentWidth, infoBottom);
+
+  // =========================================================================
+  // 3. ORDER ITEMS TABLE (AUTO-PAGINATES CLEANLY FOR MULTIPLE PRODUCTS)
+  // =========================================================================
+  let y = infoBottom + 6.8;
+
+  // ORDER ITEMS heading
+  if (icons.cart) {
+    doc.addImage(icons.cart, 'PNG', marginX + 0.8, y - 4.3, 5.2, 5.2);
+  }
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.4);
-  doc.text('ITEM & PRODUCT DETAILS', margin + 3, y + 5.4);
-  doc.text('QTY', margin + 114, y + 5.4, { align: 'center' });
-  doc.text('UNIT PRICE', margin + 142, y + 5.4, { align: 'right' });
-  doc.text('LINE TOTAL', margin + contentWidth - 3, y + 5.4, { align: 'right' });
-  y += 9.5;
+  doc.setFontSize(12);
+  doc.setTextColor(17, 17, 17);
+  doc.text('ORDER ITEMS', marginX + 8.6, y);
+  y += 3.8;
+
+  // Column widths summing to exact 189mm
+  const colW = {
+    desc: 77,
+    sku: 28,
+    qty: 14,
+    unit: 24,
+    disc: 22,
+    total: 24,
+  };
+  const colX = {
+    desc: marginX,
+    sku: marginX + colW.desc,
+    qty: marginX + colW.desc + colW.sku,
+    unit: marginX + colW.desc + colW.sku + colW.qty,
+    disc: marginX + colW.desc + colW.sku + colW.qty + colW.unit,
+    total: marginX + colW.desc + colW.sku + colW.qty + colW.unit + colW.disc,
+  };
+  const headerRowH = 9.4;
+
+  const drawTableHeader = (topY: number) => {
+    doc.setFillColor(239, 239, 240);
+    doc.roundedRect(marginX, topY, contentWidth, headerRowH, 2.4, 2.4, 'F');
+    // Square off bottom corners of header strip so rows join flush
+    doc.rect(marginX, topY + headerRowH - 2.6, contentWidth, 2.6, 'F');
+
+    // White vertical header dividers matching reference HTML
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(0.35);
+    for (const sepX of [colX.sku, colX.qty, colX.unit, colX.disc, colX.total]) {
+      doc.line(sepX, topY + 0.3, sepX, topY + headerRowH - 0.3);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.6);
+    doc.setTextColor(17, 17, 17);
+    const textY = topY + 6.1;
+    doc.text('Item Description', colX.desc + 4.8, textY);
+    doc.text('SKU', colX.sku + colW.sku / 2, textY, { align: 'center' });
+    doc.text('Qty', colX.qty + colW.qty / 2, textY, { align: 'center' });
+    doc.text('Unit Price', colX.unit + colW.unit / 2, textY, { align: 'center' });
+    doc.text('Discount', colX.disc + colW.disc / 2, textY, { align: 'center' });
+    doc.text('Total', colX.total + colW.total / 2, textY, { align: 'center' });
+  };
+
+  let tableBlockTop = y;
+  drawTableHeader(tableBlockTop);
+  y = tableBlockTop + headerRowH;
+
+  const drawTableBlockBorder = (topY: number, bottomY: number) => {
+    doc.setDrawColor(217, 217, 220);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(marginX, topY, contentWidth, bottomY - topY, 2.4, 2.4, 'S');
+  };
 
   for (let i = 0; i < order.items.length; i += 1) {
     const item = order.items[i];
-    const thumb = thumbnails[i];
+    const thumb = itemThumbs[i];
 
-    const detailLines: string[] = [item.productNameSnapshot];
-    if (item.productSkuSnapshot) {
-      detailLines.push(`SKU: ${item.productSkuSnapshot}`);
-    }
+    const thumbBoxW = 20;
+    const thumbBoxH = 16;
+    const textX = thumb ? colX.desc + 3.8 + thumbBoxW + 3.4 : colX.desc + 4.6;
+    const textMaxW = colX.sku - textX - 2.6;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.7);
+    const nameLines = doc.splitTextToSize(
+      item.productNameSnapshot || 'Product',
+      textMaxW
+    );
+
+    const subLines: string[] = [];
     const variantStr = Object.entries(item.selectedVariants || {})
       .map(([k, v]) => `${k}: ${v}`)
       .join(' | ');
-    if (variantStr) detailLines.push(variantStr);
-    if (item.personalizationDetails) {
-      detailLines.push(`Personalization: ${item.personalizationDetails}`);
+    if (variantStr) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.6);
+      subLines.push(...doc.splitTextToSize(variantStr, textMaxW));
+    }
+    if (item.personalizationDetails?.trim()) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.6);
+      subLines.push(
+        ...doc.splitTextToSize(
+          `Note: ${item.personalizationDetails.trim()}`,
+          textMaxW
+        )
+      );
     }
 
-    doc.setFontSize(8.3);
-    const textOffsetX = thumb ? margin + 16.5 : margin + 3;
-    const maxNameWidth = thumb ? 88 : 102;
-    const wrappedName = doc.splitTextToSize(detailLines[0], maxNameWidth);
-    const wrappedMeta = detailLines
-      .slice(1)
-      .flatMap((l) => doc.splitTextToSize(l, maxNameWidth));
-    const rowHeight = Math.max(thumb ? 15.5 : 10, (wrappedName.length + wrappedMeta.length) * 4 + 4.5);
+    const nameBlockH = nameLines.length * 4.4;
+    const subBlockH = subLines.length > 0 ? subLines.length * 3.4 + 1.2 : 0;
+    const textBlockH = nameBlockH + subBlockH;
+    const rowH = Math.max(thumb ? 22 : 14, textBlockH + 6.4);
 
-    if (y + rowHeight > pageHeight - 52) {
+    // Clean automatic page break if row won't fit on current page
+    if (y + rowH > pageHeight - 16) {
+      drawTableBlockBorder(tableBlockTop, y);
       doc.addPage();
-      y = 18;
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 0, pageWidth, pageHeight, 'F');
+      tableBlockTop = 14;
+      drawTableHeader(tableBlockTop);
+      y = tableBlockTop + headerRowH;
     }
 
-    doc.setDrawColor(235, 216, 255);
-    doc.setFillColor(i % 2 === 0 ? 255 : 252, i % 2 === 0 ? 255 : 249, 255);
-    doc.rect(margin, y, contentWidth, rowHeight, 'FD');
+    // Top row separator (between body rows)
+    if (y > tableBlockTop + headerRowH + 0.1) {
+      doc.setDrawColor(236, 236, 238);
+      doc.setLineWidth(0.3);
+      doc.line(marginX + 0.3, y, marginX + contentWidth - 0.3, y);
+    }
 
+    // Vertical column borders inside body row
+    doc.setDrawColor(217, 217, 220);
+    doc.setLineWidth(0.32);
+    for (const sepX of [colX.sku, colX.qty, colX.unit, colX.disc, colX.total]) {
+      doc.line(sepX, y, sepX, y + rowH);
+    }
+
+    // Product thumbnail (aspect-ratio preserved, centered in box)
     if (thumb) {
+      const ratio = Math.min(thumbBoxW / thumb.width, thumbBoxH / thumb.height);
+      const drawW = thumb.width * ratio;
+      const drawH = thumb.height * ratio;
+      const imgX = colX.desc + 3.8 + (thumbBoxW - drawW) / 2;
+      const imgY = y + (rowH - drawH) / 2;
       try {
-        doc.addImage(thumb, 'JPEG', margin + 2.5, y + 2.2, 11, 11);
+        doc.addImage(thumb.dataUrl, thumb.format, imgX, imgY, drawW, drawH);
       } catch {
-        // Skip image if unreadable
+        // Ignore broken image gracefully
       }
     }
 
+    // Product title + optional variant/personalization subline (vertically centered)
+    const textStartY = y + (rowH - textBlockH) / 2 + 3.4;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(43, 11, 78);
-    doc.text(wrappedName, textOffsetX, y + 5.4);
+    doc.setFontSize(9.7);
+    doc.setTextColor(17, 17, 17);
+    doc.text(nameLines, textX, textStartY, { lineHeightFactor: 1.25 });
 
-    if (wrappedMeta.length > 0) {
+    if (subLines.length > 0) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.4);
-      doc.setTextColor(110, 91, 133);
-      doc.text(wrappedMeta, textOffsetX, y + 5.4 + wrappedName.length * 4);
+      doc.setFontSize(7.6);
+      doc.setTextColor(85, 85, 85);
+      doc.text(subLines, textX, textStartY + nameBlockH + 0.6, {
+        lineHeightFactor: 1.2,
+      });
     }
 
+    const rowCenterBaselineY = y + rowH / 2 + 1.3;
+
+    // SKU
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(43, 11, 78);
-    doc.text(String(item.quantity), margin + 114, y + 6.4, { align: 'center' });
-    doc.text(formatPdfRs(item.unitPriceInrSnapshot), margin + 142, y + 6.4, { align: 'right' });
-    doc.setFont('helvetica', 'bold');
-    doc.text(formatPdfRs(item.lineTotalInr), margin + contentWidth - 3, y + 6.4, {
-      align: 'right',
+    doc.setFontSize(9.3);
+    doc.setTextColor(17, 17, 17);
+    const skuText = (item.productSkuSnapshot || '—').trim();
+    const skuLines = doc.splitTextToSize(skuText, colW.sku - 3);
+    doc.text(
+      skuLines.slice(0, 2),
+      colX.sku + colW.sku / 2,
+      skuLines.length > 1 ? rowCenterBaselineY - 1.8 : rowCenterBaselineY,
+      { align: 'center' }
+    );
+
+    // Qty
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.8);
+    doc.text(String(item.quantity), colX.qty + colW.qty / 2, rowCenterBaselineY, {
+      align: 'center',
     });
 
-    y += rowHeight;
+    // Unit Price
+    drawInrAmount(doc, item.unitPriceInrSnapshot, colX.unit + colW.unit / 2, rowCenterBaselineY, {
+      fontSize: 9.8,
+      bold: false,
+      align: 'center',
+    });
+
+    // Per-item Discount (real difference between unit*qty and lineTotal, never fabricated)
+    const rawLine =
+      Math.max(0, Number(item.unitPriceInrSnapshot) || 0) *
+      Math.max(1, Number(item.quantity) || 1);
+    const itemDiscount = Math.max(0, Math.round(rawLine - (Number(item.lineTotalInr) || 0)));
+    drawInrAmount(doc, itemDiscount, colX.disc + colW.disc / 2, rowCenterBaselineY, {
+      fontSize: 9.8,
+      bold: false,
+      align: 'center',
+    });
+
+    // Line Total (bold)
+    drawInrAmount(doc, item.lineTotalInr, colX.total + colW.total / 2, rowCenterBaselineY, {
+      fontSize: 10.1,
+      bold: true,
+      align: 'center',
+    });
+
+    y += rowH;
   }
 
-  y += 6;
-  if (y > pageHeight - 68) {
+  // Draw crisp outer rounded border for the final table block
+  drawTableBlockBorder(tableBlockTop, y);
+
+  // =========================================================================
+  // 4. THANK YOU & BILLING SUMMARY + GOOGLE REVIEW + FOOTER
+  // =========================================================================
+  // Ensure the bottom trio never gets clipped at page bottom
+  const hasGiftWrap = order.giftWrapChargeInr > 0;
+  const totalsCardH = (hasGiftWrap ? 50.5 : 43.2);
+  const reviewBoxH = 38.5;
+  const footerBlockH = 18;
+  const neededBottomH = 8 + totalsCardH + 8 + reviewBoxH + 8 + footerBlockH + 4;
+
+  if (y + neededBottomH > pageHeight - 8) {
     doc.addPage();
-    y = 18;
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, 0, pageWidth, pageHeight, 'F');
+    y = 14;
   }
 
-  // Left: Gift Wrap Details (if enabled) + Receipt Verification Note
-  const summaryWidth = 80;
-  const summaryX = margin + contentWidth - summaryWidth;
-  const leftBoxWidth = contentWidth - summaryWidth - 6;
+  const summaryTop = y + 8;
+  const summaryGap = 7;
+  const summaryLeftW = 89;
+  const summaryRightX = marginX + summaryLeftW + summaryGap;
+  const summaryRightW = contentWidth - summaryLeftW - summaryGap; // 93mm
 
-  let leftBoxY = y;
-  if (order.giftWrap?.enabled) {
-    doc.setFillColor(248, 242, 255);
-    doc.setDrawColor(235, 216, 255);
-    doc.roundedRect(margin, leftBoxY, leftBoxWidth, 24, 3, 3, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.4);
-    doc.setTextColor(106, 17, 203);
-    doc.text('GIFT WRAP INCLUDED', margin + 4, leftBoxY + 6);
+  // Right: Billing Summary Card
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(summaryRightX, summaryTop, summaryRightW, totalsCardH, 2.6, 2.6, 'FD');
+
+  let ty = summaryTop + 6.4;
+  const padL = summaryRightX + 4.8;
+  const padR = summaryRightX + summaryRightW - 4.8;
+
+  const drawBillingRow = (
+    label: string,
+    drawRight: () => void,
+    withBottomBorder = true
+  ) => {
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.9);
-    doc.setTextColor(43, 11, 78);
-    const wrapLines = [
-      order.giftWrap.styleNameSnapshot ? `Style: ${order.giftWrap.styleNameSnapshot}` : '',
-      order.giftWrap.recipientName ? `Recipient: ${order.giftWrap.recipientName}` : '',
-      order.giftWrap.giftMessage ? `Message: "${order.giftWrap.giftMessage}"` : '',
-    ]
-      .filter(Boolean)
-      .flatMap((line) => doc.splitTextToSize(line, leftBoxWidth - 8));
-    doc.text(wrapLines.slice(0, 4), margin + 4, leftBoxY + 11);
-    leftBoxY += 27;
+    doc.setFontSize(10.3);
+    doc.setTextColor(17, 17, 17);
+    doc.text(label, padL, ty);
+    drawRight();
+    if (withBottomBorder) {
+      doc.setDrawColor(236, 236, 238);
+      doc.setLineWidth(0.28);
+      doc.line(summaryRightX + 1.5, ty + 2.4, summaryRightX + summaryRightW - 1.5, ty + 2.4);
+    }
+    ty += 7.2;
+  };
+
+  // Subtotal
+  drawBillingRow('Subtotal', () => {
+    drawInrAmount(doc, order.subtotalInr, padR, ty, {
+      fontSize: 10.3,
+      bold: false,
+      align: 'right',
+    });
+  });
+
+  // Gift Wrap Charge (only if real order has gift wrap charge > 0)
+  if (hasGiftWrap) {
+    drawBillingRow('Gift Wrap', () => {
+      drawInrAmount(doc, order.giftWrapChargeInr, padR, ty, {
+        fontSize: 10.3,
+        bold: false,
+        align: 'right',
+      });
+    });
   }
 
-  // Official Thank You Note Box on the left
-  doc.setFillColor(255, 247, 251);
-  doc.setDrawColor(248, 208, 226);
-  doc.roundedRect(margin, leftBoxY, leftBoxWidth, 21, 3, 3, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.6);
-  doc.setTextColor(106, 17, 203);
-  doc.text(`Thank you for shopping with ${brandName}!`, margin + 4, leftBoxY + 6.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
-  doc.setTextColor(92, 72, 115);
-  const thankNoteLines = doc.splitTextToSize(
-    'We truly appreciate your order and hope your personalized gift brings a warm smile. Keep this official receipt for your records.',
-    leftBoxWidth - 8
-  );
-  doc.text(thankNoteLines.slice(0, 3), margin + 4, leftBoxY + 11.5);
+  // Delivery Charge
+  drawBillingRow('Delivery Charge', () => {
+    if (order.deliveryChargeInr > 0) {
+      drawInrAmount(doc, order.deliveryChargeInr, padR, ty, {
+        fontSize: 10.3,
+        bold: false,
+        align: 'right',
+      });
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.3);
+      doc.setTextColor(17, 17, 17);
+      doc.text('FREE', padR, ty, { align: 'right' });
+    }
+  });
 
-  // Right: Price & Payment Summary Box
-  const totalsRows: [string, string, boolean?][] = [
-    ['Subtotal', formatPdfRs(order.subtotalInr)],
-    ...(order.giftWrapChargeInr > 0
-      ? ([['Gift Wrap Charge', formatPdfRs(order.giftWrapChargeInr)]] as [string, string, boolean?][])
-      : []),
-    [
-      'Delivery Charge',
-      order.deliveryChargeInr > 0 ? formatPdfRs(order.deliveryChargeInr) : 'FREE',
-    ],
-    [
-      `Discount${order.couponCode ? ` (${order.couponCode})` : ''}`,
-      order.discountInr > 0 ? `- ${formatPdfRs(order.discountInr)}` : 'Rs. 0',
-      order.discountInr > 0,
-    ],
+  // Discount
+  const discountLabel = order.couponCode
+    ? `Discount (${order.couponCode})`
+    : 'Discount';
+  drawBillingRow(
+    discountLabel,
+    () => {
+      drawInrAmount(doc, order.discountInr, padR, ty, {
+        fontSize: 10.3,
+        bold: false,
+        align: 'right',
+        negative: order.discountInr > 0,
+      });
+    },
+    false
+  );
+
+  // Highlighted Grand Total bar (#EFEFF0)
+  const grandTop = ty - 4.4;
+  const grandH = 10.6;
+  doc.setFillColor(239, 239, 240);
+  doc.roundedRect(
+    summaryRightX + 1.2,
+    grandTop,
+    summaryRightW - 2.4,
+    grandH,
+    2.4,
+    2.4,
+    'F'
+  );
+  const grandTextY = grandTop + 7;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Grand Total', padL, grandTextY);
+  drawInrAmount(doc, order.grandTotalInr, padR, grandTextY, {
+    fontSize: 14.5,
+    bold: true,
+    align: 'right',
+  });
+
+  // Payment Method row
+  const payTextY = grandTop + grandH + 5.8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Payment Method', padL, payTextY);
+  const payValue = doc.splitTextToSize(receipt.paymentMethod, summaryRightW * 0.56)[0] || receipt.paymentMethod;
+  doc.text(payValue, padR, payTextY, { align: 'right' });
+
+  // Left: Thank You Message (vertically centered against Billing Card)
+  const thankTitleLines = ['Thank you for shopping', 'with GiftKart!'];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.2);
+  const thankBodyLines = doc.splitTextToSize(
+    'We truly appreciate your order and hope your personalized gift brings a warm smile. Keep this official receipt for your records.',
+    summaryLeftW - 8
+  );
+  const thankTotalH = 12.6 + 2.5 + thankBodyLines.length * 4.9;
+  const thankStartY = summaryTop + Math.max(1, (totalsCardH - thankTotalH) / 2);
+
+  // Bold 3px black vertical left border
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(0.85);
+  doc.line(marginX + 0.5, thankStartY, marginX + 0.5, thankStartY + thankTotalH);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15.2);
+  doc.setTextColor(17, 17, 17);
+  doc.text(thankTitleLines[0], marginX + 6, thankStartY + 5);
+  doc.text(thankTitleLines[1], marginX + 6, thankStartY + 11.4);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.1);
+  doc.setTextColor(28, 28, 28);
+  doc.text(thankBodyLines, marginX + 6, thankStartY + 18.2, {
+    lineHeightFactor: 1.42,
+  });
+
+  // =========================================================================
+  // 5. GOOGLE REVIEW SECTION (WITH REAL SCANNABLE QR CODE)
+  // =========================================================================
+  const reviewTop = summaryTop + totalsCardH + 7.5;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(marginX, reviewTop, contentWidth, reviewBoxH, 3.2, 3.2, 'FD');
+
+  // Column 1: Google Wordmark (left)
+  const gLeftW = 32;
+  const gLeftCenterX = marginX + 3.5 + gLeftW / 2;
+  if (googleWordmark) {
+    const drawW = 29;
+    const drawH = drawW / googleWordmark.aspect;
+    doc.addImage(
+      googleWordmark.dataUrl,
+      'PNG',
+      gLeftCenterX - drawW / 2,
+      reviewTop + (reviewBoxH - drawH) / 2 + 0.4,
+      drawW,
+      drawH
+    );
+  }
+
+  // Divider 1
+  const revDiv1X = marginX + 37.5;
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.line(revDiv1X, reviewTop + 4.5, revDiv1X, reviewTop + reviewBoxH - 4.5);
+
+  // Column 2: Review copy + 5 golden stars (#FBBC04)
+  const revTextX = revDiv1X + 5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.8);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Enjoyed your GiftKart Experience?', revTextX, reviewTop + 12.2);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.8);
+  doc.setTextColor(34, 34, 34);
+  doc.text('Rate us on Google and help us grow!', revTextX, reviewTop + 17.8);
+
+  // 5 crisp vector gold stars
+  const starY = reviewTop + 26.8;
+  for (let s = 0; s < 5; s += 1) {
+    drawFivePointStar(doc, revTextX + 3.6 + s * 8.4, starY, 3.6, 1.5);
+  }
+
+  // Divider 2
+  const revDiv2X = marginX + 113.5;
+  doc.setDrawColor(217, 217, 220);
+  doc.setLineWidth(0.35);
+  doc.line(revDiv2X, reviewTop + 4.5, revDiv2X, reviewTop + reviewBoxH - 4.5);
+
+  // Column 3: Real QR Code generated via `qrcode` library
+  const qrSize = 31.5;
+  const qrX = revDiv2X + 4.8;
+  const qrY = reviewTop + (reviewBoxH - qrSize) / 2;
+  doc.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
+
+  // Column 4: "Scan the QR Code / to Rate Us on / Google"
+  const scanCenterX = qrX + qrSize + (marginX + contentWidth - (qrX + qrSize)) / 2;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.6);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Scan the QR Code', scanCenterX, reviewTop + 13, { align: 'center' });
+  doc.text('to Rate Us on', scanCenterX, reviewTop + 18.2, { align: 'center' });
+
+  if (googleWordmark) {
+    const smW = 24;
+    const smH = smW / googleWordmark.aspect;
+    doc.addImage(
+      googleWordmark.dataUrl,
+      'PNG',
+      scanCenterX - smW / 2,
+      reviewTop + 21.2,
+      smW,
+      smH
+    );
+  }
+
+  // =========================================================================
+  // 6. FOOTER SECTION (3 EQUAL COLUMNS WITH ICONS & DIVIDERS)
+  // =========================================================================
+  const footerTop = reviewTop + reviewBoxH + 7.5;
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(0.45);
+  doc.line(marginX, footerTop, marginX + contentWidth, footerTop);
+
+  const footCols: Array<{ icon: ReceiptIconKey; title: string; value: string }> = [
+    { icon: 'headset', title: 'Customer Support', value: storeInfo.phone },
+    { icon: 'mail', title: 'Email Us', value: storeInfo.email },
+    { icon: 'globe', title: 'Visit Our Website', value: storeInfo.website },
   ];
 
-  const summaryBoxHeight = totalsRows.length * 6 + 24;
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(235, 216, 255);
-  doc.roundedRect(summaryX, y, summaryWidth, summaryBoxHeight, 3, 3, 'FD');
+  const footColW = contentWidth / 3;
+  const footContentY = footerTop + 5;
 
-  let sy = y + 6;
-  doc.setFontSize(8.4);
-  for (const [label, val, isHighlight] of totalsRows) {
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(isHighlight ? 214 : 110, isHighlight ? 41 : 91, isHighlight ? 107 : 133);
-    doc.text(label, summaryX + 4, sy);
+  for (let c = 0; c < footCols.length; c += 1) {
+    const col = footCols[c];
+    const colStartX = marginX + c * footColW + (c === 0 ? 0.5 : 3.5);
+    const ic = icons[col.icon];
+    if (ic) {
+      doc.addImage(ic, 'PNG', colStartX, footContentY, 8.6, 8.6);
+    }
+
+    const txtX = colStartX + 11;
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(isHighlight ? 214 : 43, isHighlight ? 41 : 11, isHighlight ? 107 : 78);
-    doc.text(val, summaryX + summaryWidth - 4, sy, { align: 'right' });
-    sy += 6;
+    doc.setFontSize(9.8);
+    doc.setTextColor(17, 17, 17);
+    doc.text(col.title, txtX, footContentY + 3.4);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(34, 34, 34);
+    const valStr = doc.splitTextToSize(col.value, footColW - 15)[0] || col.value;
+    doc.text(valStr, txtX, footContentY + 8);
+
+    if (c < 2) {
+      const divX = marginX + (c + 1) * footColW;
+      doc.setDrawColor(217, 217, 220);
+      doc.setLineWidth(0.35);
+      doc.line(divX, footContentY - 0.5, divX, footContentY + 9.4);
+    }
   }
-
-  doc.setDrawColor(235, 216, 255);
-  doc.line(summaryX + 3, sy - 2, summaryX + summaryWidth - 3, sy - 2);
-  sy += 4.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(106, 17, 203);
-  doc.text('Grand Total', summaryX + 4, sy);
-  doc.text(formatPdfRs(order.grandTotalInr), summaryX + summaryWidth - 4, sy, { align: 'right' });
-
-  // Highlighted Total Paid Amount strip
-  sy += 4;
-  const isPaid = paymentStatus === 'Paid' || paymentStatus === 'Payment Collected';
-  doc.setFillColor(isPaid ? 236 : 254, isPaid ? 253 : 243, isPaid ? 245 : 199);
-  doc.roundedRect(summaryX + 3, sy, summaryWidth - 6, 8.2, 2, 2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(isPaid ? 4 : 180, isPaid ? 120 : 83, isPaid ? 87 : 9);
-  doc.text(`Total Paid (${paymentStatus})`, summaryX + 5.5, sy + 5.4);
-  doc.text(formatPdfRs(paidAmountInr), summaryX + summaryWidth - 5.5, sy + 5.4, {
-    align: 'right',
-  });
-
-  // Footer
-  const footerY = pageHeight - 14;
-  doc.setDrawColor(235, 216, 255);
-  doc.line(margin, footerY - 4.5, pageWidth - margin, footerY - 4.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.6);
-  doc.setTextColor(110, 91, 133);
-  doc.text(
-    `${brandName} Official Computer-Generated Receipt • ${receipt.receiptNumber}`,
-    margin,
-    footerY
-  );
-  doc.text(`${brandTagline} • Thank you!`, pageWidth - margin, footerY, {
-    align: 'right',
-  });
 
   triggerPdfBlobDownload(doc, `GiftKart-Receipt-${order.orderNumber}.pdf`);
 }
 
 /**
- * Safely prints the Official Order Receipt using a hidden DOM iframe (avoids blocked window.open popups).
- * All user/database strings are strictly HTML-escaped.
+ * Safely prints GiftKart's Official Order Receipt using a hidden DOM iframe,
+ * rendering the exact pixel-matched A4 HTML & CSS reference template with
+ * dynamic order data and a real scannable QR code.
  */
-export function printOrderReceipt(
+export async function printOrderReceipt(
   order: DemoOrder,
   storeSettings?: StoreSettings | null
-): void {
-  const brandName = storeSettings?.storeName || 'GiftKart';
-  const brandTagline = storeSettings?.tagline || 'Har Gift Mein Ek Kahani.';
-  const logoSrc = storeSettings?.logoUrl || BRAND_ASSETS.logo;
-  const storeAddress = 'Jalchak, West Bengal, India';
-  const resolvedContact = normalizeOfficialContactFields({
-    supportEmail: storeSettings?.supportEmail,
-    supportPhone: storeSettings?.supportPhone,
-    contactVersion: storeSettings?.contactVersion,
-    socialLinks: storeSettings?.socialLinks,
-  });
-  const supportLine = [resolvedContact.supportPhone, resolvedContact.supportEmail]
-    .filter(Boolean)
-    .join(' • ');
-
+): Promise<void> {
+  const storeInfo = resolveReceiptStoreInfo(storeSettings);
   const receipt = resolveOrderReceipt(order);
-  const currentStatus = getStatusDisplayLabel(order.fulfillmentStatus);
-  const paymentStatus = receipt.paymentStatus;
-  const paidAmountInr = receipt.paidAmountInr;
-  const deliveredDateLabel = formatReceiptDateLabel(receipt.deliveredAt);
-  const shipping = order.shippingDetails || {};
-  const paymentDetails = order.paymentDetails;
-
-  const fullAddress = [
-    order.customer.addressLine1,
-    order.customer.addressLine2,
-    `${order.customer.city}, ${order.customer.state} - ${order.customer.pincode}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-  const logoHtml = isSafeImageSrc(logoSrc)
-    ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(brandName)}" style="width:46px;height:46px;object-fit:contain;background:#FFFFFF;border-radius:10px;padding:4px;flex-shrink:0;" />`
-    : '';
+  const orderDateLabel = formatReceiptDateTime(order.createdAt);
+  const deliveredDateLabel = formatReceiptDateTime(receipt.deliveredAt);
+  const fullAddress = buildCleanDeliveryAddress(order);
+  const qrDataUrl = await generateGoogleReviewQrDataUrl();
 
   const itemsHtml = order.items
     .map((item) => {
+      const rawLine =
+        Math.max(0, Number(item.unitPriceInrSnapshot) || 0) *
+        Math.max(1, Number(item.quantity) || 1);
+      const itemDiscount = Math.max(
+        0,
+        Math.round(rawLine - (Number(item.lineTotalInr) || 0))
+      );
       const variants = Object.entries(item.selectedVariants || {})
         .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
-        .join(' • ');
+        .join(' | ');
       const imgHtml = isSafeImageSrc(item.imageSnapshot)
-        ? `<img src="${escapeHtml(item.imageSnapshot)}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1px solid #EBD8FF;flex-shrink:0;" />`
+        ? `<img src="${escapeHtml(item.imageSnapshot)}" alt="${escapeHtml(
+            item.productNameSnapshot
+          )}" />`
         : '';
+
       return `
         <tr>
-          <td style="padding:10px 8px;border-bottom:1px solid #EBD8FF;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              ${imgHtml}
-              <div>
-                <div style="font-weight:700;color:#2B0B4E;font-size:13px;">${escapeHtml(item.productNameSnapshot)}</div>
-                ${item.productSkuSnapshot ? `<div style="font-size:11px;color:#6E5B85;">SKU: ${escapeHtml(item.productSkuSnapshot)}</div>` : ''}
-                ${variants ? `<div style="font-size:11px;color:#6E5B85;">${variants}</div>` : ''}
-                ${item.personalizationDetails ? `<div style="font-size:11px;color:#6A11CB;">Personalization: ${escapeHtml(item.personalizationDetails)}</div>` : ''}
-              </div>
-            </div>
+          <td class="desc">
+            ${imgHtml}
+            <span>
+              ${escapeHtml(item.productNameSnapshot)}
+              ${
+                variants
+                  ? `<small style="display:block;font-weight:400;color:#555;font-size:12px;margin-top:2px;">${variants}</small>`
+                  : ''
+              }
+              ${
+                item.personalizationDetails?.trim()
+                  ? `<small style="display:block;font-weight:400;color:#555;font-size:12px;margin-top:2px;">Note: ${escapeHtml(
+                      item.personalizationDetails.trim()
+                    )}</small>`
+                  : ''
+              }
+            </span>
           </td>
-          <td style="padding:10px 8px;border-bottom:1px solid #EBD8FF;text-align:center;font-weight:600;">${escapeHtml(item.quantity)}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #EBD8FF;text-align:right;">&#8377;${Math.round(item.unitPriceInrSnapshot).toLocaleString('en-IN')}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #EBD8FF;text-align:right;font-weight:700;">&#8377;${Math.round(item.lineTotalInr).toLocaleString('en-IN')}</td>
+          <td>${escapeHtml(item.productSkuSnapshot || '—')}</td>
+          <td>${escapeHtml(item.quantity)}</td>
+          <td>&#8377;${escapeHtml(formatInrNumber(item.unitPriceInrSnapshot))}</td>
+          <td>&#8377;${escapeHtml(formatInrNumber(itemDiscount))}</td>
+          <td class="total">&#8377;${escapeHtml(formatInrNumber(item.lineTotalInr))}</td>
         </tr>
       `;
     })
     .join('');
 
   const html = `<!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="utf-8" />
-      <title>Order Receipt - ${escapeHtml(receipt.receiptNumber)}</title>
-      <style>
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { margin: 0; padding: 20px; color: #2B0B4E; background: #FFFFFF; }
-        .sheet { max-width: 780px; margin: 0 auto; border: 1px solid #EBD8FF; border-radius: 16px; overflow: hidden; }
-        .header { background: linear-gradient(135deg, #6A11CB, #540CA6); color: #FFFFFF; padding: 22px 24px; border-bottom: 4px solid #FF4D8D; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 18px 24px; }
-        .box { border: 1px solid #EBD8FF; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; }
-        .box-purple { background: #F8F2FF; }
-        .box-pink { background: #FFF0F6; }
-        .box h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-        th { background: #6A11CB; color: #FFFFFF; padding: 9px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
-        .footer { padding: 14px 24px; border-top: 1px solid #EBD8FF; font-size: 11px; color: #6E5B85; display: flex; justify-content: space-between; }
-        @media print { body { padding: 0; } .sheet { border: none; } }
-      </style>
-    </head>
-    <body>
-      <div class="sheet">
-        <div class="header">
-          <div style="display:flex;align-items:flex-start;gap:12px;">
-            ${logoHtml}
-            <div>
-              <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(brandName)}</div>
-              <div style="font-size:11.5px;opacity:0.92;">${escapeHtml(brandTagline)}</div>
-              <div style="font-size:11.5px;opacity:0.88;margin-top:4px;">${escapeHtml(storeAddress)}</div>
-              ${supportLine ? `<div style="font-size:11px;opacity:0.85;margin-top:2px;">${escapeHtml(supportLine)}</div>` : ''}
-            </div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:12.5px;font-weight:800;letter-spacing:0.08em;">OFFICIAL ORDER RECEIPT</div>
-            <div style="font-size:13.5px;font-weight:800;margin-top:4px;">${escapeHtml(receipt.receiptNumber)}</div>
-            <div style="font-size:11.5px;opacity:0.92;margin-top:2px;">Order ID: ${escapeHtml(order.orderNumber)}</div>
-            <div style="font-size:11px;opacity:0.9;margin-top:2px;">Ordered: ${escapeHtml(formatDateTime(order.createdAt))}</div>
-            ${deliveredDateLabel ? `<div style="font-size:11px;opacity:0.9;margin-top:2px;">Delivered: ${escapeHtml(deliveredDateLabel)}</div>` : ''}
-            <div style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.2);font-size:11px;font-weight:700;">${escapeHtml(currentStatus)}</div>
-          </div>
-        </div>
-        <div class="grid">
-          <div class="box box-purple">
-            <h4 style="color:#6A11CB;">Customer &amp; Delivery Address</h4>
-            <div><strong>${escapeHtml(order.customer.fullName)}</strong></div>
-            <div>Phone: ${escapeHtml(order.customer.phone)}</div>
-            ${order.customer.email ? `<div>Email: ${escapeHtml(order.customer.email)}</div>` : ''}
-            <div>Zone: ${escapeHtml(order.customer.deliveryZoneNameSnapshot)}</div>
-            <div style="margin-top:4px;">${escapeHtml(fullAddress)}</div>
-          </div>
-          <div class="box box-pink">
-            <h4 style="color:#D6296B;">Payment &amp; Delivery Summary</h4>
-            <div>Payment Method: <strong>${escapeHtml(receipt.paymentMethod)}</strong></div>
-            <div>Payment Status: <strong>${escapeHtml(paymentStatus)}</strong></div>
-            <div>Order Total: <strong>&#8377;${Math.round(order.grandTotalInr).toLocaleString('en-IN')}</strong></div>
-            <div>Total Paid: <strong>&#8377;${Math.round(paidAmountInr).toLocaleString('en-IN')}</strong></div>
-            ${paymentDetails?.collectionDate ? `<div>Payment Date: ${escapeHtml(formatReceiptDateLabel(paymentDetails.collectionDate))}</div>` : ''}
-            ${shipping.courierName ? `<div>Courier: ${escapeHtml(shipping.courierName)}</div>` : ''}
-            ${shipping.trackingId ? `<div>Tracking ID: ${escapeHtml(shipping.trackingId)}</div>` : ''}
-          </div>
-        </div>
-        <div style="padding:0 24px 18px;">
-          <table>
-            <thead>
-              <tr>
-                <th style="text-align:left;">Product</th>
-                <th style="text-align:center;">Qty</th>
-                <th style="text-align:right;">Price</th>
-                <th style="text-align:right;">Total</th>
-              </tr>
-            </thead>
-            <tbody>${itemsHtml}</tbody>
-          </table>
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px;">
-            <div style="flex:1;background:#FFF7FB;border:1px solid #F8D0E2;border-radius:12px;padding:12px 14px;font-size:12px;color:#5C4873;">
-              <div style="font-weight:800;color:#6A11CB;margin-bottom:4px;">Thank you for shopping with ${escapeHtml(brandName)}!</div>
-              <div>We hope your personalized gift brings joy. Please keep this official receipt for your records.</div>
-            </div>
-            <div style="width:270px;border:1px solid #EBD8FF;border-radius:12px;padding:12px 14px;font-size:12.5px;">
-              <div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span>Subtotal</span><strong>&#8377;${Math.round(order.subtotalInr).toLocaleString('en-IN')}</strong></div>
-              ${order.giftWrapChargeInr > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span>Gift Wrap</span><strong>&#8377;${Math.round(order.giftWrapChargeInr).toLocaleString('en-IN')}</strong></div>` : ''}
-              <div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span>Delivery Charge</span><strong>${order.deliveryChargeInr > 0 ? `&#8377;${Math.round(order.deliveryChargeInr).toLocaleString('en-IN')}` : 'FREE'}</strong></div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:5px;${order.discountInr > 0 ? 'color:#D6296B;' : ''}"><span>Discount${order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''}</span><strong>${order.discountInr > 0 ? `-&#8377;${Math.round(order.discountInr).toLocaleString('en-IN')}` : '&#8377;0'}</strong></div>
-              <div style="display:flex;justify-content:space-between;padding-top:8px;margin-top:6px;border-top:1px solid #EBD8FF;font-size:15px;font-weight:800;color:#6A11CB;"><span>Grand Total</span><span>&#8377;${Math.round(order.grandTotalInr).toLocaleString('en-IN')}</span></div>
-              <div style="display:flex;justify-content:space-between;margin-top:6px;padding:6px 8px;border-radius:8px;background:#ECFDF5;color:#047857;font-size:12px;font-weight:700;"><span>Total Paid (${escapeHtml(paymentStatus)})</span><span>&#8377;${Math.round(paidAmountInr).toLocaleString('en-IN')}</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="footer">
-          <span>${escapeHtml(brandName)} Official Receipt • ${escapeHtml(receipt.receiptNumber)}</span>
-          <span>${escapeHtml(brandTagline)}</span>
-        </div>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GiftKart Order Receipt - ${escapeHtml(order.orderNumber)}</title>
+<style>
+  :root{
+    --ink:#111;
+    --muted:#444;
+    --panel:#efeff0;
+    --line:#d9d9dc;
+    --star:#fbbc04;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#fff;
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    color:var(--ink);
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  .receipt{
+    width:100%;max-width:794px;margin:0 auto;background:#fff;
+    padding:28px 26px 22px;
+  }
+  svg.ic{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .head{display:grid;grid-template-columns:1fr 1px 1fr;gap:0 26px;padding-bottom:20px;border-bottom:1.5px solid var(--ink)}
+  .head .vr{background:var(--line)}
+  .logo{width:100%;max-width:300px;display:block;margin-bottom:14px}
+  .contact{list-style:none;display:grid;gap:10px}
+  .contact li{display:flex;gap:14px;align-items:center;font-size:15.5px}
+  .title{text-align:center}
+  .title h1{font-size:33px;font-weight:800;letter-spacing:.5px;line-height:1.05}
+  .title h2{font-size:20px;font-weight:700;margin-top:2px}
+  .meta{margin-top:14px;background:var(--panel);border-radius:10px;padding:12px 16px;text-align:left;display:grid;gap:5px;font-size:15px}
+  .meta div{display:grid;grid-template-columns:116px 14px 1fr}
+  .meta dt{font-weight:700}
+
+  .info{display:grid;grid-template-columns:1fr 1px 1fr;gap:0 20px;padding:18px 0;border-bottom:1.5px solid var(--ink)}
+  .info .vr{background:var(--line)}
+  .bar{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:8px;padding:9px 16px;font-weight:800;font-size:18.5px;letter-spacing:.3px;margin-bottom:12px}
+  .rows{display:grid;gap:3px;font-size:15.5px;padding-left:8px}
+  .rows div{display:grid;grid-template-columns:126px 14px 1fr}
+  .addr{font-size:15.5px;line-height:1.55;padding-left:8px}
+
+  .items-title{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19.5px;margin:18px 0 10px 4px}
+  table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15.5px}
+  th{background:var(--panel);padding:10px 8px;font-weight:700;text-align:center;border-right:1px solid #fff}
+  th:first-child{text-align:left;padding-left:18px}
+  td{padding:10px 8px;text-align:center;border-right:1px solid var(--line);border-top:1px solid #ececee;vertical-align:middle}
+  tbody tr:first-child td{border-top:0}
+  td:last-child,th:last-child{border-right:0}
+  td.desc{text-align:left;font-weight:700;display:flex;align-items:center;gap:14px;padding-left:14px;line-height:1.3}
+  td.desc img{width:76px;height:62px;object-fit:contain;border-radius:3px;flex:none;background:#fff}
+  td.total{font-weight:800}
+
+  .summary{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:24px 0 22px;align-items:center;break-inside:avoid}
+  .thanks{border-left:3px solid var(--ink);padding:2px 0 2px 20px}
+  .thanks h3{font-size:24px;line-height:1.2;margin-bottom:8px}
+  .thanks p{font-size:16px;line-height:1.5}
+  .totals{border:1px solid var(--line);border-radius:10px;padding:2px 4px;font-size:16.5px}
+  .totals div{display:flex;justify-content:space-between;padding:7px 16px;border-bottom:1px solid #ececee}
+  .totals div:last-child{border-bottom:0}
+  .totals .grand{background:var(--panel);border-radius:10px;font-size:23px;font-weight:800;padding:10px 16px;margin:2px 0;border-bottom:0}
+  .totals .free{font-weight:800}
+  .totals .pay{padding-bottom:10px}
+
+  .review{display:grid;grid-template-columns:auto 1px 1fr 1px auto auto;gap:18px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:16px 18px;break-inside:avoid}
+  .review .vr{align-self:stretch;background:var(--line)}
+  .g{font-weight:500;letter-spacing:-1px;font-size:36px;line-height:1}
+  .g.sm{font-size:30px}
+  .g .b{color:#4285f4}.g .r{color:#ea4335}.g .y{color:#fbbc04}.g .gr{color:#34a853}
+  .review b{font-size:16.5px}
+  .review p{font-size:15.5px;margin-top:2px}
+  .stars{color:var(--star);font-size:32px;letter-spacing:2px;line-height:1.1;margin-top:4px}
+  .review img{width:124px;height:124px;display:block}
+  .scan{text-align:center;font-size:15.5px;line-height:1.4}
+  .scan .g{display:block;margin-top:4px}
+
+  .foot{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;padding-top:16px;border-top:1.5px solid var(--ink);break-inside:avoid}
+  .foot > div{display:flex;align-items:center;gap:12px;padding:0 12px;border-right:1px solid var(--line)}
+  .foot > div:first-child{padding-left:0}
+  .foot > div:last-child{border-right:0}
+  .foot svg.ic{width:34px;height:34px;stroke-width:1.6}
+  .foot b{display:block;font-size:15.5px}
+  .foot span{font-size:14.5px;word-break:break-all}
+
+  @media print{
+    @page{size:A4 portrait;margin:0}
+    body{background:#fff;padding:0}
+    .receipt{max-width:none;padding:11mm}
+  }
+</style>
+</head>
+<body>
+<main class="receipt">
+  <header class="head">
+    <div>
+      <img class="logo" src="${escapeHtml(storeInfo.logoUrl)}" alt="GiftKart – Har Gift Mein Ek Kahani" />
+      <ul class="contact">
+        <li>${ICON_SVGS.pin.replace('<svg ', '<svg class="ic" ')}<span>${escapeHtml(storeInfo.address)}</span></li>
+        <li>${ICON_SVGS.phone.replace('<svg ', '<svg class="ic" ')}<span>${escapeHtml(storeInfo.phone)}</span></li>
+        <li>${ICON_SVGS.mail.replace('<svg ', '<svg class="ic" ')}<span>${escapeHtml(storeInfo.email)}</span></li>
+      </ul>
+    </div>
+    <div class="vr"></div>
+    <div class="title">
+      <h1>ORDER RECEIPT</h1>
+      <h2>TAX INVOICE</h2>
+      <dl class="meta">
+        <div><dt>Receipt No</dt><dd>:</dd><dd>${escapeHtml(receipt.receiptNumber)}</dd></div>
+        <div><dt>Order ID</dt><dd>:</dd><dd>${escapeHtml(order.orderNumber)}</dd></div>
+        <div><dt>Order Date</dt><dd>:</dd><dd>${escapeHtml(orderDateLabel || '—')}</dd></div>
+        <div><dt>Delivery Date</dt><dd>:</dd><dd>${escapeHtml(deliveredDateLabel || '—')}</dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <section class="info">
+    <div>
+      <div class="bar">${ICON_SVGS.user.replace('<svg ', '<svg class="ic" ')}<span>CUSTOMER DETAILS</span></div>
+      <div class="rows">
+        <div><span>Name</span><span>:</span><span>${escapeHtml(order.customer.fullName || '—')}</span></div>
+        <div><span>Phone</span><span>:</span><span>${escapeHtml(order.customer.phone || '—')}</span></div>
+        ${
+          order.customer.email?.trim()
+            ? `<div><span>Email</span><span>:</span><span>${escapeHtml(order.customer.email.trim())}</span></div>`
+            : ''
+        }
+        ${
+          order.customer.deliveryZoneNameSnapshot?.trim()
+            ? `<div><span>Delivery Zone</span><span>:</span><span>${escapeHtml(
+                order.customer.deliveryZoneNameSnapshot.trim()
+              )}</span></div>`
+            : ''
+        }
       </div>
-    </body>
-  </html>`;
+    </div>
+    <div class="vr"></div>
+    <div>
+      <div class="bar">${ICON_SVGS.pin.replace('<svg ', '<svg class="ic" ')}<span>DELIVERY ADDRESS</span></div>
+      <p class="addr">${escapeHtml(fullAddress || '—')}</p>
+    </div>
+  </section>
+
+  <div class="items-title">${ICON_SVGS.cart.replace('<svg ', '<svg class="ic" ')}<span>ORDER ITEMS</span></div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:40%">Item Description</th>
+        <th>SKU</th>
+        <th>Qty</th>
+        <th>Unit Price</th>
+        <th>Discount</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>${itemsHtml}</tbody>
+  </table>
+
+  <section class="summary">
+    <div class="thanks">
+      <h3>Thank you for shopping<br>with GiftKart!</h3>
+      <p>We truly appreciate your order and hope your personalized gift brings a warm smile. Keep this official receipt for your records.</p>
+    </div>
+    <div class="totals">
+      <div><span>Subtotal</span><span>&#8377;${escapeHtml(formatInrNumber(order.subtotalInr))}</span></div>
+      ${
+        order.giftWrapChargeInr > 0
+          ? `<div><span>Gift Wrap</span><span>&#8377;${escapeHtml(
+              formatInrNumber(order.giftWrapChargeInr)
+            )}</span></div>`
+          : ''
+      }
+      <div><span>Delivery Charge</span><span class="${
+        order.deliveryChargeInr > 0 ? '' : 'free'
+      }">${
+    order.deliveryChargeInr > 0
+      ? `&#8377;${escapeHtml(formatInrNumber(order.deliveryChargeInr))}`
+      : 'FREE'
+  }</span></div>
+      <div><span>Discount${
+        order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''
+      }</span><span>${
+    order.discountInr > 0
+      ? `-&#8377;${escapeHtml(formatInrNumber(order.discountInr))}`
+      : '&#8377;0'
+  }</span></div>
+      <div class="grand"><span>Grand Total</span><span>&#8377;${escapeHtml(
+        formatInrNumber(order.grandTotalInr)
+      )}</span></div>
+      <div class="pay"><span>Payment Method</span><span>${escapeHtml(
+        receipt.paymentMethod
+      )}</span></div>
+    </div>
+  </section>
+
+  <section class="review">
+    <div class="g" aria-label="Google"><span class="b">G</span><span class="r">o</span><span class="y">o</span><span class="b">g</span><span class="gr">l</span><span class="r">e</span></div>
+    <div class="vr"></div>
+    <div>
+      <b>Enjoyed your GiftKart Experience?</b>
+      <p>Rate us on Google and help us grow!</p>
+      <div class="stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+    </div>
+    <div class="vr"></div>
+    <img src="${qrDataUrl}" alt="QR code to rate GiftKart on Google" />
+    <div class="scan">
+      Scan the QR Code<br>to Rate Us on
+      <span class="g sm" aria-label="Google"><span class="b">G</span><span class="r">o</span><span class="y">o</span><span class="b">g</span><span class="gr">l</span><span class="r">e</span></span>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>
+      ${ICON_SVGS.headset.replace('<svg ', '<svg class="ic" ')}
+      <p><b>Customer Support</b><span>${escapeHtml(storeInfo.phone)}</span></p>
+    </div>
+    <div>
+      ${ICON_SVGS.mail.replace('<svg ', '<svg class="ic" ')}
+      <p><b>Email Us</b><span>${escapeHtml(storeInfo.email)}</span></p>
+    </div>
+    <div>
+      ${ICON_SVGS.globe.replace('<svg ', '<svg class="ic" ')}
+      <p><b>Visit Our Website</b><span>${escapeHtml(storeInfo.website)}</span></p>
+    </div>
+  </footer>
+</main>
+</body>
+</html>`;
 
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
@@ -792,5 +1626,5 @@ export function printOrderReceipt(
         }
       }, 1500);
     }
-  }, 300);
+  }, 400);
 }
