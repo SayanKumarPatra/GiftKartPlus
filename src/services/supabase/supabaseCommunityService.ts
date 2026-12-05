@@ -1,6 +1,7 @@
 import type {
   CreateReviewResult,
   ICommunityDataService,
+  ReviewUpdateInput,
 } from '../local/localCommunityService';
 import {
   ORDER_ADDRESS_CHANGE_ROW_LABEL,
@@ -477,6 +478,75 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
     } finally {
       inFlightReviewLocks.delete(lockKey);
     }
+  }
+
+  /**
+   * Strict owner-scoped review update:
+   *  - Requires signed-in customer session
+   *  - Validates rating (1..5), comment (<=500 chars), and photos (<=5 valid URLs)
+   *  - Updates ONLY editable fields (rating, comment, photos, updated_at)
+   *  - Scoped by BOTH review id AND customer_id (backed by RLS reviews_customer_update)
+   */
+  async updateReview(
+    reviewId: string,
+    updates: ReviewUpdateInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }> {
+    const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+    if (!uid) {
+      throw new Error('Please sign in to edit your review.');
+    }
+
+    const cleanId = (reviewId ?? '').trim();
+    if (!cleanId) {
+      throw new Error('Review ID is required to edit a review.');
+    }
+
+    const ratingNum = Math.round(Number(updates.rating) || 0);
+    if (ratingNum < 1 || ratingNum > 5) {
+      throw new Error('Please select a rating between 1 and 5 stars.');
+    }
+
+    const trimmedComment = (updates.comment ?? '').trim();
+    if (trimmedComment.length > 500) {
+      throw new Error('Comment cannot exceed 500 characters.');
+    }
+
+    const sanitizedPhotos = (Array.isArray(updates.photos) ? updates.photos : [])
+      .filter((url) => typeof url === 'string' && url.trim().length > 0)
+      .slice(0, 5);
+
+    const nowIso = new Date().toISOString();
+    const { data, error } = await client
+      .from('product_reviews')
+      .update({
+        rating: ratingNum,
+        comment: trimmedComment,
+        photos: sanitizedPhotos,
+        updated_at: nowIso,
+      })
+      .eq('id', cleanId)
+      .eq('customer_id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        throw new Error(SCHEMA_MIGRATION_HINT);
+      }
+      if (error.code === '42501' || error.code === 'PGRST116') {
+        throw new Error('You can only edit reviews submitted by your own account.');
+      }
+      throw new Error(error.message || 'Failed to update review.');
+    }
+
+    const updatedReview = mapProductReviewRow(data as Record<string, unknown>);
+    storeEvents.emit('community');
+    const reviews = await this.listReviews();
+    return {
+      review: updatedReview,
+      reviews,
+    };
   }
 
   async upsertReview(review: ProductReview): Promise<ProductReview[]> {

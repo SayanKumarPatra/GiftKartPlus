@@ -28,6 +28,12 @@ export interface CreateReviewResult {
   reviews: ProductReview[];
 }
 
+export interface ReviewUpdateInput {
+  rating: number;
+  comment: string;
+  photos: string[];
+}
+
 export interface ICommunityDataService {
   listSavedAddresses(): Promise<SavedAddress[]>;
   saveAddress(address: SavedAddress): Promise<SavedAddress[]>;
@@ -43,6 +49,10 @@ export interface ICommunityDataService {
     productId: string
   ): Promise<ProductReview | null>;
   createReview(review: ProductReview): Promise<CreateReviewResult>;
+  updateReview(
+    reviewId: string,
+    updates: ReviewUpdateInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }>;
   upsertReview(review: ProductReview): Promise<ProductReview[]>;
   deleteReview(reviewId: string): Promise<ProductReview[]>;
 }
@@ -184,6 +194,48 @@ export class LocalCommunityDataService implements ICommunityDataService {
       review: saved,
       reviews,
     };
+  }
+
+  async updateReview(
+    reviewId: string,
+    updates: ReviewUpdateInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }> {
+    const cleanId = (reviewId ?? '').trim();
+    if (!cleanId) {
+      throw new Error('Review ID is required to edit a review.');
+    }
+
+    const ratingNum = Math.round(Number(updates.rating) || 0);
+    if (ratingNum < 1 || ratingNum > 5) {
+      throw new Error('Please select a rating between 1 and 5 stars.');
+    }
+
+    const trimmedComment = (updates.comment ?? '').trim();
+    if (trimmedComment.length > 500) {
+      throw new Error('Comment cannot exceed 500 characters.');
+    }
+
+    const sanitizedPhotos = (Array.isArray(updates.photos) ? updates.photos : [])
+      .filter((url) => typeof url === 'string' && url.trim().length > 0)
+      .slice(0, 5);
+
+    await ensureServerHydrated();
+    const existing = getLiveStore().productReviews.find((r) => r.id === cleanId);
+    if (!existing) {
+      throw new Error('Submitted review not found.');
+    }
+
+    const updatedPayload: ProductReview = {
+      ...existing,
+      rating: ratingNum,
+      comment: trimmedComment,
+      photos: sanitizedPhotos,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const reviews = await this.upsertReview(updatedPayload);
+    const saved = reviews.find((r) => r.id === cleanId) ?? updatedPayload;
+    return { review: saved, reviews };
   }
 
   async upsertReview(review: ProductReview): Promise<ProductReview[]> {

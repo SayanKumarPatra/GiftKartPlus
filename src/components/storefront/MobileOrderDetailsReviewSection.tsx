@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  Check,
   CheckCircle2,
   Image as ImageIcon,
   Loader2,
@@ -144,12 +145,15 @@ function SingleDeliveredProductReview({
   );
   const [rating, setRating] = useState<number>(validInitialRating);
   const [comment, setComment] = useState<string>('');
+  const [keptExistingPhotos, setKeptExistingPhotos] = useState<string[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhotoItem[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [justUpdated, setJustUpdated] = useState(false);
   const [isHighlightActive, setIsHighlightActive] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -221,6 +225,8 @@ function SingleDeliveredProductReview({
     setCheckingExisting(!cachedReview);
     setErrorMsg(null);
     setDuplicateNotice(null);
+    setIsEditing(false);
+    setJustUpdated(false);
 
     void services.community
       .getCustomerOrderProductReview(order.id, item.productId)
@@ -244,13 +250,47 @@ function SingleDeliveredProductReview({
     };
   }, [order.id, item.productId, customerAccount?.id]);
 
+  function handleStartEditing() {
+    if (!submittedReview || submitting) return;
+    for (const p of pendingPhotosRef.current) {
+      URL.revokeObjectURL(p.previewUrl);
+    }
+    setPendingPhotos([]);
+    setRating(Math.min(5, Math.max(1, Math.round(submittedReview.rating || 5))));
+    setComment((submittedReview.comment ?? '').trim());
+    setKeptExistingPhotos(
+      (submittedReview.photos ?? [])
+        .filter(isSafeDisplayImageUrl)
+        .slice(0, MAX_REVIEW_PHOTOS)
+    );
+    setErrorMsg(null);
+    setDuplicateNotice(null);
+    setIsEditing(true);
+  }
+
+  function handleCancelEditing() {
+    if (submitting) return;
+    for (const p of pendingPhotosRef.current) {
+      URL.revokeObjectURL(p.previewUrl);
+    }
+    setPendingPhotos([]);
+    setErrorMsg(null);
+    setIsEditing(false);
+  }
+
+  function handleRemoveExistingPhoto(indexToRemove: number) {
+    setKeptExistingPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setErrorMsg(null);
+  }
+
   function handleSelectPhotos(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (files.length === 0) return;
 
     setErrorMsg(null);
-    const remainingSlots = MAX_REVIEW_PHOTOS - pendingPhotos.length;
+    const existingCount = isEditing ? keptExistingPhotos.length : 0;
+    const remainingSlots = MAX_REVIEW_PHOTOS - existingCount - pendingPhotos.length;
     if (remainingSlots <= 0) {
       setErrorMsg(
         language === 'bn'
@@ -289,7 +329,8 @@ function SingleDeliveredProductReview({
       setErrorMsg(firstValidationErr);
     }
     if (accepted.length > 0) {
-      setPendingPhotos((prev) => [...prev, ...accepted].slice(0, MAX_REVIEW_PHOTOS));
+      const maxPendingAllowed = Math.max(0, MAX_REVIEW_PHOTOS - existingCount);
+      setPendingPhotos((prev) => [...prev, ...accepted].slice(0, maxPendingAllowed));
     }
   }
 
@@ -304,7 +345,8 @@ function SingleDeliveredProductReview({
 
   async function handleSubmitReview(e: React.FormEvent) {
     e.preventDefault();
-    if (submitLockRef.current || submitting || submittedReview) return;
+    const editingSubmitted = Boolean(submittedReview && isEditing);
+    if (submitLockRef.current || submitting || (submittedReview && !isEditing)) return;
 
     setErrorMsg(null);
     setDuplicateNotice(null);
@@ -334,6 +376,67 @@ function SingleDeliveredProductReview({
     setSubmitting(true);
 
     try {
+      // EDIT EXISTING REVIEW FLOW (Strict owner-scoped UPDATE; never duplicates)
+      if (editingSubmitted && submittedReview) {
+        const uploadedUrls: string[] = [];
+        if (pendingPhotos.length > 0) {
+          setUploadProgressText(
+            language === 'bn'
+              ? `ছবি আপলোড হচ্ছে (${pendingPhotos.length})...`
+              : `Uploading photos (${pendingPhotos.length})...`
+          );
+          for (const p of pendingPhotos) {
+            if (isSupabaseConfigured()) {
+              const publicUrl = await uploadReviewPhotoToSupabaseStorage(p.file);
+              uploadedUrls.push(publicUrl);
+            } else {
+              const compressed = await compressPhotoForOfflineFallback(p.file);
+              uploadedUrls.push(compressed);
+            }
+          }
+        }
+
+        setUploadProgressText(
+          language === 'bn' ? 'পরিবর্তন সেভ হচ্ছে...' : 'Saving changes...'
+        );
+
+        const finalPhotos = [...keptExistingPhotos, ...uploadedUrls].slice(
+          0,
+          MAX_REVIEW_PHOTOS
+        );
+
+        const updated = await services.community.updateReview(submittedReview.id, {
+          rating,
+          comment: trimmedComment,
+          photos: finalPhotos,
+        });
+
+        for (const p of pendingPhotos) {
+          URL.revokeObjectURL(p.previewUrl);
+        }
+        setPendingPhotos([]);
+        setSubmittedReview(updated.review);
+        setIsEditing(false);
+        setJustSubmitted(false);
+        setJustUpdated(true);
+        onReviewSaved();
+
+        pushToast({
+          title:
+            language === 'bn'
+              ? 'রিভিউ আপডেট হয়েছে'
+              : language === 'hi'
+                ? 'रिव्यू अपडेट हो गया'
+                : 'Review Updated',
+          description:
+            language === 'bn'
+              ? 'আপনার পরিবর্তিত রিভিউ সফলভাবে সংরক্ষিত হয়েছে।'
+              : 'Your review changes have been saved.',
+          variant: 'success',
+        });
+        return;
+      }
+
       // 1. Pre-upload duplicate guard against live DB so we never upload orphan storage photos for duplicates
       const preCheckExisting =
         await services.community.getCustomerOrderProductReview(
@@ -415,6 +518,7 @@ function SingleDeliveredProductReview({
         );
       } else {
         setJustSubmitted(true);
+        setJustUpdated(false);
         pushToast({
           title:
             language === 'bn'
@@ -433,9 +537,13 @@ function SingleDeliveredProductReview({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : language === 'bn'
-            ? 'এই মুহূর্তে রিভিউ জমা দেওয়া যায়নি। আবার চেষ্টা করুন।'
-            : 'Unable to submit your review right now. Please try again.'
+          : editingSubmitted
+            ? language === 'bn'
+              ? 'এই মুহূর্তে রিভিউ আপডেট করা যায়নি। আবার চেষ্টা করুন।'
+              : 'Unable to update your review right now. Please try again.'
+            : language === 'bn'
+              ? 'এই মুহূর্তে রিভিউ জমা দেওয়া যায়নি। আবার চেষ্টা করুন।'
+              : 'Unable to submit your review right now. Please try again.'
       );
     } finally {
       setSubmitting(false);
@@ -463,13 +571,20 @@ function SingleDeliveredProductReview({
   }
 
   // =========================================================================
-  // ALREADY SUBMITTED REVIEW VIEW (Replaces form completely; blocks duplicates)
+  // ALREADY SUBMITTED REVIEW VIEW (Includes clear Edit button with Pencil icon)
   // =========================================================================
-  if (submittedReview) {
+  if (submittedReview && !isEditing) {
     const savedRating = Math.min(5, Math.max(1, Math.round(submittedReview.rating || 5)));
     const ratingWord = RATING_LABELS[savedRating]?.[language] ?? RATING_LABELS[5].en;
     const savedPhotos = (submittedReview.photos ?? []).filter(isSafeDisplayImageUrl);
     const savedDate = formatReviewDate(submittedReview.createdAt, language);
+    const wasEdited =
+      justUpdated ||
+      (Boolean(submittedReview.updatedAt) &&
+        Boolean(submittedReview.createdAt) &&
+        new Date(submittedReview.updatedAt!).getTime() -
+          new Date(submittedReview.createdAt).getTime() >
+          5000);
 
     return (
       <div
@@ -496,27 +611,62 @@ function SingleDeliveredProductReview({
         )}
 
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7] text-[#0D9B55]">
               <CheckCircle2 className="h-4 w-4 stroke-[2.3]" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-[13px] font-extrabold leading-tight text-[#14532D]">
-                {justSubmitted
+                {justUpdated
                   ? language === 'bn'
-                    ? 'আপনার রিভিউ সফলভাবে জমা হয়েছে!'
-                    : 'Thank you! Your review is submitted.'
-                  : language === 'bn'
-                    ? 'আপনার জমা দেওয়া রিভিউ'
-                    : 'Your Submitted Review'}
+                    ? 'আপনার রিভিউ আপডেট হয়েছে!'
+                    : language === 'hi'
+                      ? 'आपका रिव्यू अपडेट हो गया!'
+                      : 'Your review has been updated!'
+                  : justSubmitted
+                    ? language === 'bn'
+                      ? 'আপনার রিভিউ সফলভাবে জমা হয়েছে!'
+                      : 'Thank you! Your review is submitted.'
+                    : language === 'bn'
+                      ? 'আপনার জমা দেওয়া রিভিউ'
+                      : 'Your Submitted Review'}
               </p>
               {savedDate && (
                 <p className="mt-0.5 text-[10.5px] font-medium text-[#3F6E51]">
                   {language === 'bn' ? `তারিখ: ${savedDate}` : `Submitted on ${savedDate}`}
+                  {wasEdited
+                    ? language === 'bn'
+                      ? ' · এডিট করা হয়েছে'
+                      : language === 'hi'
+                        ? ' · एडिट किया गया'
+                        : ' · Edited'
+                    : ''}
                 </p>
               )}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleStartEditing}
+            aria-label={
+              language === 'bn'
+                ? 'আপনার রিভিউ এডিট করুন'
+                : language === 'hi'
+                  ? 'अपना रिव्यू एडिट करें'
+                  : 'Edit your review'
+            }
+            className="inline-flex h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[#0D9B55]/35 bg-white px-2.5 text-[11.5px] font-bold text-[#0D7A43] transition-colors active:scale-95 active:bg-[#EAF9F0]"
+          >
+            <Pencil className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" aria-hidden="true" />
+            <span>
+              {language === 'bn'
+                ? 'এডিট'
+                : language === 'hi'
+                  ? 'एडिट'
+                  : 'Edit'}
+            </span>
+          </button>
         </div>
 
         {duplicateNotice && (
@@ -580,9 +730,12 @@ function SingleDeliveredProductReview({
   }
 
   // =========================================================================
-  // NEW REVIEW FORM (Delivered Product — Green Stars, Comment, Optional Photos)
+  // NEW REVIEW FORM & INLINE EDIT REVIEW FORM (Green Stars, Comment, Photos)
   // =========================================================================
+  const isEditingMode = Boolean(submittedReview && isEditing);
   const ratingWord = rating > 0 ? RATING_LABELS[rating]?.[language] ?? '' : '';
+  const totalSelectedPhotos =
+    (isEditingMode ? keptExistingPhotos.length : 0) + pendingPhotos.length;
 
   return (
     <div
@@ -613,18 +766,48 @@ function SingleDeliveredProductReview({
       )}
 
       {/* Heading & Supporting Text */}
-      <div className="flex items-start gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EFE2FF] text-[#7A18D6]">
-          <MessageSquare className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EFE2FF] text-[#7A18D6]">
+            {isEditingMode ? (
+              <Pencil className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
+            ) : (
+              <MessageSquare className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[13.5px] font-extrabold leading-snug text-[#230B44]">
+              {isEditingMode
+                ? language === 'bn'
+                  ? 'আপনার রিভিউ এডিট করুন'
+                  : language === 'hi'
+                    ? 'अपना रिव्यू एडिट करें'
+                    : 'Edit Your Review'
+                : 'We are glad you loved the product!'}
+            </h3>
+            <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#5A4D70]">
+              {isEditingMode
+                ? language === 'bn'
+                  ? 'স্টার রেটিং, মন্তব্য বা ছবি পরিবর্তন করে সেভ করুন।'
+                  : language === 'hi'
+                    ? 'अपनी रेटिंग, कमेंट या फोटो अपडेट करें।'
+                    : 'Update your rating, comment, or photos.'
+                : 'Rate your experience and share your feedback.'}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[13.5px] font-extrabold leading-snug text-[#230B44]">
-            We are glad you loved the product!
-          </h3>
-          <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#5A4D70]">
-            Rate your experience and share your feedback.
-          </p>
-        </div>
+
+        {isEditingMode && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleCancelEditing}
+            aria-label={language === 'bn' ? 'এডিট বাতিল করুন' : 'Cancel editing'}
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E2D4F5] bg-white text-[#5B4874] transition-colors active:bg-[#F3E8FF] disabled:opacity-50"
+          >
+            <X className="h-3.5 w-3.5 stroke-[2.3]" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* 5 GREEN Star Rating Selector (Strictly Green, Never Yellow) */}
@@ -722,7 +905,7 @@ function SingleDeliveredProductReview({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {pendingPhotos.length < MAX_REVIEW_PHOTOS && (
+          {totalSelectedPhotos < MAX_REVIEW_PHOTOS && (
             <label className="flex h-[66px] w-[66px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border-[1.4px] border-dashed border-[#9333EA] bg-white text-[#7A18D6] transition-colors active:bg-[#F5ECFF]">
               <Camera className="h-5 w-5 stroke-[2]" aria-hidden="true" />
               <span className="text-[10px] font-extrabold leading-none">
@@ -738,6 +921,30 @@ function SingleDeliveredProductReview({
               />
             </label>
           )}
+
+          {isEditingMode &&
+            keptExistingPhotos.map((photoUrl, idx) => (
+              <div
+                key={`saved-${photoUrl.slice(0, 28)}-${idx}`}
+                className="relative h-[66px] w-[66px] shrink-0 overflow-hidden rounded-[10px] border border-[#DFD2F2] bg-white"
+              >
+                <img
+                  src={photoUrl}
+                  alt={`Saved review photo ${idx + 1}`}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleRemoveExistingPhoto(idx)}
+                  aria-label={`Remove saved photo ${idx + 1}`}
+                  className="absolute right-1 top-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-white/80 bg-[#230B44]/85 text-white transition-colors active:bg-[#C81E68]"
+                >
+                  <X className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
 
           {pendingPhotos.map((photo, idx) => (
             <div
@@ -770,23 +977,64 @@ function SingleDeliveredProductReview({
         </p>
       )}
 
-      {/* Submit Review Button (GiftKart Brand Purple-Pink Gradient) */}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="mt-3 flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#8E1CE2] via-[#7D18D4] to-[#6A11CB] px-4 text-[13px] font-extrabold text-white transition-opacity active:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {submitting ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-        ) : (
-          <Send className="h-4 w-4 shrink-0 stroke-[2.2]" aria-hidden="true" />
-        )}
-        <span className="whitespace-nowrap">
-          {submitting
-            ? uploadProgressText || 'Submitting...'
-            : 'Submit Review'}
-        </span>
-      </button>
+      {/* Submit Review / Save Changes Action Buttons */}
+      {isEditingMode ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleCancelEditing}
+            className="flex h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] border-[#9F2089] bg-white px-3 text-[12.5px] font-bold text-[#9F2089] transition-colors active:bg-[#FDF4FB] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X className="h-4 w-4 shrink-0 stroke-[2.2]" aria-hidden="true" />
+            <span className="whitespace-nowrap">
+              {language === 'bn'
+                ? 'বাতিল'
+                : language === 'hi'
+                  ? 'रद्द करें'
+                  : 'Cancel'}
+            </span>
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#9F2089] px-3 text-[12.5px] font-bold text-white transition-colors active:bg-[#861973] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+            ) : (
+              <Check className="h-4 w-4 shrink-0 stroke-[2.4]" aria-hidden="true" />
+            )}
+            <span className="whitespace-nowrap">
+              {submitting
+                ? uploadProgressText ||
+                  (language === 'bn' ? 'সেভ হচ্ছে...' : 'Saving...')
+                : language === 'bn'
+                  ? 'সেভ করুন'
+                  : language === 'hi'
+                    ? 'सेव करें'
+                    : 'Save Changes'}
+            </span>
+          </button>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-3 flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#8E1CE2] via-[#7D18D4] to-[#6A11CB] px-4 text-[13px] font-extrabold text-white transition-opacity active:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitting ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          ) : (
+            <Send className="h-4 w-4 shrink-0 stroke-[2.2]" aria-hidden="true" />
+          )}
+          <span className="whitespace-nowrap">
+            {submitting
+              ? uploadProgressText || 'Submitting...'
+              : 'Submit Review'}
+          </span>
+        </button>
+      )}
       </form>
     </div>
   );

@@ -1412,7 +1412,7 @@ async function startServer(): Promise<void> {
     const customerId = cleanText(rawBody.customerId, 120);
     const customerEmail = cleanText(rawBody.customerEmail, 160).toLowerCase();
     const customerPhone = cleanText(rawBody.customerPhone, 30).replace(/\D/g, '').slice(-10);
-    const comment = cleanText(rawBody.comment, 1000);
+    const comment = cleanText(rawBody.comment, 500);
     const ratingNum = Number(rawBody.rating);
 
     if (!productId || !orderId) {
@@ -1421,10 +1421,6 @@ async function startServer(): Promise<void> {
     }
     if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
       res.status(400).json({ error: 'Please select a star rating between 1 and 5.' });
-      return;
-    }
-    if (comment.length < 2) {
-      res.status(400).json({ error: 'Please write a short comment about your product.' });
       return;
     }
 
@@ -1469,12 +1465,17 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    // Validate optional customer review photos (max 3 safe compressed raster images)
-    const SAFE_IMAGE_DATA_URL = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
-    const rawPhotos = Array.isArray(rawBody.photos) ? rawBody.photos.slice(0, 3) : [];
+    // Validate optional customer review photos (max 5 safe raster data URLs or https storage URLs)
+    const SAFE_IMAGE_DATA_URL = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+    const SAFE_HTTPS_IMAGE_URL = /^https:\/\/[^\s"'<>]+$/i;
+    const rawPhotos = Array.isArray(rawBody.photos) ? rawBody.photos.slice(0, 5) : [];
     const safePhotos: string[] = [];
     for (const p of rawPhotos) {
-      if (typeof p === 'string' && p.length <= 400_000 && SAFE_IMAGE_DATA_URL.test(p)) {
+      if (
+        typeof p === 'string' &&
+        ((p.length <= 450_000 && SAFE_IMAGE_DATA_URL.test(p)) ||
+          (p.length <= 2048 && SAFE_HTTPS_IMAGE_URL.test(p)))
+      ) {
         safePhotos.push(p);
       }
     }
