@@ -67,6 +67,10 @@ import { MobileCartPage } from '../../components/storefront/MobileCartPage';
 import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
+import {
+  MOBILE_ORDER_SUCCESS_GIF_URL,
+  playMobileOrderSuccessSound,
+} from '../../utils/orderSuccessSound';
 
 function normalizePhoneDigits(raw?: string): string {
   if (!raw) return '';
@@ -1591,6 +1595,16 @@ const ORDER_BURST_PARTICLES: {
 
 export function OrderConfirmationPage() {
   const { orderNumber } = useParams();
+  const location = useLocation();
+  const navState = location.state as {
+    orderJustPlaced?: boolean;
+    createdOrder?: DemoOrder;
+  } | null;
+  const initialOrder =
+    navState?.createdOrder && navState.createdOrder.orderNumber === orderNumber
+      ? navState.createdOrder
+      : null;
+
   const {
     language,
     t,
@@ -1599,11 +1613,16 @@ export function OrderConfirmationPage() {
     translatePlace,
     formatDate,
   } = useLanguage();
-  const [order, setOrder] = useState<DemoOrder | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [order, setOrder] = useState<DemoOrder | null>(initialOrder);
+  const [loading, setLoading] = useState(!initialOrder);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    if (initialOrder) {
+      setOrder(initialOrder);
+      setLoading(false);
+      return;
+    }
     let active = true;
     if (orderNumber) {
       void services.orders
@@ -1620,7 +1639,13 @@ export function OrderConfirmationPage() {
     return () => {
       active = false;
     };
-  }, [orderNumber]);
+  }, [orderNumber, initialOrder]);
+
+  useEffect(() => {
+    if (!loading && order && navState?.orderJustPlaced) {
+      playMobileOrderSuccessSound(order.orderNumber);
+    }
+  }, [loading, order, navState?.orderJustPlaced]);
 
   if (loading) {
     return (
@@ -1647,10 +1672,20 @@ export function OrderConfirmationPage() {
   }
 
   return (
-    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-gradient-to-b from-[#FDF9FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-28 pt-8 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:bg-none lg:px-0 lg:pb-12 lg:pt-6">
+    <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-gradient-to-b from-[#FDF9FF] via-[#FAF4FF] to-[#F5ECFF] px-4 pb-28 pt-6 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:bg-none lg:px-0 lg:pb-12 lg:pt-6">
       <div className="mx-auto flex max-w-md flex-col items-center text-center">
-        {/* Official App Order Placed Celebration Animation */}
-        <div className="relative flex h-32 w-32 items-center justify-center">
+        {/* Mobile Order Success GIF Animation (User-Provided Transparent GIF) */}
+        <div className="flex h-[142px] w-[142px] items-center justify-center min-[390px]:h-[150px] min-[390px]:w-[150px] lg:hidden">
+          <img
+            src={`${MOBILE_ORDER_SUCCESS_GIF_URL}?o=${encodeURIComponent(order.orderNumber)}`}
+            alt={t('orderConfirmedTitle')}
+            decoding="async"
+            className="h-full w-full select-none object-contain"
+          />
+        </div>
+
+        {/* Desktop Order Placed Celebration Animation (Unchanged for Desktop >= 1024px) */}
+        <div className="relative hidden h-32 w-32 items-center justify-center lg:flex">
           {/* Concentric Expanding Success Ripples */}
           <span
             aria-hidden="true"
@@ -1698,7 +1733,7 @@ export function OrderConfirmationPage() {
         </div>
 
         {/* Title & Confirmation Copy */}
-        <div className="gk-anim-slide-up-1 mt-2">
+        <div className="gk-anim-slide-up-1 mt-1.5 lg:mt-2">
           <h1 className="text-[24px] font-extrabold tracking-[-0.02em] text-[#2B0B4E]">
             {t('orderConfirmedTitle')}
           </h1>

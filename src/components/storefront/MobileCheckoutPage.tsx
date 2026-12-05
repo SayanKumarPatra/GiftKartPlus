@@ -58,6 +58,10 @@ import {
   PLACE_ORDER_ACTION_BUTTON_CLASS,
   PlaceOrderBagIcon,
 } from '../ui/CheckoutActionIcons';
+import {
+  playMobileOrderSuccessSound,
+  primeMobileOrderSuccessSound,
+} from '../../utils/orderSuccessSound';
 import { formatInr } from '../../utils/format';
 import {
   validateEmail,
@@ -562,6 +566,8 @@ export function MobileCheckoutPage() {
     const zoneState = resolvedState.trim() || existing?.state || matchedZone?.state || 'West Bengal';
 
     setSubmitting(true);
+    // Silently unlock mobile audio on the Place Order tap (no sound if order fails)
+    primeMobileOrderSuccessSound();
     try {
       const created = await services.orders.createDemoOrder({
         customerAccountId: customerAccount?.id,
@@ -601,12 +607,16 @@ export function MobileCheckoutPage() {
       });
 
       clearCart();
+      playMobileOrderSuccessSound(created.orderNumber);
       pushToast({
         title: `${t('orderPlacedPrefix')} ${created.orderNumber} ${t('orderPlacedSuffix')}`,
         description: t('codOrderConfirmedDesc'),
         variant: 'success',
       });
-      navigate(`/order-confirmation/${created.orderNumber}`, { replace: true });
+      navigate(`/order-confirmation/${created.orderNumber}`, {
+        replace: true,
+        state: { orderJustPlaced: true, createdOrder: created },
+      });
     } finally {
       setSubmitting(false);
     }
