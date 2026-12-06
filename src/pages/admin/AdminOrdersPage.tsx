@@ -40,8 +40,6 @@ import {
 import { services } from '../../services/registry';
 import { formatDateTime, formatInr } from '../../utils/format';
 import {
-  getOrderBadgeClasses,
-  getPaymentBadgeClasses,
   getStatusDisplayLabel,
   normalizeOrderStatus,
   normalizePaymentStatus,
@@ -55,6 +53,7 @@ import {
 import { OrderReceiptModal } from '../../components/order/OrderReceiptModal';
 import type {
   CanonicalOrderStatus,
+  CanonicalPaymentStatus,
   DemoOrder,
   OrderShippingDetails,
 } from '../../types';
@@ -66,28 +65,22 @@ import {
 } from '../../components/admin/AdminSharedUI';
 
 type OrderFilterTab =
-  | 'All'
-  | 'New Order'
+  | 'All Orders'
+  | 'New Orders'
   | 'Processing'
-  | 'Packed'
   | 'Shipped'
-  | 'In Transit'
-  | 'Out for Delivery'
-  | 'Delivered'
-  | 'Exceptions';
+  | 'Delivery'
+  | 'Cancelled';
 
 type DateRangeFilter = 'ALL' | 'TODAY' | '7D' | '30D';
 
 const FILTER_TABS: { key: OrderFilterTab; label: string }[] = [
-  { key: 'All', label: 'All' },
-  { key: 'New Order', label: 'New Order' },
+  { key: 'All Orders', label: 'All Orders' },
+  { key: 'New Orders', label: 'New Orders' },
   { key: 'Processing', label: 'Processing' },
-  { key: 'Packed', label: 'Packed' },
   { key: 'Shipped', label: 'Shipped' },
-  { key: 'In Transit', label: 'In Transit' },
-  { key: 'Out for Delivery', label: 'Out for Delivery' },
-  { key: 'Delivered', label: 'Delivered' },
-  { key: 'Exceptions', label: 'Cancelled / Issues' },
+  { key: 'Delivery', label: 'Delivery' },
+  { key: 'Cancelled', label: 'Cancelled' },
 ];
 
 const DATE_RANGE_OPTIONS: { key: DateRangeFilter; label: string }[] = [
@@ -165,6 +158,20 @@ function getAdminOrderPillClasses(status: CanonicalOrderStatus): string {
       return 'border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A]';
     default:
       return 'border-[#E1EAE5] bg-[#F5F8F7] text-[#4A5C56]';
+  }
+}
+
+function getAdminPaymentPillClasses(status: CanonicalPaymentStatus): string {
+  switch (status) {
+    case 'Paid':
+      return 'border-[#B6E2CE] bg-[#E8F7F0] text-[#075B43]';
+    case 'Payment Collected':
+      return 'border-[#CBE4D8] bg-[#F0F6F3] text-[#087A55]';
+    case 'Refunded':
+      return 'border-[#E1EAE5] bg-[#F5F8F7] text-[#4A5C56]';
+    case 'Unpaid':
+    default:
+      return 'border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A]';
   }
 }
 
@@ -318,16 +325,26 @@ function toDateInputValue(date = new Date()): string {
 }
 
 function matchesFilter(order: DemoOrder, tab: OrderFilterTab): boolean {
-  if (tab === 'All') return true;
+  if (tab === 'All Orders') return true;
   const canonical = normalizeOrderStatus(order.fulfillmentStatus);
-  if (tab === 'Exceptions') {
-    return (
-      canonical === 'Cancelled' ||
-      canonical === 'Delivery Failed' ||
-      canonical === 'Returned'
-    );
+  switch (tab) {
+    case 'New Orders':
+      return canonical === 'New Order';
+    case 'Processing':
+      return canonical === 'Processing' || canonical === 'Packed';
+    case 'Shipped':
+      return (
+        canonical === 'Shipped' ||
+        canonical === 'In Transit' ||
+        canonical === 'Out for Delivery'
+      );
+    case 'Delivery':
+      return canonical === 'Delivered';
+    case 'Cancelled':
+      return canonical === 'Cancelled';
+    default:
+      return true;
   }
-  return canonical === tab;
 }
 
 function matchesDateRange(createdAt: string, range: DateRangeFilter): boolean {
@@ -350,23 +367,27 @@ function matchesDateRange(createdAt: string, range: DateRangeFilter): boolean {
 function resolveTabFromQuery(statusParam: string | null): OrderFilterTab | null {
   if (!statusParam) return null;
   const normalized = statusParam.trim().toLowerCase();
-  if (normalized === 'all') return 'All';
-  if (normalized === 'new' || normalized === 'new order' || normalized === 'order placed') {
-    return 'New Order';
-  }
-  if (normalized === 'processing') return 'Processing';
-  if (normalized === 'packed') return 'Packed';
-  if (normalized === 'shipped') return 'Shipped';
-  if (normalized === 'in transit') return 'In Transit';
-  if (normalized === 'out for delivery') return 'Out for Delivery';
-  if (normalized === 'delivered') return 'Delivered';
+  if (normalized === 'all' || normalized === 'all orders') return 'All Orders';
   if (
-    normalized === 'cancelled' ||
-    normalized === 'exceptions' ||
-    normalized === 'returned' ||
-    normalized === 'delivery failed'
+    normalized === 'new' ||
+    normalized === 'new order' ||
+    normalized === 'new orders' ||
+    normalized === 'order placed'
   ) {
-    return 'Exceptions';
+    return 'New Orders';
+  }
+  if (normalized === 'processing' || normalized === 'packed') return 'Processing';
+  if (
+    normalized === 'shipped' ||
+    normalized === 'shipped / dispatched' ||
+    normalized === 'in transit' ||
+    normalized === 'out for delivery'
+  ) {
+    return 'Shipped';
+  }
+  if (normalized === 'delivered' || normalized === 'delivery') return 'Delivery';
+  if (normalized === 'cancelled' || normalized === 'exceptions') {
+    return 'Cancelled';
   }
   return null;
 }
@@ -378,7 +399,7 @@ export function AdminOrdersPage() {
   const { data: storeSettings } = useStoreSettings();
   const { data: allReviews } = useProductReviews();
 
-  const [activeTab, setActiveTab] = useState<OrderFilterTab>('All');
+  const [activeTab, setActiveTab] = useState<OrderFilterTab>('All Orders');
   const [dateRange, setDateRange] = useState<DateRangeFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(20);
@@ -493,26 +514,29 @@ export function AdminOrdersPage() {
 
   const tabCounts = useMemo(() => {
     const counts: Record<OrderFilterTab, number> = {
-      All: orders.length,
-      'New Order': 0,
+      'All Orders': orders.length,
+      'New Orders': 0,
       Processing: 0,
-      Packed: 0,
       Shipped: 0,
-      'In Transit': 0,
-      'Out for Delivery': 0,
-      Delivered: 0,
-      Exceptions: 0,
+      Delivery: 0,
+      Cancelled: 0,
     };
     for (const order of orders) {
       const canonical = normalizeOrderStatus(order.fulfillmentStatus);
-      if (
-        canonical === 'Cancelled' ||
-        canonical === 'Delivery Failed' ||
-        canonical === 'Returned'
+      if (canonical === 'New Order') {
+        counts['New Orders'] += 1;
+      } else if (canonical === 'Processing' || canonical === 'Packed') {
+        counts.Processing += 1;
+      } else if (
+        canonical === 'Shipped' ||
+        canonical === 'In Transit' ||
+        canonical === 'Out for Delivery'
       ) {
-        counts.Exceptions += 1;
-      } else if (canonical in counts) {
-        counts[canonical as OrderFilterTab] += 1;
+        counts.Shipped += 1;
+      } else if (canonical === 'Delivered') {
+        counts.Delivery += 1;
+      } else if (canonical === 'Cancelled') {
+        counts.Cancelled += 1;
       }
     }
     return counts;
@@ -2255,8 +2279,8 @@ export function AdminOrdersPage() {
         </select>
       </div>
 
-      {/* Status Filter Tabs */}
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      {/* 6 Status Filter Tabs: Horizontal Scrollable on Mobile, Single Aligned Row on Desktop */}
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:grid lg:grid-cols-6 lg:gap-2 lg:overflow-visible">
         {FILTER_TABS.map((tab) => {
           const active = activeTab === tab.key;
           const count = tabCounts[tab.key] ?? 0;
@@ -2265,13 +2289,22 @@ export function AdminOrdersPage() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
+              className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all lg:w-full lg:px-2.5 lg:py-2 lg:text-[12px] ${
                 active
-                  ? 'bg-[#087A55] text-white shadow-xs'
-                  : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
+                  ? 'bg-[#087A55] text-white shadow-[0_6px_14px_-8px_rgba(8,122,85,0.65)]'
+                  : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/50 hover:bg-[#F5F8F7] hover:text-[#172B25]'
               }`}
             >
-              {tab.label} {count > 0 ? `(${count})` : ''}
+              <span>{tab.label}</span>
+              <span
+                className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold leading-none tabular-nums ${
+                  active
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#F0F6F3] text-[#087A55]'
+                }`}
+              >
+                {count}
+              </span>
             </button>
           );
         })}
@@ -2282,9 +2315,9 @@ export function AdminOrdersPage() {
         <AdminEmptyState
           icon={<ShoppingBag className="h-5 w-5" />}
           title={
-            activeTab === 'All' && !searchQuery && dateRange === 'ALL'
+            activeTab === 'All Orders' && !searchQuery && dateRange === 'ALL'
               ? 'No orders yet.'
-              : 'No matching orders found.'
+              : `No ${activeTab === 'All Orders' ? 'matching' : activeTab.toLowerCase()} orders found.`
           }
           description="Real customer orders placed on GiftKart will sync here immediately for processing, shipping, and COD management."
         />
@@ -2352,14 +2385,14 @@ export function AdminOrdersPage() {
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getOrderBadgeClasses(
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getAdminOrderPillClasses(
                                 canonicalStatus
                               )}`}
                             >
                               {getStatusDisplayLabel(canonicalStatus)}
                             </span>
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getPaymentBadgeClasses(
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getAdminPaymentPillClasses(
                                 canonicalPayment
                               )}`}
                             >
@@ -2440,7 +2473,7 @@ export function AdminOrdersPage() {
                             #{order.orderNumber}
                           </span>
                           <span
-                            className={`rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold ${getOrderBadgeClasses(
+                            className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-extrabold ${getAdminOrderPillClasses(
                               canonicalStatus
                             )}`}
                           >
@@ -2454,9 +2487,9 @@ export function AdminOrdersPage() {
                           {firstItem?.productNameSnapshot || 'Gift Order'}
                           {order.items.length > 1 ? ` +${order.items.length - 1}` : ''}
                         </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${getPaymentBadgeClasses(
+                            className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${getAdminPaymentPillClasses(
                               canonicalPayment
                             )}`}
                           >
