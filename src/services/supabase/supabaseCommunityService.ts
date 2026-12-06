@@ -1,4 +1,5 @@
 import type {
+  AdminReviewModerationInput,
   CreateReviewResult,
   ICommunityDataService,
   ReviewUpdateInput,
@@ -594,6 +595,73 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
 
     storeEvents.emit('community');
     return this.listReviews();
+  }
+
+  async adminUpdateReview(
+    reviewId: string,
+    patch: AdminReviewModerationInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }> {
+    const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+    if (!uid) {
+      throw new Error('Admin sign-in required.');
+    }
+
+    const { data: adminRow } = await client
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', uid)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!adminRow) {
+      throw new Error('Only the authorized GiftKart administrator can moderate reviews.');
+    }
+
+    const cleanId = (reviewId ?? '').trim();
+    if (!cleanId) {
+      throw new Error('Review ID is required.');
+    }
+
+    const updatePayload: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.isApproved !== undefined) {
+      updatePayload.is_approved = Boolean(patch.isApproved);
+    }
+    if (patch.comment !== undefined) {
+      const trimmed = patch.comment.trim();
+      if (trimmed.length > 500) {
+        throw new Error('Comment cannot exceed 500 characters.');
+      }
+      updatePayload.comment = trimmed;
+    }
+    if (patch.rating !== undefined) {
+      const ratingNum = Math.round(Number(patch.rating) || 0);
+      if (ratingNum < 1 || ratingNum > 5) {
+        throw new Error('Rating must be between 1 and 5 stars.');
+      }
+      updatePayload.rating = ratingNum;
+    }
+
+    const { data, error } = await client
+      .from('product_reviews')
+      .update(updatePayload)
+      .eq('id', cleanId)
+      .select('*')
+      .single();
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        throw new Error(SCHEMA_MIGRATION_HINT);
+      }
+      throw new Error(error.message || 'Failed to update review.');
+    }
+
+    const updatedReview = mapProductReviewRow(data as Record<string, unknown>);
+    storeEvents.emit('community');
+    const reviews = await this.listReviews();
+    return { review: updatedReview, reviews };
   }
 
   async deleteReview(reviewId: string): Promise<ProductReview[]> {

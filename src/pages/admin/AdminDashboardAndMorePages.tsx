@@ -1,409 +1,606 @@
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   ChevronRight,
   CreditCard,
-  Globe,
+  ExternalLink,
   Image as ImageIcon,
   Layers,
   LogOut,
   Package,
   Percent,
-  Plus,
+  RefreshCw,
   Settings,
-  ShieldCheck,
+  Shield,
   ShoppingBag,
-  Tag,
+  Star,
   Trash2,
   Users,
-  Wrench,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import {
   useCategories,
-  useCoupons,
   useOrders,
+  useProductReviews,
   useProducts,
   useRegisteredCustomers,
-  useStoreNotifications,
   useStoreSettings,
 } from '../../hooks/useStoreData';
-import { useAuth } from '../../context/AuthContext';
-import { AdminSalesOverviewCard } from '../../components/admin/AdminSalesOverviewCard';
+import { formatDateTime } from '../../utils/format';
+import { normalizeOrderStatus } from '../../utils/orderLifecycle';
+
+const QUICK_ACTIONS = [
+  {
+    to: '/admin/products',
+    label: 'Products',
+    Icon: Package,
+    bg: 'bg-[#E8F7F0]',
+    fg: 'text-[#087A55]',
+  },
+  {
+    to: '/admin/orders',
+    label: 'Orders',
+    Icon: ShoppingBag,
+    bg: 'bg-[#E0F2FE]',
+    fg: 'text-[#0369A1]',
+  },
+  {
+    to: '/admin/banners',
+    label: 'Banners',
+    Icon: ImageIcon,
+    bg: 'bg-[#FEF3C7]',
+    fg: 'text-[#B45309]',
+  },
+  {
+    to: '/admin/customers',
+    label: 'Customers',
+    Icon: Users,
+    bg: 'bg-[#EEF2FF]',
+    fg: 'text-[#4338CA]',
+  },
+];
 
 export function AdminDashboardPage() {
-  const { data: categories } = useCategories(true);
-  const { data: products } = useProducts({ includeInactive: true });
-  const { data: orders } = useOrders();
-  const { data: customers } = useRegisteredCustomers();
-  const { data: coupons } = useCoupons();
-  const { data: settings } = useStoreSettings();
-  const { data: notifications } = useStoreNotifications(true);
-  const activeNotifCount = notifications.filter((n) => n.isActive).length;
+  const { adminSession } = useAuth();
+  const { data: orders, refresh: refreshOrders } = useOrders();
+  const { data: products, refresh: refreshProducts } = useProducts({ includeInactive: true });
+  const { data: customers, refresh: refreshCustomers } = useRegisteredCustomers();
+  const { data: reviews, refresh: refreshReviews } = useProductReviews();
+  const { refresh: refreshCategories } = useCategories(true);
+  const { refresh: refreshSettings } = useStoreSettings();
 
-  const pendingOrdersCount = orders.filter(
-    (o) =>
-      o.fulfillmentStatus === 'New Order' ||
-      o.fulfillmentStatus === 'New' ||
-      o.fulfillmentStatus === 'Demo Placed'
-  ).length;
-  const isMaintenance = Boolean(settings?.maintenanceMode);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
-  const managementCards = [
-    {
-      to: '/admin/products',
-      title: 'Products',
-      subtitle: 'Manage Items',
-      count: products.length,
-      Icon: Package,
-      iconBg: 'bg-[#F3E8FF] text-[#6A11CB]',
-    },
-    {
-      to: '/admin/orders',
-      title: 'Orders',
-      subtitle: 'Manage Orders',
-      count: orders.length,
-      Icon: ShoppingBag,
-      iconBg: 'bg-[#FFE8F1] text-[#FF4D8D]',
-    },
-    {
-      to: '/admin/customers',
-      title: 'Customers',
-      subtitle: 'Manage Users',
-      count: customers.length,
-      Icon: Users,
-      iconBg: 'bg-[#F3E8FF] text-[#8B1AD9]',
-    },
-    {
-      to: '/admin/offers',
-      title: 'Offers',
-      subtitle: 'Discounts & Deals',
-      count: coupons.length,
-      Icon: Percent,
-      iconBg: 'bg-[#FFE8F1] text-[#E62873]',
-    },
-  ];
+  async function handleLiveSync() {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await Promise.all([
+        refreshOrders(),
+        refreshProducts(),
+        refreshCustomers(),
+        refreshReviews(),
+        refreshCategories(),
+        refreshSettings(),
+      ]);
+      setLastSyncedAt(
+        new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
 
-  const quickActions = [
-    {
-      to: '/admin/products?new=1',
-      label: 'Add Product',
-      Icon: Plus,
-      color: 'text-[#6A11CB] bg-[#F4EAFF]',
-    },
-    {
-      to: '/admin/banners',
-      label: 'Manage Banner',
-      Icon: ImageIcon,
-      color: 'text-[#6A11CB] bg-[#F4EAFF]',
-    },
-    {
-      to: '/admin/offers?new=1',
-      label: 'Create Offer',
-      Icon: Tag,
-      color: 'text-[#FF4D8D] bg-[#FFEAF2]',
-    },
-    {
-      to: '/admin/orders',
-      label: 'View Orders',
-      Icon: ShoppingBag,
-      color: 'text-[#FF4D8D] bg-[#FFEAF2]',
-    },
-  ];
+  // Real product image lookup for Recent Reviews
+  const productImageMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of products) {
+      if (p.images[0]) map.set(p.id, p.images[0]);
+    }
+    return map;
+  }, [products]);
+
+  // Real KPI calculations (Zero demo / hardcoded numbers)
+  const totalOrdersCount = orders.length;
+  const totalCustomersCount = customers.length;
+  const verifiedReviewsCount = reviews.length;
+  const reviewsWithPhotosCount = useMemo(
+    () => reviews.filter((r) => Array.isArray(r.photos) && r.photos.length > 0).length,
+    [reviews]
+  );
+
+  const averageRating = useMemo(() => {
+    if (reviews.length === 0) return null;
+    const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    return sum / reviews.length;
+  }, [reviews]);
+
+  // Real Orders by Status breakdown
+  const statusBreakdown = useMemo(() => {
+    let placed = 0;
+    let processing = 0;
+    let shipped = 0;
+    let delivered = 0;
+    let cancelled = 0;
+
+    for (const order of orders) {
+      const canonical = normalizeOrderStatus(order.fulfillmentStatus);
+      if (canonical === 'New Order') {
+        placed += 1;
+      } else if (canonical === 'Processing' || canonical === 'Packed') {
+        processing += 1;
+      } else if (
+        canonical === 'Shipped' ||
+        canonical === 'In Transit' ||
+        canonical === 'Out for Delivery'
+      ) {
+        shipped += 1;
+      } else if (canonical === 'Delivered') {
+        delivered += 1;
+      } else {
+        cancelled += 1;
+      }
+    }
+
+    const total = Math.max(1, orders.length);
+    return [
+      {
+        label: 'Order Placed',
+        queryStatus: 'New Order',
+        count: placed,
+        percent: Math.round((placed / total) * 100),
+        dot: 'bg-[#1D4ED8]',
+        bar: 'bg-[#1D4ED8]',
+        pill: 'bg-[#DBEAFE] text-[#1E3A8A]',
+      },
+      {
+        label: 'Processing',
+        queryStatus: 'Processing',
+        count: processing,
+        percent: Math.round((processing / total) * 100),
+        dot: 'bg-[#D97706]',
+        bar: 'bg-[#D97706]',
+        pill: 'bg-[#FEF3C7] text-[#78350F]',
+      },
+      {
+        label: 'Shipped',
+        queryStatus: 'Shipped',
+        count: shipped,
+        percent: Math.round((shipped / total) * 100),
+        dot: 'bg-[#0891B2]',
+        bar: 'bg-[#0891B2]',
+        pill: 'bg-[#CFFAFE] text-[#155E75]',
+      },
+      {
+        label: 'Delivered',
+        queryStatus: 'Delivered',
+        count: delivered,
+        percent: Math.round((delivered / total) * 100),
+        dot: 'bg-[#087A55]',
+        bar: 'bg-[#10A875]',
+        pill: 'bg-[#E8F7F0] text-[#075B43]',
+      },
+      {
+        label: 'Cancelled',
+        queryStatus: 'Exceptions',
+        count: cancelled,
+        percent: Math.round((cancelled / total) * 100),
+        dot: 'bg-[#BA1A1A]',
+        bar: 'bg-[#BA1A1A]',
+        pill: 'bg-[#FEE2E2] text-[#991B1B]',
+      },
+    ];
+  }, [orders]);
+
+  const recentReviews = useMemo(() => reviews.slice(0, 4), [reviews]);
+
+  const firstName =
+    adminSession?.displayName?.trim().split(/\s+/)[0] || 'Admin';
 
   return (
-    <div className="space-y-4">
-      {/* Compact Header + Store Operational Status */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <div>
-          <h2 className="text-[20px] font-extrabold leading-tight tracking-tight text-[#1E1035]">
-            Dashboard
+    <div className="space-y-5">
+      {/* Welcome Row + Live Sync Action */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-[20px] font-extrabold tracking-tight text-[#172B25] sm:text-[22px]">
+            Welcome, {firstName}
           </h2>
-          <p className="mt-0.5 text-[12.5px] font-medium text-[#685782]">
-            Manage Your GiftKart Store
+          <p className="text-[12.5px] font-medium text-[#4A5C56]">
+            {lastSyncedAt
+              ? `Live store overview · Synced ${lastSyncedAt}`
+              : 'Live store overview'}
           </p>
         </div>
 
-        <Link
-          to="/admin/settings"
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-            isMaintenance
-              ? 'border-amber-200 bg-amber-50 text-amber-800'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-          }`}
+        <button
+          type="button"
+          disabled={syncing}
+          onClick={() => void handleLiveSync()}
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE0D6] bg-white px-3.5 text-xs font-extrabold text-[#087A55] shadow-xs transition-colors hover:bg-[#E8F7F0] active:scale-95 disabled:opacity-60"
         >
-          {isMaintenance ? (
-            <>
-              <Wrench className="h-3 w-3" />
-              <span>Maintenance</span>
-            </>
-          ) : (
-            <>
-              <Globe className="h-3 w-3" />
-              <span>Store Live</span>
-            </>
-          )}
-        </Link>
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+          <span>{syncing ? 'Syncing...' : 'Sync'}</span>
+        </button>
       </div>
 
-      {/* Top Live Sales Overview Card with Date / Period Switcher */}
-      <AdminSalesOverviewCard orders={orders} />
+      {/* 4 Borderless Quick Actions */}
+      <section aria-label="Quick Actions" className="grid grid-cols-4 gap-2.5 sm:gap-3">
+        {QUICK_ACTIONS.map(({ to, label, Icon, bg, fg }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-3.5 text-center shadow-[0_6px_18px_-14px_rgba(7,91,67,0.28)] ring-1 ring-[#E1EAE5]/80 transition-all hover:-translate-y-0.5 hover:ring-[#10A875]/45 active:scale-[0.97]"
+          >
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg} ${fg}`}
+            >
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="text-[11.5px] font-bold text-[#172B25] sm:text-xs">
+              {label}
+            </span>
+          </Link>
+        ))}
+      </section>
 
-      {/* Pending Action Row — Only Rendered When Real Pending Orders Exist */}
-      {pendingOrdersCount > 0 && (
+      {/* 4 KPI Summary Cards */}
+      <section aria-label="Store KPIs" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Link
           to="/admin/orders"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#FF4D8D]/25 bg-gradient-to-r from-[#FFF0F6] to-white px-3.5 py-3 shadow-[0_6px_18px_-12px_rgba(255,77,141,0.3)] transition-transform active:scale-[0.99]"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF4D8D] text-xs font-extrabold text-white">
-              {pendingOrdersCount}
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+              Total Orders
             </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+              <ShoppingBag className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+            {totalOrdersCount}
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold text-[#087A55]">
+            {products.length} catalog products
+          </p>
+        </Link>
+
+        <Link
+          to="/admin/customers"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+              Total Customers
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4338CA]">
+              <Users className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+            {totalCustomersCount}
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold text-[#4A5C56]">
+            Registered accounts
+          </p>
+        </Link>
+
+        <Link
+          to="/admin/reviews"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+              Verified Reviews
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#10A875]">
+              <Star className="h-4 w-4 fill-[#10A875]" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+            {verifiedReviewsCount}
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold text-[#087A55]">
+            {reviewsWithPhotosCount} with photos
+          </p>
+        </Link>
+
+        <Link
+          to="/admin/reviews"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+              Average Rating
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+              <Star className="h-4 w-4 fill-[#087A55]" />
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+              {averageRating !== null ? averageRating.toFixed(1) : '—'}
+            </p>
+            {averageRating !== null && (
+              <span className="text-xs font-extrabold text-[#10A875]">/ 5.0</span>
+            )}
+          </div>
+          <p className="mt-1.5 text-[11px] font-semibold text-[#4A5C56]">
+            {verifiedReviewsCount > 0 ? 'Across delivered orders' : 'No ratings yet'}
+          </p>
+        </Link>
+      </section>
+
+      {/* Main 2-Column Content on Desktop: Orders by Status + Recent Reviews */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Orders by Status Breakdown */}
+        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.2)]">
+          <div className="flex items-center justify-between">
             <div>
-              <p className="text-[13px] font-extrabold text-[#1E1035]">
-                New {pendingOrdersCount === 1 ? 'Order' : 'Orders'} Waiting
-              </p>
-              <p className="text-[11.5px] text-[#685782]">
-                Tap to review and update status
+              <h3 className="text-[15px] font-extrabold text-[#172B25]">
+                Orders by Status
+              </h3>
+              <p className="text-[11.5px] text-[#4A5C56]">
+                Tap any status to filter All Orders
               </p>
             </div>
+            <Link
+              to="/admin/orders"
+              className="text-xs font-extrabold text-[#087A55] hover:underline"
+            >
+              View All
+            </Link>
           </div>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#FF4D8D]" />
-        </Link>
-      )}
 
-      {/* 2x2 Management Grid (Matches Mockup Screen 2) */}
-      <section aria-label="Core store management">
-        <div className="grid grid-cols-2 gap-3">
-          {managementCards.map(({ to, title, subtitle, count, Icon, iconBg }) => (
-            <Link
-              key={to}
-              to={to}
-              className="group relative flex flex-col items-center rounded-2xl border border-[#EBD8FF]/90 bg-white px-3 py-4 text-center shadow-[0_8px_20px_-14px_rgba(106,17,203,0.22)] transition-all active:scale-[0.98] hover:border-[#6A11CB]/40"
-            >
-              <span className="absolute right-2.5 top-2.5 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums text-[#6A11CB]">
-                {count}
-              </span>
-              <div
-                className={`flex h-11 w-11 items-center justify-center rounded-2xl ${iconBg}`}
+          <div className="mt-4 space-y-3">
+            {statusBreakdown.map((item) => (
+              <Link
+                key={item.label}
+                to={`/admin/orders?status=${encodeURIComponent(item.queryStatus)}`}
+                className="block rounded-xl p-2 -mx-2 transition-colors hover:bg-[#F5F8F7]"
               >
-                <Icon className="h-5.5 w-5.5 stroke-[2.1]" />
-              </div>
-              <p className="mt-2.5 text-[14px] font-extrabold text-[#1E1035]">
-                {title}
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#75648E]">
-                {subtitle}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Quick Actions Row */}
-      <section aria-label="Quick actions" className="space-y-2.5 pt-1">
-        <h3 className="px-0.5 text-[14px] font-extrabold text-[#1E1035]">
-          Quick Actions
-        </h3>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {quickActions.map(({ to, label, Icon, color }) => (
-            <Link
-              key={label}
-              to={to}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#EBD8FF]/85 bg-white px-2.5 py-3.5 text-center shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)] transition-all active:scale-[0.97] hover:border-[#6A11CB]/40"
-            >
-              <span
-                className={`flex h-9 w-9 items-center justify-center rounded-xl ${color}`}
-              >
-                <Icon className="h-4.5 w-4.5 stroke-[2.2]" />
-              </span>
-              <span className="text-[11.5px] font-bold leading-tight text-[#1E1035]">
-                {label}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Compact Storefront Quick Links to Other Management Modules */}
-      <section aria-label="Website modules" className="space-y-2 pt-0.5">
-        <div className="flex items-center justify-between px-0.5">
-          <h3 className="text-[14px] font-extrabold text-[#1E1035]">
-            Store Management
-          </h3>
-          <Link
-            to="/admin/more"
-            className="text-[12px] font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
-          >
-            All Tools →
-          </Link>
-        </div>
-
-        <div className="space-y-2">
-          {[
-            {
-              to: '/admin/banners',
-              title: 'Banner Management',
-              desc: `${settings?.heroSlides?.length ?? 0} sliding banner${(settings?.heroSlides?.length ?? 0) === 1 ? '' : 's'}`,
-              Icon: ImageIcon,
-            },
-            {
-              to: '/admin/categories',
-              title: 'Category Management',
-              desc: `${categories.length} storefront ${categories.length === 1 ? 'category' : 'categories'}`,
-              Icon: Layers,
-            },
-            {
-              to: '/admin/notifications',
-              title: 'Notification Management',
-              desc: `${activeNotifCount} active storefront ${activeNotifCount === 1 ? 'notification' : 'notifications'}`,
-              Icon: Bell,
-            },
-            {
-              to: '/admin/settings',
-              title: 'Website Settings',
-              desc: 'Branding, contact, SEO & policies',
-              Icon: Settings,
-            },
-          ].map(({ to, title, desc, Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-[#EBD8FF]/85 bg-white px-3.5 py-3 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.16)] transition-all active:scale-[0.99] hover:border-[#6A11CB]/35"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F4EAFF] text-[#6A11CB]">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-bold text-[#1E1035]">
-                    {title}
-                  </p>
-                  <p className="truncate text-[11.5px] text-[#75648E]">{desc}</p>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 font-bold text-[#172B25]">
+                    <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
+                    <span>{item.label}</span>
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${item.pill}`}
+                  >
+                    {item.count}
+                  </span>
                 </div>
-              </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#8D7BA6]" />
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EDF3F0]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${item.bar}`}
+                    style={{ width: `${orders.length > 0 ? Math.max(item.count > 0 ? 6 : 0, item.percent) : 0}%` }}
+                  />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Recent Customer Reviews */}
+        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.2)]">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-[15px] font-extrabold text-[#172B25]">
+                Recent Reviews
+              </h3>
+              <p className="text-[11.5px] text-[#4A5C56]">
+                Verified customer feedback &amp; ratings
+              </p>
+            </div>
+            <Link
+              to="/admin/reviews"
+              className="text-xs font-extrabold text-[#087A55] hover:underline"
+            >
+              Manage
             </Link>
-          ))}
-        </div>
-      </section>
+          </div>
+
+          {recentReviews.length === 0 ? (
+            <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBE0D6] bg-[#F5F8F7] px-4 py-8 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                <Star className="h-5 w-5" />
+              </span>
+              <p className="mt-2 text-xs font-extrabold text-[#172B25]">
+                No customer reviews yet
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#4A5C56]">
+                Reviews submitted on delivered orders will appear here live.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-3.5 divide-y divide-[#EDF3F0]">
+              {recentReviews.map((rev) => {
+                const img = productImageMap.get(rev.productId);
+                return (
+                  <Link
+                    key={rev.id}
+                    to="/admin/reviews"
+                    className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:bg-[#F5F8F7]/60"
+                  >
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                      {img ? (
+                        <img
+                          src={img}
+                          alt={rev.productName}
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <Package className="h-4.5 w-4.5 text-[#71817A]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
+                          {rev.productName || 'GiftKart Product'}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-3 w-3 ${
+                                n <= rev.rating
+                                  ? 'fill-[#10A875] text-[#10A875]'
+                                  : 'text-[#D0DDD7]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[#4A5C56]">
+                        {rev.comment || 'Rated without written comment.'}
+                      </p>
+                      <p className="mt-1 text-[10.5px] font-semibold text-[#71817A]">
+                        {rev.authorName} · {formatDateTime(rev.createdAt)}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
+const MORE_ITEMS = [
+  {
+    to: '/admin/customers',
+    label: 'All Customers',
+    subtitle: 'Directory, order history & customer reviews',
+    Icon: Users,
+  },
+  {
+    to: '/admin/categories',
+    label: 'Categories',
+    subtitle: 'Manage storefront gift categories & ordering',
+    Icon: Layers,
+  },
+  {
+    to: '/admin/banners',
+    label: 'Banners & 3D Hero',
+    subtitle: 'Traditional sliding & 3D animated banners',
+    Icon: ImageIcon,
+  },
+  {
+    to: '/admin/offers',
+    label: 'Offers & Coupons',
+    subtitle: 'Discounts, promo codes & schedules',
+    Icon: Percent,
+  },
+  {
+    to: '/admin/payments',
+    label: 'Payments',
+    subtitle: 'COD collections & settlement records',
+    Icon: CreditCard,
+  },
+  {
+    to: '/admin/notifications',
+    label: 'Notifications',
+    subtitle: 'Send storefront bell & push alerts',
+    Icon: Bell,
+  },
+  {
+    to: '/admin/settings',
+    label: 'Website Settings',
+    subtitle: 'Logo, contact info, Google Review link & policies',
+    Icon: Settings,
+  },
+  {
+    to: '/admin/security',
+    label: 'Admin Security',
+    subtitle: 'Profile, password & activity logs',
+    Icon: Shield,
+  },
+  {
+    to: '/admin/recently-deleted',
+    label: 'Recently Deleted',
+    subtitle: 'Restore or permanently remove records',
+    Icon: Trash2,
+  },
+];
+
 export function AdminMorePage() {
-  const navigate = useNavigate();
   const { adminSession, signOutAdmin } = useAuth();
+  const navigate = useNavigate();
 
-  const moreMenuItems = [
-    {
-      to: '/admin/banners',
-      title: 'Banner Management',
-      subtitle: 'Manage storefront sliding hero banners',
-      Icon: ImageIcon,
-    },
-    {
-      to: '/admin/categories',
-      title: 'Category Management',
-      subtitle: 'Add, edit, reorder & manage store categories',
-      Icon: Layers,
-    },
-    {
-      to: '/admin/notifications',
-      title: 'Notification Management',
-      subtitle: 'Create & manage storefront header bell updates',
-      Icon: Bell,
-    },
-    {
-      to: '/admin/offers',
-      title: 'Offers & Promotions',
-      subtitle: 'Coupons, discounts & active schedules',
-      Icon: Percent,
-    },
-    {
-      to: '/admin/customers',
-      title: 'Customers Management',
-      subtitle: 'Registered customers, history & access',
-      Icon: Users,
-    },
-    {
-      to: '/admin/payments',
-      title: 'Payments Management',
-      subtitle: 'Order payment statuses & transactions',
-      Icon: CreditCard,
-    },
-    {
-      to: '/admin/recently-deleted',
-      title: 'Recently Deleted',
-      subtitle: 'Restore or permanently remove deleted records',
-      Icon: Trash2,
-    },
-    {
-      to: '/admin/settings',
-      title: 'Website Settings',
-      subtitle: 'Logo, contact, social links, SEO & policies',
-      Icon: Settings,
-    },
-    {
-      to: '/admin/security',
-      title: 'Admin & Security',
-      subtitle: 'Admin profile, password & activity logs',
-      Icon: ShieldCheck,
-    },
-  ];
-
-  async function handleLogout() {
+  async function handleSignOut() {
     await signOutAdmin();
     navigate('/admin/login', { replace: true });
   }
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2.5">
-        {moreMenuItems.map(({ to, title, subtitle, Icon }) => (
+      {/* Compact Admin Identity Card */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(7,91,67,0.22)]">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#087A55] text-sm font-extrabold text-white">
+            {(adminSession?.displayName?.trim()?.[0] || 'A').toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+              {adminSession?.displayName || 'GiftKart Admin'}
+            </p>
+            <p className="truncate text-[11.5px] font-medium text-[#4A5C56]">
+              {adminSession?.email}
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#E8F7F0] px-3 text-[11px] font-extrabold text-[#087A55]"
+        >
+          <ExternalLink className="h-3 w-3" />
+          <span>Store</span>
+        </Link>
+      </div>
+
+      {/* Menu Cards */}
+      <div className="space-y-2">
+        {MORE_ITEMS.map(({ to, label, subtitle, Icon }) => (
           <Link
             key={to}
             to={to}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3.5 py-3.5 shadow-[0_6px_18px_-14px_rgba(106,17,203,0.2)] transition-all active:scale-[0.99] hover:border-[#6A11CB]/40"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 py-3 shadow-[0_6px_16px_-14px_rgba(7,91,67,0.2)] transition-all hover:border-[#10A875]/45 active:scale-[0.99]"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F4EAFF] text-[#6A11CB]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
                 <Icon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-extrabold text-[#1E1035]">
-                  {title}
+                <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                  {label}
                 </p>
-                <p className="truncate text-[11.5px] font-medium text-[#75648E]">
+                <p className="truncate text-[11.5px] text-[#4A5C56]">
                   {subtitle}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#8B7AA0]" />
+            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#71817A]" />
           </Link>
         ))}
       </div>
 
-      {/* Compact Account Footer + Sign Out */}
-      <div className="rounded-2xl border border-[#EBD8FF]/90 bg-white px-3.5 py-3 shadow-[0_6px_18px_-14px_rgba(106,17,203,0.16)]">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12.5px] font-bold text-[#1E1035]">
-              {adminSession?.displayName || 'GiftKart Store Admin'}
-            </p>
-            <p className="truncate text-[11.5px] text-[#75648E]">
-              {adminSession?.email}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#FF4D8D]/30 bg-[#FFF0F6] px-3 text-xs font-bold text-[#C81E68] transition-colors hover:bg-[#FFE2EE]"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Log Out</span>
-          </button>
-        </div>
-      </div>
+      {/* Sign Out Button */}
+      <button
+        type="button"
+        onClick={() => void handleSignOut()}
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+      >
+        <LogOut className="h-4 w-4" />
+        <span>Sign Out of Admin</span>
+      </button>
     </div>
   );
 }

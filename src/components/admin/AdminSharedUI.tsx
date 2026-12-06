@@ -185,7 +185,7 @@ export function AdminSheetModal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-x-0 top-0 z-[200] flex items-end justify-center bg-[#1E1035]/55 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-x-0 top-0 z-[200] flex items-end justify-center bg-[#0F241D]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
       style={
         viewportMetrics
           ? {
@@ -201,17 +201,17 @@ export function AdminSheetModal({
       }}
     >
       <div
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[26px] border border-[#EBD8FF] bg-white shadow-2xl sm:rounded-2xl"
+        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[26px] border border-[#E1EAE5] bg-white shadow-2xl sm:rounded-2xl"
         style={{ maxHeight: sheetMaxHeight }}
       >
         {/* Sticky Top Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EFE3FF] bg-white px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EDF3F0] bg-white px-4 py-3.5">
           <div className="min-w-0">
-            <h3 className="truncate text-[15.5px] font-extrabold text-[#1E1035]">
+            <h3 className="truncate text-[15.5px] font-extrabold text-[#172B25]">
               {title}
             </h3>
             {subtitle && (
-              <p className="truncate text-[11px] font-medium text-[#75648E]">
+              <p className="truncate text-[11px] font-medium text-[#4A5C56]">
                 {subtitle}
               </p>
             )}
@@ -220,13 +220,13 @@ export function AdminSheetModal({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#FAF6FF] text-[#594A6B] hover:bg-[#F1E6FF]"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#4A5C56] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scrollable Content (min-h-0 is critical so mobile flex never clips the footer) */}
+        {/* Scrollable Content */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5">
           {children}
         </div>
@@ -234,7 +234,7 @@ export function AdminSheetModal({
         {/* Always-Visible Pinned Bottom Footer */}
         {footer && (
           <div
-            className="shrink-0 border-t border-[#EFE3FF] bg-white px-4 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(106,17,203,0.24)]"
+            className="shrink-0 border-t border-[#EDF3F0] bg-white px-4 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(7,91,67,0.12)]"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 14px)' }}
           >
             {footer}
@@ -262,8 +262,8 @@ export function AdminToggleSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB] ${
-        checked ? 'bg-[#16A34A]' : 'bg-[#D6CBE6]'
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087A55] ${
+        checked ? 'bg-[#087A55]' : 'bg-[#CBD8D2]'
       }`}
     >
       <span
@@ -290,15 +290,15 @@ export function AdminToast({
       role="status"
       className={`fixed left-1/2 top-4 z-[220] flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
         tone === 'error'
-          ? 'border border-[#FF4D8D]/35 bg-[#FFF0F6] text-[#9E1650]'
-          : 'border border-emerald-200 bg-white text-[#1E1035] ring-1 ring-[#6A11CB]/15'
+          ? 'border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+          : 'border border-[#CBE9DA] bg-white text-[#172B25] ring-1 ring-[#087A55]/15'
       }`}
     >
       <span className="flex items-center gap-2">
         {tone === 'error' ? (
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF4D8D]" />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#BA1A1A]" />
         ) : (
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#087A55]" />
         )}
         <span>{message}</span>
       </span>
@@ -306,7 +306,7 @@ export function AdminToast({
         type="button"
         onClick={onClose}
         aria-label="Dismiss notification"
-        className="rounded-lg p-1 text-[#685782] hover:bg-black/5"
+        className="rounded-lg p-1 text-[#4A5C56] hover:bg-black/5"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -342,21 +342,21 @@ export function AdminConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-confirm-title"
-      className="fixed inset-0 z-[210] flex items-center justify-center bg-[#1E1035]/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[210] flex items-center justify-center bg-[#0F241D]/45 p-4 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) {
           onCancel();
         }
       }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#EBD8FF] bg-white p-4 shadow-xl sm:p-5">
+      <div className="w-full max-w-md rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-xl sm:p-5">
         <h3
           id="admin-confirm-title"
-          className="text-[15.5px] font-extrabold text-[#1E1035]"
+          className="text-[15.5px] font-extrabold text-[#172B25]"
         >
           {title}
         </h3>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#594A6B]">
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#4A5C56]">
           {message}
         </p>
         {children && <div className="mt-3">{children}</div>}
@@ -365,7 +365,7 @@ export function AdminConfirmDialog({
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="h-10 cursor-pointer rounded-xl border border-[#E2D4F4] bg-white px-4 text-xs font-bold text-[#4A3860] transition-colors hover:bg-[#FAF6FF] disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-10 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white px-4 text-xs font-bold text-[#4A5C56] transition-colors hover:bg-[#F5F8F7] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -374,9 +374,7 @@ export function AdminConfirmDialog({
             disabled={loading}
             onClick={onConfirm}
             className={`h-10 cursor-pointer rounded-xl px-4 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 ${
-              danger
-                ? 'bg-gradient-to-r from-[#FF4D8D] to-[#D81B60]'
-                : 'bg-gradient-to-r from-[#6A11CB] to-[#9333EA]'
+              danger ? 'bg-[#BA1A1A] hover:bg-[#991B1B]' : 'bg-[#087A55] hover:bg-[#075B43]'
             }`}
           >
             {loading ? 'Processing...' : confirmLabel}
@@ -400,13 +398,13 @@ export function AdminEmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#DFCEF7] bg-white px-4 py-8 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F5ECFF] text-[#6A11CB]">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBE0D6] bg-white px-4 py-8 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F7F0] text-[#087A55]">
         {icon}
       </div>
-      <p className="mt-2.5 text-[13.5px] font-bold text-[#1E1035]">{title}</p>
+      <p className="mt-2.5 text-[13.5px] font-bold text-[#172B25]">{title}</p>
       {description && (
-        <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-[#685782]">
+        <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-[#4A5C56]">
           {description}
         </p>
       )}

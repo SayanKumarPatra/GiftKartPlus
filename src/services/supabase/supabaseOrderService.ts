@@ -1030,4 +1030,128 @@ export class SupabaseOrderService implements IOrderService {
     storeEvents.emit('activity');
     return hydrated;
   }
+
+  async adminUpdateOrderDeliveryAddress(
+    orderId: string,
+    input: {
+      fullName: string;
+      phone: string;
+      addressLine1: string;
+      addressLine2?: string;
+      city: string;
+      state: string;
+      pincode: string;
+      note?: string;
+    }
+  ): Promise<DemoOrder> {
+    const admin = await getCurrentAdminActor();
+    const client = getSupabaseClient();
+    const target = await this.fetchOrderById(orderId);
+    if (!target) {
+      throw new Error(`Order not found: ${orderId}`);
+    }
+
+    const canonical = normalizeOrderStatus(target.fulfillmentStatus);
+    if (
+      canonical === 'Delivered' ||
+      canonical === 'Cancelled' ||
+      canonical === 'Returned' ||
+      canonical === 'Delivery Failed'
+    ) {
+      throw new Error('Delivery address cannot be modified once an order is Delivered or Cancelled.');
+    }
+
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    const addressLine1 = input.addressLine1.trim();
+    const addressLine2 = input.addressLine2?.trim() || undefined;
+    const city = input.city.trim();
+    const state = input.state.trim();
+    const pincode = input.pincode.replace(/\D/g, '').slice(0, 6);
+    const note = input.note?.trim() || '';
+
+    if (!fullName || !addressLine1 || !city || !state) {
+      throw new Error('Please fill in recipient name, address line, city, and state.');
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      throw new Error('Please enter a valid 10-digit mobile number.');
+    }
+    if (!/^\d{6}$/.test(pincode)) {
+      throw new Error('Please enter a valid 6-digit PIN code.');
+    }
+
+    const now = new Date().toISOString();
+    const nextCustomer: OrderCustomerDetails = {
+      ...target.customer,
+      fullName,
+      phone,
+      addressLine1,
+      addressLine2,
+      city,
+      state,
+      pincode,
+    };
+
+    const { error: updateErr } = await client
+      .from('orders')
+      .update({
+        customer_details: nextCustomer,
+        updated_at: now,
+      })
+      .eq('id', orderId);
+
+    if (updateErr) {
+      if (isSupabaseSchemaMissingError(updateErr)) {
+        throw new Error(SCHEMA_MIGRATION_HINT);
+      }
+      throw new Error(updateErr.message || 'Failed to update delivery address.');
+    }
+
+    const formattedAddress = [addressLine1, addressLine2, city, state]
+      .filter(Boolean)
+      .join(', ');
+
+    await client.from('order_status_history').insert({
+      id: `hist-${Date.now()}-admedit-${Math.random().toString(36).slice(2, 5)}`,
+      order_id: target.id,
+      event_type: 'STATUS_UPDATE',
+      status: target.fulfillmentStatus,
+      note:
+        note ||
+        `Delivery address updated by ${admin.name} to ${formattedAddress} - ${pincode}.`,
+      updated_by: 'Admin',
+      admin_name: admin.name,
+      admin_email: admin.email,
+      metadata_summary: 'Delivery Address Edited by Admin',
+      timestamp: now,
+    });
+
+    await client.from('order_notifications').insert({
+      id: `notif-${Date.now()}-admedit-${Math.random().toString(36).slice(2, 5)}`,
+      order_id: target.id,
+      order_number: target.orderNumber,
+      customer_id: target.customerAccountId ?? null,
+      customer_email: target.customer.email.trim().toLowerCase(),
+      event_key: `ADDR_ADMIN_EDIT:${Date.now()}`,
+      status: canonical,
+      title: `Order ${target.orderNumber} • Delivery Address Updated`,
+      message: `Your delivery address for Order #${target.orderNumber} was updated by GiftKart Admin to ${formattedAddress} - ${pincode}.`,
+      delivery_status: 'DELIVERED_TO_APP',
+      triggered_by: 'Admin',
+      admin_name: admin.name,
+      customer_note: note || null,
+      sent_at: now,
+    });
+
+    await logAdminOrderActivity('Updated Delivery Address', target.orderNumber, admin.email);
+
+    const hydrated = (await this.fetchOrderById(orderId)) ?? {
+      ...target,
+      customer: nextCustomer,
+      updatedAt: now,
+    };
+    storeEvents.emit('orders');
+    storeEvents.emit('activity');
+    return hydrated;
+  }
 }

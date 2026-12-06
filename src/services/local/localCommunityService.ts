@@ -34,6 +34,12 @@ export interface ReviewUpdateInput {
   photos: string[];
 }
 
+export interface AdminReviewModerationInput {
+  isApproved?: boolean;
+  comment?: string;
+  rating?: number;
+}
+
 export interface ICommunityDataService {
   listSavedAddresses(): Promise<SavedAddress[]>;
   saveAddress(address: SavedAddress): Promise<SavedAddress[]>;
@@ -52,6 +58,10 @@ export interface ICommunityDataService {
   updateReview(
     reviewId: string,
     updates: ReviewUpdateInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }>;
+  adminUpdateReview(
+    reviewId: string,
+    patch: AdminReviewModerationInput
   ): Promise<{ review: ProductReview; reviews: ProductReview[] }>;
   upsertReview(review: ProductReview): Promise<ProductReview[]>;
   deleteReview(reviewId: string): Promise<ProductReview[]>;
@@ -284,6 +294,46 @@ export class LocalCommunityDataService implements ICommunityDataService {
       savePublicLocalCollection('productReviews', next, 'community');
       return next;
     }
+  }
+
+  async adminUpdateReview(
+    reviewId: string,
+    patch: AdminReviewModerationInput
+  ): Promise<{ review: ProductReview; reviews: ProductReview[] }> {
+    if (!getAdminBearerToken()) {
+      throw new Error('Admin sign-in required.');
+    }
+    const cleanId = (reviewId ?? '').trim();
+    if (!cleanId) {
+      throw new Error('Review ID is required.');
+    }
+    await ensureServerHydrated();
+    const existingList = getLiveStore().productReviews;
+    const target = existingList.find((r) => r.id === cleanId);
+    if (!target) {
+      throw new Error('Review not found.');
+    }
+
+    const nextRating =
+      patch.rating !== undefined
+        ? Math.min(5, Math.max(1, Math.round(Number(patch.rating) || target.rating)))
+        : target.rating;
+    const nextComment =
+      patch.comment !== undefined ? patch.comment.trim().slice(0, 500) : target.comment;
+    const nextApproved =
+      patch.isApproved !== undefined ? Boolean(patch.isApproved) : target.isApproved;
+
+    const updated: ProductReview = {
+      ...target,
+      rating: nextRating,
+      comment: nextComment,
+      isApproved: nextApproved,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const next = existingList.map((r) => (r.id === cleanId ? updated : r));
+    await saveAdminCollection('productReviews', next, 'community');
+    return { review: updated, reviews: next };
   }
 
   async deleteReview(reviewId: string): Promise<ProductReview[]> {

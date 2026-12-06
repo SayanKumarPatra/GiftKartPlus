@@ -1,5 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, LayoutGrid, Package, ShoppingBag } from 'lucide-react';
+import {
+  LayoutDashboard,
+  LayoutGrid,
+  Package,
+  ShoppingBag,
+  Star,
+} from 'lucide-react';
 import { useOrders } from '../../hooks/useStoreData';
 
 const MORE_SUBPATHS = [
@@ -15,7 +21,11 @@ const MORE_SUBPATHS = [
   '/admin/security',
 ];
 
-export function AdminMobileBottomNav() {
+export function AdminMobileBottomNav({
+  onOpenMore,
+}: {
+  onOpenMore?: () => void;
+}) {
   const { pathname } = useLocation();
   const { data: orders } = useOrders();
 
@@ -31,27 +41,23 @@ export function AdminMobileBottomNav() {
       o.fulfillmentStatus === 'Demo Placed'
   ).length;
 
-  const isHomeActive = pathname === '/admin' || pathname === '/admin/';
-  const isProductsActive = pathname.startsWith('/admin/products');
+  const isDashboardActive = pathname === '/admin' || pathname === '/admin/';
   const isOrdersActive = pathname.startsWith('/admin/orders');
+  const isProductsActive = pathname.startsWith('/admin/products');
+  const isReviewsActive = pathname.startsWith('/admin/reviews');
   const isMoreActive = MORE_SUBPATHS.some((p) => pathname.startsWith(p));
 
-  const tabs = [
+  const navItems = [
     {
+      key: 'dashboard',
       to: '/admin',
-      label: 'Home',
-      Icon: Home,
-      active: isHomeActive,
+      label: 'Dashboard',
+      Icon: LayoutDashboard,
+      active: isDashboardActive,
       badge: 0,
     },
     {
-      to: '/admin/products',
-      label: 'Products',
-      Icon: Package,
-      active: isProductsActive,
-      badge: 0,
-    },
-    {
+      key: 'orders',
       to: '/admin/orders',
       label: 'Orders',
       Icon: ShoppingBag,
@@ -59,54 +65,118 @@ export function AdminMobileBottomNav() {
       badge: pendingOrdersCount,
     },
     {
-      to: '/admin/more',
-      label: 'More',
-      Icon: LayoutGrid,
-      active: isMoreActive,
+      key: 'products',
+      to: '/admin/products',
+      label: 'Products',
+      Icon: Package,
+      active: isProductsActive,
+      badge: 0,
+    },
+    {
+      key: 'reviews',
+      to: '/admin/reviews',
+      label: 'Reviews',
+      Icon: Star,
+      active: isReviewsActive,
       badge: 0,
     },
   ];
 
   return (
-    <nav
-      aria-label="Admin bottom navigation"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[#EBD8FF]/90 bg-white/95 shadow-[0_-8px_24px_-12px_rgba(106,17,203,0.2)] backdrop-blur-md lg:hidden"
-      style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 4px)' }}
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-3 lg:hidden"
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
     >
-      <div className="mx-auto grid max-w-lg grid-cols-4 px-2 py-1.5">
-        {tabs.map(({ to, label, Icon, active, badge }) => (
+      <nav
+        aria-label="Admin bottom navigation"
+        className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center rounded-full border border-[#E1EAE5] bg-white/95 px-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(7,91,67,0.22)] backdrop-blur-md"
+      >
+        {navItems.map(({ key, to, label, Icon, active, badge }) => (
           <Link
-            key={to}
+            key={key}
             to={to}
             aria-current={active ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 transition-all active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
               active
-                ? 'bg-gradient-to-b from-[#F8EEFF] to-[#F3E5FF]/60 text-[#6A11CB]'
-                : 'text-[#5A4870] hover:text-[#6A11CB]'
+                ? 'bg-[#E8F7F0] text-[#087A55]'
+                : 'text-[#4A5C56] hover:text-[#087A55]'
             }`}
           >
-            <span className="relative flex h-6 w-6 items-center justify-center">
+            <span className="relative flex h-5 w-5 items-center justify-center">
               <Icon
-                className={`h-[20px] w-[20px] ${
-                  active ? 'stroke-[2.3] text-[#6A11CB]' : 'stroke-[1.9]'
+                className={`h-[19px] w-[19px] ${
+                  active ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
                 }`}
               />
               {badge > 0 && (
-                <span className="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF4D8D] px-1 text-[9.5px] font-extrabold leading-none text-white shadow-xs">
+                <span className="absolute -right-2.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#BA1A1A] px-1 text-[9px] font-extrabold leading-none text-white shadow-xs">
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
             </span>
             <span
-              className={`text-[10.5px] leading-none ${
-                active ? 'font-extrabold text-[#6A11CB]' : 'font-semibold text-[#5A4870]'
+              className={`text-[10px] leading-none ${
+                active ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
               }`}
             >
               {label}
             </span>
           </Link>
         ))}
-      </div>
-    </nav>
+
+        {onOpenMore ? (
+          <button
+            type="button"
+            onClick={onOpenMore}
+            aria-label="More admin sections"
+            className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
+              isMoreActive
+                ? 'bg-[#E8F7F0] text-[#087A55]'
+                : 'text-[#4A5C56] hover:text-[#087A55]'
+            }`}
+          >
+            <span className="relative flex h-5 w-5 items-center justify-center">
+              <LayoutGrid
+                className={`h-[19px] w-[19px] ${
+                  isMoreActive ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
+                }`}
+              />
+            </span>
+            <span
+              className={`text-[10px] leading-none ${
+                isMoreActive ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
+              }`}
+            >
+              More
+            </span>
+          </button>
+        ) : (
+          <Link
+            to="/admin/more"
+            aria-current={isMoreActive ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
+              isMoreActive
+                ? 'bg-[#E8F7F0] text-[#087A55]'
+                : 'text-[#4A5C56] hover:text-[#087A55]'
+            }`}
+          >
+            <span className="relative flex h-5 w-5 items-center justify-center">
+              <LayoutGrid
+                className={`h-[19px] w-[19px] ${
+                  isMoreActive ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
+                }`}
+              />
+            </span>
+            <span
+              className={`text-[10px] leading-none ${
+                isMoreActive ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
+              }`}
+            >
+              More
+            </span>
+          </Link>
+        )}
+      </nav>
+    </div>
   );
 }

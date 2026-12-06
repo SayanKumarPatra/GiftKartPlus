@@ -169,6 +169,11 @@ const AdminOrdersPage = lazyWithRetry(() =>
     default: m.AdminOrdersPage,
   }))
 );
+const AdminReviewsPage = lazyWithRetry(() =>
+  import('../pages/admin/AdminReviewsPage').then((m) => ({
+    default: m.AdminReviewsPage,
+  }))
+);
 const AdminOffersPage = lazyWithRetry(() =>
   import('../pages/admin/AdminOffersPage').then((m) => ({
     default: m.AdminOffersPage,
@@ -318,6 +323,7 @@ export function AppRouter() {
             <Route path="products" element={<AdminProductsPage />} />
             <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
             <Route path="offers" element={<AdminOffersPage />} />
             <Route path="notifications" element={<AdminNotificationsPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />

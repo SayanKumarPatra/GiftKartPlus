@@ -1,44 +1,81 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Ban,
   CheckCircle2,
   ChevronRight,
   Mail,
+  MapPin,
   Phone,
   Search,
   ShoppingBag,
+  Star,
   Trash2,
   Users,
 } from 'lucide-react';
-import { useOrders, useRegisteredCustomers } from '../../hooks/useStoreData';
+import {
+  useOrders,
+  useProductReviews,
+  useRegisteredCustomers,
+} from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import { formatDateTime, formatInr } from '../../utils/format';
-import { getStatusDisplayLabel, normalizePaymentStatus } from '../../utils/orderLifecycle';
-import type { DemoOrder, RegisteredCustomer } from '../../types';
+import {
+  getOrderBadgeClasses,
+  getStatusDisplayLabel,
+  normalizeOrderStatus,
+  normalizePaymentStatus,
+} from '../../utils/orderLifecycle';
+import type { DemoOrder, ProductReview, RegisteredCustomer } from '../../types';
 import {
   AdminConfirmDialog,
   AdminEmptyState,
   AdminToast,
 } from '../../components/admin/AdminSharedUI';
 
+type CustomerStatusFilter = 'ALL' | 'ACTIVE' | 'BLOCKED';
+type CustomerDetailTab = 'ORDERS' | 'ADDRESSES' | 'REVIEWS';
+
+interface ExtractedAddress {
+  key: string;
+  fullName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  zone?: string;
+  lastUsedAt: string;
+}
+
 export function AdminCustomersPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: customers } = useRegisteredCustomers();
   const { data: orders } = useOrders();
+  const { data: reviews } = useProductReviews();
 
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<CustomerStatusFilter>('ALL');
   const [visibleCount, setVisibleCount] = useState(25);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<CustomerDetailTab>('ORDERS');
   const [blockTarget, setBlockTarget] = useState<RegisteredCustomer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RegisteredCustomer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
-  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(
+    null
+  );
 
   useEffect(() => {
     setVisibleCount(25);
-  }, [search]);
+  }, [search, statusFilter]);
+
+  useEffect(() => {
+    setDetailTab('ORDERS');
+  }, [selectedId]);
 
   useEffect(() => {
     const paramId = searchParams.get('customerId')?.trim();
@@ -59,54 +96,80 @@ export function AdminCustomersPage() {
     window.setTimeout(() => setToast(null), 3200);
   }
 
-  const orderCountIndex = useMemo(() => {
-    const byId = new Map<string, Set<string>>();
-    const byEmail = new Map<string, Set<string>>();
+  const orderIndex = useMemo(() => {
+    const byId = new Map<string, DemoOrder[]>();
+    const byEmail = new Map<string, DemoOrder[]>();
     for (const o of orders) {
       if (o.customerAccountId) {
-        const s = byId.get(o.customerAccountId) ?? new Set<string>();
-        s.add(o.id);
-        byId.set(o.customerAccountId, s);
+        const list = byId.get(o.customerAccountId) ?? [];
+        list.push(o);
+        byId.set(o.customerAccountId, list);
       }
       const em = (o.customer.email || '').trim().toLowerCase();
       if (em) {
-        const s = byEmail.get(em) ?? new Set<string>();
-        s.add(o.id);
-        byEmail.set(em, s);
+        const list = byEmail.get(em) ?? [];
+        list.push(o);
+        byEmail.set(em, list);
       }
     }
     return { byId, byEmail };
   }, [orders]);
 
-  function getOrderCountForCustomer(customer: RegisteredCustomer): number {
-    const ids = new Set<string>();
-    const idMatches = orderCountIndex.byId.get(customer.id);
-    if (idMatches) idMatches.forEach((id) => ids.add(id));
-    const emMatches = orderCountIndex.byEmail.get(customer.email.toLowerCase());
-    if (emMatches) emMatches.forEach((id) => ids.add(id));
-    return ids.size;
+  function getOrdersForCustomer(customer: RegisteredCustomer): DemoOrder[] {
+    const seen = new Set<string>();
+    const result: DemoOrder[] = [];
+    const byIdList = orderIndex.byId.get(customer.id) ?? [];
+    const byEmailList = orderIndex.byEmail.get(customer.email.toLowerCase()) ?? [];
+    for (const o of [...byIdList, ...byEmailList]) {
+      if (!seen.has(o.id)) {
+        seen.add(o.id);
+        result.push(o);
+      }
+    }
+    return result.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }
 
-  function getOrdersForCustomer(customer: RegisteredCustomer): DemoOrder[] {
-    const email = customer.email.toLowerCase();
-    return orders.filter(
-      (o) =>
-        o.customerAccountId === customer.id ||
-        o.customer.email.toLowerCase() === email
-    );
+  function getSpentForCustomer(customer: RegisteredCustomer): number {
+    return getOrdersForCustomer(customer)
+      .filter((o) => normalizeOrderStatus(o.fulfillmentStatus) !== 'Cancelled')
+      .reduce((sum, o) => sum + o.grandTotalInr, 0);
   }
+
+  function getReviewsForCustomer(customer: RegisteredCustomer): ProductReview[] {
+    const email = customer.email.trim().toLowerCase();
+    return reviews
+      .filter(
+        (r) =>
+          !r.isSampleData &&
+          (r.customerId === customer.id ||
+            (email && (r.customerEmail || '').trim().toLowerCase() === email))
+      )
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  const statusCounts = useMemo(() => {
+    const blocked = customers.filter((c) => c.status === 'BLOCKED').length;
+    return {
+      ALL: customers.length,
+      ACTIVE: customers.length - blocked,
+      BLOCKED: blocked,
+    };
+  }, [customers]);
 
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter(
-      (c) =>
+    return customers.filter((c) => {
+      if (statusFilter === 'ACTIVE' && c.status === 'BLOCKED') return false;
+      if (statusFilter === 'BLOCKED' && c.status !== 'BLOCKED') return false;
+      if (!q) return true;
+      return (
         c.fullName.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q) ||
         c.id.toLowerCase().includes(q)
-    );
-  }, [customers, search]);
+      );
+    });
+  }, [customers, search, statusFilter]);
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedId) ?? null,
@@ -150,16 +213,47 @@ export function AdminCustomersPage() {
     }
   }
 
-  // Customer Details Screen
+  // =========================================================================
+  // CUSTOMER DETAILS SCREEN (SCREEN 07 — STITCH GREEN & WHITE)
+  // =========================================================================
   if (selectedCustomer) {
     const customerOrders = getOrdersForCustomer(selectedCustomer);
+    const customerReviews = getReviewsForCustomer(selectedCustomer);
     const totalSpent = customerOrders
-      .filter((o) => o.fulfillmentStatus !== 'Cancelled')
+      .filter((o) => normalizeOrderStatus(o.fulfillmentStatus) !== 'Cancelled')
       .reduce((sum, o) => sum + o.grandTotalInr, 0);
+    const avgRating =
+      customerReviews.length > 0
+        ? customerReviews.reduce((s, r) => s + Number(r.rating || 0), 0) /
+          customerReviews.length
+        : 0;
     const isBlocked = selectedCustomer.status === 'BLOCKED';
 
+    // Extract unique delivery addresses from customer's real orders
+    const uniqueAddresses: ExtractedAddress[] = [];
+    const addrSeen = new Set<string>();
+    for (const o of customerOrders) {
+      const c = o.customer;
+      const key = `${c.addressLine1.trim().toLowerCase()}|${c.pincode.trim()}|${c.phone.trim()}`;
+      if (!addrSeen.has(key) && c.addressLine1.trim()) {
+        addrSeen.add(key);
+        uniqueAddresses.push({
+          key,
+          fullName: c.fullName,
+          phone: c.phone,
+          addressLine1: c.addressLine1,
+          addressLine2: c.addressLine2,
+          city: c.city,
+          state: c.state,
+          pincode: c.pincode,
+          zone: c.deliveryZoneNameSnapshot,
+          lastUsedAt: o.createdAt,
+        });
+      }
+    }
+
     return (
-      <div className="space-y-3">
+      <div className="space-y-3.5 pb-6">
         <AdminToast
           message={toast?.message ?? null}
           tone={toast?.tone}
@@ -174,24 +268,24 @@ export function AdminCustomersPage() {
               setSearchParams({}, { replace: true });
             }
           }}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold text-[#6A11CB]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E1EAE5] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Customers</span>
         </button>
 
-        {/* Customer Profile Card */}
-        <div className="rounded-2xl border border-[#EBD8FF] bg-white p-4 shadow-[0_6px_18px_-12px_rgba(106,17,203,0.2)]">
+        {/* Identity Card */}
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)]">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-base font-extrabold text-[#6A11CB]">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-base font-extrabold text-[#087A55]">
                 {(selectedCustomer.fullName[0] || 'C').toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="text-[15px] font-extrabold text-[#1E1035]">
+                <p className="truncate text-[16px] font-extrabold text-[#172B25]">
                   {selectedCustomer.fullName}
                 </p>
-                <p className="text-[11.5px] font-semibold text-[#75648E]">
+                <p className="truncate font-mono text-[11px] font-semibold text-[#71817A]">
                   ID: {selectedCustomer.id}
                 </p>
               </div>
@@ -199,55 +293,73 @@ export function AdminCustomersPage() {
             <span
               className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                 isBlocked
-                  ? 'bg-rose-50 text-rose-700'
-                  : 'bg-emerald-50 text-emerald-700'
+                  ? 'bg-[#FEF2F2] text-[#BA1A1A]'
+                  : 'bg-[#E8F7F0] text-[#075B43]'
               }`}
             >
               {isBlocked ? 'Blocked' : 'Active'}
             </span>
           </div>
 
-          <div className="mt-3 space-y-1.5 border-t border-[#F2E9FF] pt-3 text-xs text-[#4A3860]">
+          <div className="mt-3 space-y-1.5 border-t border-[#EDF3F0] pt-3 text-xs text-[#4A5C56]">
             <p className="flex items-center gap-2">
-              <Mail className="h-3.5 w-3.5 text-[#6A11CB]" />
-              <span>{selectedCustomer.email || '—'}</span>
+              <Mail className="h-3.5 w-3.5 text-[#087A55]" />
+              <span className="truncate font-semibold text-[#172B25]">
+                {selectedCustomer.email || '—'}
+              </span>
             </p>
             <p className="flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 text-[#6A11CB]" />
-              <span>{selectedCustomer.phone || 'Not provided'}</span>
+              <Phone className="h-3.5 w-3.5 text-[#087A55]" />
+              <span className="font-semibold text-[#172B25]">
+                {selectedCustomer.phone || 'Not provided'}
+              </span>
             </p>
-            <p className="text-[11.5px] text-[#75648E]">
+            <p className="text-[11.5px] text-[#71817A]">
               Registered: {formatDateTime(selectedCustomer.registeredAt)}
+              {selectedCustomer.defaultCity ? ` · ${selectedCustomer.defaultCity}` : ''}
             </p>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#F2E9FF] pt-3">
-            <div className="rounded-xl bg-[#FAF6FF] p-2.5 text-center">
-              <p className="text-[10.5px] font-semibold text-[#75648E]">
-                Total Orders
-              </p>
-              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#1E1035]">
+          {/* 4-Metric Summary Bar */}
+          <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#EDF3F0] pt-3.5 sm:grid-cols-4">
+            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
+              <p className="text-[10.5px] font-bold text-[#71817A]">Orders</p>
+              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#172B25]">
                 {customerOrders.length}
               </p>
             </div>
-            <div className="rounded-xl bg-[#FAF6FF] p-2.5 text-center">
-              <p className="text-[10.5px] font-semibold text-[#75648E]">
-                Total Spend
-              </p>
-              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#6A11CB]">
+            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
+              <p className="text-[10.5px] font-bold text-[#71817A]">Total Spent</p>
+              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#087A55]">
                 {formatInr(totalSpent)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
+              <p className="text-[10.5px] font-bold text-[#71817A]">Reviews</p>
+              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#172B25]">
+                {customerReviews.length}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
+              <p className="text-[10.5px] font-bold text-[#71817A]">Avg Rating</p>
+              <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-[15px] font-extrabold tabular-nums text-[#087A55]">
+                <span>{avgRating > 0 ? avgRating.toFixed(1) : '—'}</span>
+                {avgRating > 0 && (
+                  <Star className="h-3.5 w-3.5 fill-[#10A875] text-[#10A875]" />
+                )}
               </p>
             </div>
           </div>
 
+          {/* Account Actions */}
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => setBlockTarget(selectedCustomer)}
               className={`flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors ${
                 isBlocked
-                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                  : 'border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  ? 'border border-[#CBE4D8] bg-[#E8F7F0] text-[#075B43] hover:bg-[#D5F0E3]'
+                  : 'border border-[#FCD34D] bg-[#FEF3C7] text-[#78350F] hover:bg-[#FDE68A]'
               }`}
             >
               {isBlocked ? (
@@ -265,7 +377,7 @@ export function AdminCustomersPage() {
             <button
               type="button"
               onClick={() => setDeleteTarget(selectedCustomer)}
-              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] text-xs font-extrabold text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
             >
               <Trash2 className="h-4 w-4" />
               <span>Delete Customer</span>
@@ -273,39 +385,185 @@ export function AdminCustomersPage() {
           </div>
         </div>
 
-        {/* Purchase History */}
-        <div className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_6px_18px_-12px_rgba(106,17,203,0.16)]">
-          <h3 className="text-[13px] font-extrabold text-[#1E1035]">
-            Purchase History ({customerOrders.length})
-          </h3>
-          {customerOrders.length === 0 ? (
-            <p className="mt-2 text-xs text-[#75648E]">
-              No orders placed by this customer yet.
-            </p>
-          ) : (
-            <div className="mt-2.5 divide-y divide-[#F2E9FF]">
-              {customerOrders.map((order) => (
-                <div key={order.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-[#1E1035]">
-                      #{order.orderNumber}
-                    </span>
-                    <span className="font-extrabold tabular-nums text-[#6A11CB]">
-                      {formatInr(order.grandTotalInr)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#75648E]">
-                    {order.items.map((i) => `${i.productNameSnapshot} ×${i.quantity}`).join(', ')}
-                  </p>
-                  <p className="mt-0.5 text-[10.5px] font-semibold text-[#594A6B]">
-                    Status: {getStatusDisplayLabel(order.fulfillmentStatus)} · Payment:{' '}
-                    {normalizePaymentStatus(order)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+        {/* 3-Tab Switcher: Order History | Saved Addresses | Customer Reviews */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5">
+          {(
+            [
+              { key: 'ORDERS', label: `Orders (${customerOrders.length})` },
+              { key: 'ADDRESSES', label: `Addresses (${uniqueAddresses.length})` },
+              { key: 'REVIEWS', label: `Reviews (${customerReviews.length})` },
+            ] as { key: CustomerDetailTab; label: string }[]
+          ).map((t) => {
+            const active = detailTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setDetailTab(t.key)}
+                className={`h-9 cursor-pointer rounded-xl text-[11.5px] font-extrabold transition-all ${
+                  active
+                    ? 'bg-[#087A55] text-white shadow-xs'
+                    : 'text-[#4A5C56] hover:bg-[#F5F8F7]'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
+
+        {/* TAB 1: Order History */}
+        {detailTab === 'ORDERS' && (
+          <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.18)]">
+            {customerOrders.length === 0 ? (
+              <p className="py-4 text-center text-xs font-medium text-[#71817A]">
+                No orders placed by this customer yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#EDF3F0]">
+                {customerOrders.map((order) => {
+                  const st = normalizeOrderStatus(order.fulfillmentStatus);
+                  return (
+                    <button
+                      key={order.id}
+                      type="button"
+                      onClick={() => navigate(`/admin/orders?orderId=${order.id}`)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left transition-colors first:pt-0 last:pb-0 hover:bg-[#F5F8F7]/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-extrabold text-[#172B25]">
+                            #{order.orderNumber}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${getOrderBadgeClasses(
+                              st
+                            )}`}
+                          >
+                            {getStatusDisplayLabel(st)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11.5px] text-[#4A5C56]">
+                          {order.items
+                            .map((i) => `${i.productNameSnapshot} ×${i.quantity}`)
+                            .join(', ')}
+                        </p>
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#71817A]">
+                          {formatDateTime(order.createdAt)} · Payment:{' '}
+                          {normalizePaymentStatus(order)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="text-sm font-extrabold tabular-nums text-[#087A55]">
+                          {formatInr(order.grandTotalInr)}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-[#71817A]" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: Saved / Delivery Addresses */}
+        {detailTab === 'ADDRESSES' && (
+          <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.18)]">
+            {uniqueAddresses.length === 0 ? (
+              <div className="py-4 text-center text-xs text-[#71817A]">
+                <p>No delivery addresses recorded from orders yet.</p>
+                {selectedCustomer.defaultCity && (
+                  <p className="mt-1 font-semibold text-[#172B25]">
+                    Default City: {selectedCustomer.defaultCity}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {uniqueAddresses.map((addr) => (
+                  <div
+                    key={addr.key}
+                    className="flex items-start gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
+                  >
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#087A55]" />
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-[#172B25]">
+                        {addr.fullName} · {addr.phone}
+                      </p>
+                      <p className="mt-0.5 font-medium text-[#4A5C56]">
+                        {addr.addressLine1}
+                        {addr.addressLine2 ? `, ${addr.addressLine2}` : ''}, {addr.city},{' '}
+                        {addr.state} —{' '}
+                        <strong className="text-[#172B25]">{addr.pincode}</strong>
+                      </p>
+                      <p className="mt-1 text-[10.5px] font-semibold text-[#71817A]">
+                        {addr.zone ? `Zone: ${addr.zone} · ` : ''}Last used{' '}
+                        {formatDateTime(addr.lastUsedAt)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Customer Reviews */}
+        {detailTab === 'REVIEWS' && (
+          <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.18)]">
+            {customerReviews.length === 0 ? (
+              <p className="py-4 text-center text-xs font-medium text-[#71817A]">
+                This customer has not submitted any product reviews yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {customerReviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-extrabold text-[#172B25]">{rev.productName}</p>
+                      <span className="inline-flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`h-3.5 w-3.5 ${
+                              s <= Math.round(rev.rating)
+                                ? 'fill-[#10A875] text-[#10A875]'
+                                : 'fill-white text-[#CBE4D8]'
+                            }`}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                    {rev.comment && (
+                      <p className="mt-1.5 text-[12px] text-[#4A5C56]">{rev.comment}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-semibold text-[#71817A]">
+                      <span>
+                        {formatDateTime(rev.createdAt)}
+                        {rev.photos && rev.photos.length > 0
+                          ? ` · ${rev.photos.length} photo${rev.photos.length === 1 ? '' : 's'}`
+                          : ''}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          rev.isApproved
+                            ? 'bg-[#E8F7F0] text-[#075B43]'
+                            : 'bg-[#FEF3C7] text-[#78350F]'
+                        }`}
+                      >
+                        {rev.isApproved ? 'Approved' : 'Hidden'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <AdminConfirmDialog
           open={Boolean(blockTarget)}
@@ -335,15 +593,18 @@ export function AdminCustomersPage() {
         >
           {deleteTarget && (
             <div className="space-y-2">
-              <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs">
-                <p className="font-extrabold text-[#1E1035]">{deleteTarget.fullName}</p>
-                <p className="mt-0.5 text-[11.5px] text-[#594A6B]">{deleteTarget.email || '—'}</p>
+              <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5 text-xs">
+                <p className="font-extrabold text-[#172B25]">{deleteTarget.fullName}</p>
+                <p className="mt-0.5 text-[11.5px] text-[#4A5C56]">
+                  {deleteTarget.email || '—'}
+                </p>
                 {deleteTarget.phone && (
-                  <p className="text-[11px] text-[#75648E]">{deleteTarget.phone}</p>
+                  <p className="text-[11px] text-[#71817A]">{deleteTarget.phone}</p>
                 )}
               </div>
-              <p className="text-[11.5px] leading-relaxed text-[#594A6B]">
-                Existing order history ({getOrderCountForCustomer(deleteTarget)}) and payment records will remain safely preserved.
+              <p className="text-[11.5px] leading-relaxed text-[#4A5C56]">
+                Existing order history ({getOrdersForCustomer(deleteTarget).length}) and
+                payment records will remain safely preserved.
               </p>
             </div>
           )}
@@ -352,86 +613,126 @@ export function AdminCustomersPage() {
     );
   }
 
+  // =========================================================================
+  // ALL CUSTOMERS LIST (SCREEN 06 — STITCH GREEN & WHITE)
+  // =========================================================================
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Search Customer Input (Matches Mockup Screen 9) */}
+      {/* Search Customer Input */}
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A6894]" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search customer..."
-          className="h-10 w-full rounded-full border border-[#E5D5FA] bg-white pl-9.5 pr-3.5 text-[13px] font-medium text-[#1E1035] placeholder:text-[#8E7EA6] shadow-[0_4px_12px_-8px_rgba(106,17,203,0.18)] focus:border-[#6A11CB] focus:outline-none"
+          placeholder="Search customer by name, email, or mobile..."
+          className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
         />
+      </div>
+
+      {/* Status Filter Pills */}
+      <div className="flex items-center gap-1.5">
+        {(
+          [
+            { key: 'ALL', label: `All (${statusCounts.ALL})` },
+            { key: 'ACTIVE', label: `Active (${statusCounts.ACTIVE})` },
+            { key: 'BLOCKED', label: `Blocked (${statusCounts.BLOCKED})` },
+          ] as { key: CustomerStatusFilter; label: string }[]
+        ).map((tab) => {
+          const active = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+                active
+                  ? 'bg-[#087A55] text-white shadow-xs'
+                  : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Customer List */}
       {filteredCustomers.length === 0 ? (
         <AdminEmptyState
           icon={<Users className="h-5 w-5" />}
-          title="Your customer list is empty."
+          title={
+            customers.length === 0
+              ? 'Your customer list is empty.'
+              : 'No matching customers found.'
+          }
           description="Customers who sign in or place orders on GiftKart will automatically sync here."
         />
       ) : (
         <>
           {/* Desktop Table Layout */}
-          <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.18)] md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)] md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                  <tr className="border-b border-[#EDF3F0] bg-[#F5F8F7] text-[11px] font-extrabold text-[#4A5C56]">
                     <th className="px-4 py-3">Customer</th>
                     <th className="px-4 py-3">Contact</th>
-                    <th className="px-4 py-3 text-right">Orders</th>
+                    <th className="px-4 py-3 text-right">Orders &amp; Spent</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2E9FF]">
+                <tbody className="divide-y divide-[#EDF3F0]">
                   {filteredCustomers.slice(0, visibleCount).map((customer) => {
-                    const orderCount = getOrderCountForCustomer(customer);
+                    const orderCount = getOrdersForCustomer(customer).length;
+                    const spent = getSpentForCustomer(customer);
                     const isBlocked = customer.status === 'BLOCKED';
                     return (
-                      <tr key={customer.id} className="hover:bg-[#FCF9FF]">
+                      <tr key={customer.id} className="hover:bg-[#F5F8F7]/70">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-xs font-extrabold text-[#6A11CB]">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-xs font-extrabold text-[#087A55]">
                               {(customer.fullName[0] || 'C').toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate font-extrabold text-[#1E1035]">
+                              <p className="truncate font-extrabold text-[#172B25]">
                                 {customer.fullName}
                               </p>
-                              <p className="text-[11px] text-[#75648E]">
+                              <p className="text-[11px] text-[#71817A]">
                                 Joined {formatDateTime(customer.registeredAt)}
                               </p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#3E2A56]">
+                          <p className="font-semibold text-[#172B25]">
                             {customer.email || '—'}
                           </p>
-                          <p className="text-[11px] text-[#75648E]">
+                          <p className="text-[11px] text-[#71817A]">
                             {customer.phone || 'Not provided'}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
-                          {orderCount}
+                        <td className="px-4 py-3 text-right">
+                          <p className="font-extrabold tabular-nums text-[#087A55]">
+                            {formatInr(spent)}
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#4A5C56]">
+                            {orderCount} order{orderCount === 1 ? '' : 's'}
+                          </p>
                         </td>
                         <td className="px-4 py-3">
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                               isBlocked
-                                ? 'bg-rose-50 text-rose-700'
-                                : 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-[#FEF2F2] text-[#BA1A1A]'
+                                : 'bg-[#E8F7F0] text-[#075B43]'
                             }`}
                           >
                             {isBlocked ? 'Blocked' : 'Active'}
@@ -442,7 +743,7 @@ export function AdminCustomersPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedId(customer.id)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E2D4F4] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF]"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] whitespace-nowrap transition-colors hover:bg-[#087A55] hover:text-white"
                             >
                               <span>View</span>
                             </button>
@@ -451,7 +752,7 @@ export function AdminCustomersPage() {
                               aria-label={`Delete customer ${customer.fullName}`}
                               title="Delete customer"
                               onClick={() => setDeleteTarget(customer)}
-                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -468,12 +769,13 @@ export function AdminCustomersPage() {
           {/* Mobile Compact Card List */}
           <div className="space-y-2 md:hidden">
             {filteredCustomers.slice(0, visibleCount).map((customer) => {
-              const orderCount = getOrderCountForCustomer(customer);
+              const orderCount = getOrdersForCustomer(customer).length;
+              const spent = getSpentForCustomer(customer);
               const isBlocked = customer.status === 'BLOCKED';
               return (
                 <div
                   key={customer.id}
-                  className="flex w-full items-center gap-2 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3 py-2.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                  className="flex w-full items-center gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
                 >
                   <button
                     type="button"
@@ -481,32 +783,39 @@ export function AdminCustomersPage() {
                     className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 text-left"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE2FF] text-sm font-extrabold text-[#6A11CB]">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-sm font-extrabold text-[#087A55]">
                         {(customer.fullName[0] || 'C').toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-[13.5px] font-extrabold text-[#1E1035]">
+                          <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                             {customer.fullName}
                           </p>
-                          {isBlocked && (
-                            <span className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700">
-                              Blocked
-                            </span>
-                          )}
+                          <span
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
+                              isBlocked
+                                ? 'bg-[#FEF2F2] text-[#BA1A1A]'
+                                : 'bg-[#E8F7F0] text-[#075B43]'
+                            }`}
+                          >
+                            {isBlocked ? 'Blocked' : 'Active'}
+                          </span>
                         </div>
-                        <p className="truncate text-[11.5px] text-[#75648E]">
+                        <p className="truncate text-[11.5px] text-[#4A5C56]">
                           {customer.email}
+                        </p>
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#71817A]">
+                          Joined {formatDateTime(customer.registeredAt)} · {formatInr(spent)}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#6A11CB]">
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#087A55]">
                         <ShoppingBag className="h-3 w-3" />
                         {orderCount}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-[#8B7AA0]" />
+                      <ChevronRight className="h-4 w-4 text-[#71817A]" />
                     </div>
                   </button>
 
@@ -515,7 +824,7 @@ export function AdminCustomersPage() {
                     aria-label={`Delete customer ${customer.fullName}`}
                     title="Delete customer"
                     onClick={() => setDeleteTarget(customer)}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FF4D8D]/30 bg-[#FFF0F6] text-[#C81E62] transition-colors active:scale-95 hover:bg-[#FFE1EE]"
+                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors active:scale-95 hover:bg-[#FEE2E2]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -528,7 +837,7 @@ export function AdminCustomersPage() {
             <button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + 25)}
-              className="flex h-10 w-full cursor-pointer items-center justify-center rounded-2xl border border-[#E5D5FA] bg-white text-xs font-extrabold text-[#6A11CB] transition-colors hover:bg-[#FAF6FF]"
+              className="flex h-10 w-full cursor-pointer items-center justify-center rounded-2xl border border-[#E1EAE5] bg-white text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
             >
               Load More Customers ({filteredCustomers.length - visibleCount} remaining)
             </button>
@@ -551,15 +860,18 @@ export function AdminCustomersPage() {
       >
         {deleteTarget && (
           <div className="space-y-2">
-            <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs">
-              <p className="font-extrabold text-[#1E1035]">{deleteTarget.fullName}</p>
-              <p className="mt-0.5 text-[11.5px] text-[#594A6B]">{deleteTarget.email || '—'}</p>
+            <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5 text-xs">
+              <p className="font-extrabold text-[#172B25]">{deleteTarget.fullName}</p>
+              <p className="mt-0.5 text-[11.5px] text-[#4A5C56]">
+                {deleteTarget.email || '—'}
+              </p>
               {deleteTarget.phone && (
-                <p className="text-[11px] text-[#75648E]">{deleteTarget.phone}</p>
+                <p className="text-[11px] text-[#71817A]">{deleteTarget.phone}</p>
               )}
             </div>
-            <p className="text-[11.5px] leading-relaxed text-[#594A6B]">
-              Existing order history ({getOrderCountForCustomer(deleteTarget)}) and payment records will remain safely preserved.
+            <p className="text-[11.5px] leading-relaxed text-[#4A5C56]">
+              Existing order history ({getOrdersForCustomer(deleteTarget).length}) and payment
+              records will remain safely preserved.
             </p>
           </div>
         )}

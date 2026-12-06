@@ -1,0 +1,303 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Categories — GiftKart Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-green': '#10A875',
+        'deep-green': '#087A55',
+        'dark-green': '#075B43',
+        'light-mint': '#E8F7F0',
+        'soft-bg': '#F5F8F7',
+        'brand-white': '#FFFFFF',
+        'border-mint': '#E1EAE5',
+        'success': '#087A55',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7F0',
+        'on-success-container': '#075B43',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#087A55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8F7F0',
+        'light-on-primary-container': '#075B43',
+        'light-secondary': '#087A55',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8F7F0',
+        'light-on-secondary-container': '#075B43',
+        'light-tertiary': '#1D4ED8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DBEAFE',
+        'light-on-tertiary-container': '#1E3A8A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F5F8F7',
+        'light-on-background': '#172B25',
+        'light-surface': '#F5F8F7',
+        'light-surface-dim': '#E1EAE5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F6F3',
+        'light-surface-container': '#E8F7F0',
+        'light-surface-container-high': '#E1EAE5',
+        'light-surface-container-highest': '#D5E3DC',
+        'light-on-surface': '#172B25',
+        'light-surface-variant': '#E1EAE5',
+        'light-on-surface-variant': '#4A5C56',
+        'light-outline': '#71817A',
+        'light-outline-variant': '#E1EAE5',
+        'light-inverse-surface': '#172B25',
+        'light-inverse-on-surface': '#F5F8F7',
+        'light-inverse-primary': '#6EE7B7',
+        'light-shadow': '#075B43',
+        'light-scrim': '#075B43',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Mulish"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>.lucide { stroke-width: 1.85; }</style>
+</head>
+<body class="min-h-[884px] bg-light-surface text-light-on-surface font-body antialiased" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] flex flex-col max-w-3xl mx-auto bg-light-surface relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest/85 backdrop-blur-md border-b border-light-outline-variant text-light-on-surface px-gutter-lg py-gutter-md flex items-center justify-between">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../admin-dashboard/AdminDashboard.html" aria-label="Back to dashboard" class="p-1.5 rounded-md hover:bg-light-primary-container text-light-on-surface">
+          <i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i>
+        </a>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg">Category Management</h1>
+      </div>
+      <a href="../payments-settings/PaymentsAndSettings.html" aria-label="Admin profile" class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-md shadow-sm">A</a>
+    </header>
+
+    <main class="flex-1 px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md">
+      <div id="catToast" class="hidden rounded-md px-gutter-md py-gutter-sm font-body text-body-sm"></div>
+
+      <section id="categoriesList" class="flex flex-col gap-gutter-sm"></section>
+
+      <button id="addCatBtn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md text-light-on-primary shadow-sm font-label text-label-lg bg-light-primary shadow-md shadow-light-primary/20 hover:bg-dark-green active:scale-[0.98] transition-all duration-state-change">
+        <i data-lucide="plus" class="w-5 h-5" aria-hidden="true"></i>
+        <span>Add Category</span>
+      </button>
+    </main>
+
+    <!-- Category Modal -->
+    <div id="catModal" class="hidden fixed inset-0 z-50 bg-light-scrim/50 flex items-end sm:items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
+      <div class="w-full max-w-md bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
+        <h2 id="catModalTitle" class="font-title text-title-lg text-light-on-surface">Add Category</h2>
+        <form id="catForm" class="flex flex-col gap-gutter-sm">
+          <input id="catName" type="text" placeholder="Category Name" required class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+          <select id="catIcon" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md">
+            <option value="gift">Gift Icon</option>
+            <option value="frame">Photo Frame Icon</option>
+            <option value="coffee">Mug Icon</option>
+            <option value="shirt">T-Shirt Icon</option>
+            <option value="home">Home Decor Icon</option>
+          </select>
+          <div class="flex justify-end gap-gutter-sm pt-gutter-xs">
+            <button id="cancelCatBtn" type="button" class="px-gutter-lg py-gutter-sm rounded-md border border-light-outline-variant font-label text-label-md">Cancel</button>
+            <button type="submit" class="px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-md">Save Category</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <nav aria-label="Primary navigation" class="fixed bottom-3 left-3 right-3 z-30 max-w-3xl mx-auto rounded-full bg-light-surface-container-lowest/90 backdrop-blur-md border border-light-outline-variant shadow-lg px-gutter-sm py-1.5 grid grid-cols-5 items-center">
+      <a href="../admin-dashboard/AdminDashboard.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="layout-dashboard" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Dashboard</span>
+      </a>
+      <a href="../all-orders/AllOrders.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="receipt" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Orders</span>
+      </a>
+      <a href="../products-management/Products.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="package" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Products</span>
+      </a>
+      <a href="../reviews-management/ReviewsManagement.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="star" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Reviews</span>
+      </a>
+      <a href="../payments-settings/PaymentsAndSettings.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full bg-light-primary-container text-light-primary transition-colors duration-state-change">
+        <i data-lucide="layout-grid" class="w-5 h-5 fill-current" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">More</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      let categories = [
+        { id: 1, name: 'All Gifts', count: 56, icon: 'gift', active: true },
+        { id: 2, name: 'Photo Frame', count: 12, icon: 'frame', active: true },
+        { id: 3, name: 'Coffee Mugs', count: 18, icon: 'coffee', active: true },
+        { id: 4, name: 'T-Shirt Prints', count: 14, icon: 'shirt', active: true },
+        { id: 5, name: 'Home Decor', count: 10, icon: 'home', active: true },
+        { id: 6, name: 'Seasonal Drops', count: 0, icon: 'heart', active: false }
+      ];
+      let editingId = null;
+      const listEl = document.getElementById('categoriesList');
+      const modal = document.getElementById('catModal');
+      const toast = document.getElementById('catToast');
+
+      function showToast(msg, isErr) {
+        toast.textContent = msg;
+        toast.className = isErr
+          ? 'rounded-md bg-light-error-container text-light-on-error-container px-gutter-md py-gutter-sm font-body text-body-sm'
+          : 'rounded-md bg-success-container text-on-success-container px-gutter-md py-gutter-sm font-body text-body-sm';
+        toast.classList.remove('hidden');
+        setTimeout(function () { toast.classList.add('hidden'); }, 3000);
+      }
+
+      function render() {
+        listEl.innerHTML = categories.map(function (c) {
+          return '<article class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-light-outline-variant/60 shadow-sm flex items-center justify-between gap-gutter-md">' +
+            '<div class="flex items-center gap-gutter-md min-w-0">' +
+              '<i data-lucide="' + c.icon + '" class="w-5 h-5 text-light-primary shrink-0" aria-hidden="true"></i>' +
+              '<div class="min-w-0">' +
+                '<h2 class="font-title text-title-md text-light-on-surface truncate">' + c.name + ' <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">(' + c.count + ')</span></h2>' +
+                '<span class="font-label text-label-sm ' + (c.active ? 'text-success' : 'text-light-on-surface-variant') + '">' + (c.active ? 'Active on Store' : 'Disabled') + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<button type="button" data-toggle="' + c.id + '" aria-label="Toggle category" class="p-1.5 rounded-md text-light-primary hover:bg-light-primary-container/50 transition-colors"><i data-lucide="' + (c.active ? 'toggle-right' : 'toggle-left') + '" class="w-4 h-4"></i></button>' +
+              '<button type="button" data-edit="' + c.id + '" aria-label="Edit category" class="p-1.5 rounded-md border border-light-primary/40 text-light-primary hover:bg-light-primary-container/50 transition-colors"><i data-lucide="pencil" class="w-4 h-4"></i></button>' +
+              '<button type="button" data-del="' + c.id + '" aria-label="Delete category" class="p-1.5 rounded-md border border-light-error text-light-error hover:bg-light-error-container/50 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' +
+            '</div>' +
+          '</article>';
+        }).join('');
+
+        listEl.querySelectorAll('[data-toggle]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const c = categories.find(function (x) { return x.id === Number(b.getAttribute('data-toggle')); });
+            c.active = !c.active;
+            render(); if (window.lucide) lucide.createIcons();
+            showToast(c.name + (c.active ? ' enabled' : ' disabled') + ' on GiftKart website.');
+          });
+        });
+        listEl.querySelectorAll('[data-edit]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            editingId = Number(b.getAttribute('data-edit'));
+            const c = categories.find(function (x) { return x.id === editingId; });
+            document.getElementById('catModalTitle').textContent = 'Edit Category';
+            document.getElementById('catName').value = c.name;
+            document.getElementById('catIcon').value = c.icon;
+            modal.classList.remove('hidden');
+          });
+        });
+        listEl.querySelectorAll('[data-del]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const c = categories.find(function (x) { return x.id === Number(b.getAttribute('data-del')); });
+            if (c.count > 0) {
+              showToast('Cannot delete "' + c.name + '" while ' + c.count + ' products are linked to it.', true);
+              return;
+            }
+            categories = categories.filter(function (x) { return x.id !== c.id; });
+            render(); if (window.lucide) lucide.createIcons();
+            showToast('Category "' + c.name + '" deleted.');
+          });
+        });
+      }
+
+      document.getElementById('addCatBtn').addEventListener('click', function () {
+        editingId = null;
+        document.getElementById('catModalTitle').textContent = 'Add Category';
+        document.getElementById('catForm').reset();
+        modal.classList.remove('hidden');
+      });
+      document.getElementById('cancelCatBtn').addEventListener('click', function () { modal.classList.add('hidden'); });
+      document.getElementById('catForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = document.getElementById('catName').value.trim();
+        const icon = document.getElementById('catIcon').value;
+        if (editingId) {
+          const c = categories.find(function (x) { return x.id === editingId; });
+          c.name = name; c.icon = icon;
+          showToast('Category updated on live website.');
+        } else {
+          categories.push({ id: Date.now(), name: name, count: 0, icon: icon, active: true });
+          showToast('New category added to live website.');
+        }
+        modal.classList.add('hidden');
+        render(); if (window.lucide) lucide.createIcons();
+      });
+      render(); if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+  <script>if (window.lucide) lucide.createIcons();</script>
+
+
+</body></html>

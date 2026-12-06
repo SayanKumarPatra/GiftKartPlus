@@ -40,7 +40,9 @@ export function AdminCategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [reassignTargetId, setReassignTargetId] = useState<string>('');
-  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(
+    null
+  );
 
   const sortedCategories = useMemo(
     () => [...categories].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -75,9 +77,7 @@ export function AdminCategoriesPage() {
     setImageInput(cat.imageUrl || '');
     setOrderInput(String(cat.sortOrder));
     setActiveInput(cat.isActive);
-    setAssignedProductIds(
-      products.filter((p) => p.categoryId === cat.id).map((p) => p.id)
-    );
+    setAssignedProductIds(products.filter((p) => p.categoryId === cat.id).map((p) => p.id));
     setEditorOpen(true);
   }
 
@@ -189,10 +189,7 @@ export function AdminCategoriesPage() {
 
       const savedCategory = await services.catalog.saveCategory(categoryPayload);
 
-      if (
-        savedCategory.id !== ALL_GIFTS_CATEGORY_ID &&
-        assignedProductIds.length > 0
-      ) {
+      if (savedCategory.id !== ALL_GIFTS_CATEGORY_ID && assignedProductIds.length > 0) {
         await services.catalog.assignProductsToCategory(
           savedCategory.id,
           assignedProductIds
@@ -293,7 +290,7 @@ export function AdminCategoriesPage() {
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -301,13 +298,13 @@ export function AdminCategoriesPage() {
       />
 
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <p className="text-[12px] font-semibold text-[#685782]">
+        <p className="text-[12px] font-bold text-[#4A5C56]">
           {sortedCategories.length} Storefront Categories
         </p>
         <button
           type="button"
           onClick={openNewCategory}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-transform active:scale-95"
+          className="inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#087A55] px-3.5 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
         >
           <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
           <span>Add Category</span>
@@ -321,14 +318,14 @@ export function AdminCategoriesPage() {
           return (
             <div
               key={cat.id}
-              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3 py-2.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
             >
               <button
                 type="button"
                 onClick={() => openCategoryEditor(cat)}
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EFE3FF] bg-[#FAF6FF]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                   {cat.imageUrl ? (
                     <img
                       src={cat.imageUrl}
@@ -336,21 +333,21 @@ export function AdminCategoriesPage() {
                       className="h-full w-full object-contain p-0.5"
                     />
                   ) : (
-                    <Layers className="h-4.5 w-4.5 text-[#6A11CB]" />
+                    <Layers className="h-4.5 w-4.5 text-[#087A55]" />
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13.5px] font-extrabold text-[#1E1035]">
+                    <span className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                       {cat.name}
                     </span>
                     {!cat.isActive && (
-                      <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[9.5px] font-bold text-neutral-500">
+                      <span className="rounded-full bg-[#F0F6F3] px-1.5 py-0.5 text-[9.5px] font-bold text-[#71817A]">
                         Hidden
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] font-medium text-[#75648E]">
+                  <p className="text-[11px] font-medium text-[#71817A]">
                     #{cat.sortOrder} · {count} {count === 1 ? 'product' : 'products'}
                   </p>
                 </div>
@@ -371,7 +368,7 @@ export function AdminCategoriesPage() {
                   disabled={idx === 0}
                   onClick={() => void handleQuickReorder(idx, -1)}
                   aria-label={`Move ${cat.name} up`}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E5D5FA] bg-[#FAF6FF] text-[#6A11CB] disabled:opacity-35"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:bg-[#E8F7F0] disabled:opacity-35"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
@@ -380,7 +377,7 @@ export function AdminCategoriesPage() {
                   disabled={idx === sortedCategories.length - 1}
                   onClick={() => void handleQuickReorder(idx, 1)}
                   aria-label={`Move ${cat.name} down`}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E5D5FA] bg-[#FAF6FF] text-[#6A11CB] disabled:opacity-35"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:bg-[#E8F7F0] disabled:opacity-35"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
@@ -389,7 +386,7 @@ export function AdminCategoriesPage() {
                     type="button"
                     onClick={() => openDeletePrompt(cat)}
                     aria-label={`Delete ${cat.name}`}
-                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#FF4D8D]/30 bg-[#FFF0F6] text-[#C81E68] hover:bg-[#FFE2EE]"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -398,7 +395,7 @@ export function AdminCategoriesPage() {
                   type="button"
                   onClick={() => openCategoryEditor(cat)}
                   aria-label={`Edit ${cat.name}`}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#6A11CB] hover:bg-[#F5ECFF]"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#087A55] hover:bg-[#E8F7F0]"
                 >
                   <ChevronRight className="h-4.5 w-4.5" />
                 </button>
@@ -408,17 +405,17 @@ export function AdminCategoriesPage() {
         })}
       </div>
 
-      {/* Prominent Bottom Add New Category CTA */}
+      {/* Bottom Add New Category CTA */}
       <button
         type="button"
         onClick={openNewCategory}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#7E1DE0] to-[#A624C2] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.5)] transition-transform active:scale-[0.98]"
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
       >
         <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
         <span>Add New Category</span>
       </button>
 
-      {/* Always-Visible Sticky-Footer Add / Edit Category Sheet */}
+      {/* Add / Edit Category Sheet */}
       <AdminSheetModal
         open={editorOpen}
         title={editing ? 'Edit Category' : 'Add New Category'}
@@ -439,7 +436,7 @@ export function AdminCategoriesPage() {
                 setEditorOpen(false);
                 setEditing(null);
               }}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#DFCEF7] bg-white text-xs font-bold text-[#4A3860]"
+              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -447,15 +444,15 @@ export function AdminCategoriesPage() {
               type="button"
               disabled={saving || uploading}
               onClick={() => void handleSaveCategory()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] text-xs font-extrabold text-white shadow-sm disabled:opacity-60"
+              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>
                 {saving
                   ? 'Saving...'
                   : editing
-                    ? 'Save Category'
-                    : 'Create Category'}
+                  ? 'Save Category'
+                  : 'Create Category'}
               </span>
             </button>
           </div>
@@ -464,7 +461,7 @@ export function AdminCategoriesPage() {
         <form onSubmit={handleSaveCategory} noValidate className="space-y-3">
           {/* Category Image */}
           <div>
-            <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+            <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
               Category Image / Icon
             </label>
             <div className="flex items-center gap-2.5">
@@ -472,7 +469,7 @@ export function AdminCategoriesPage() {
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-[#D6C1F5] bg-[#FAF6FF]"
+                className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-[#A7D4BF] bg-[#F5F8F7]"
               >
                 {imageInput ? (
                   <img
@@ -481,7 +478,7 @@ export function AdminCategoriesPage() {
                     className="h-full w-full object-contain p-1"
                   />
                 ) : (
-                  <Layers className="h-5 w-5 text-[#9B8AB4]" />
+                  <Layers className="h-5 w-5 text-[#71817A]" />
                 )}
               </button>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -496,15 +493,15 @@ export function AdminCategoriesPage() {
                   type="button"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-8 w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-[#6A11CB]/30 bg-[#F5ECFF] px-3 text-[11.5px] font-bold text-[#6A11CB]"
+                  className="inline-flex h-8 w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55]"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {uploading
                       ? 'Compressing...'
                       : imageInput
-                        ? 'Change Image'
-                        : 'Upload Image'}
+                      ? 'Change Image'
+                      : 'Upload Image'}
                   </span>
                 </button>
                 <input
@@ -512,7 +509,7 @@ export function AdminCategoriesPage() {
                   value={imageInput.startsWith('data:') ? '' : imageInput}
                   onChange={(e) => setImageInput(e.target.value)}
                   placeholder="Or paste image URL..."
-                  className="h-8 w-full rounded-lg border border-[#DFCEF7] bg-[#FAF8FF] px-2.5 text-[11.5px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className="h-8 w-full rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 text-[11.5px] text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -520,7 +517,7 @@ export function AdminCategoriesPage() {
 
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2">
-              <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+              <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                 Category Name *
               </label>
               <input
@@ -528,11 +525,11 @@ export function AdminCategoriesPage() {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="e.g. Chocolate Hampers"
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] font-medium text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+              <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                 Order
               </label>
               <input
@@ -542,13 +539,13 @@ export function AdminCategoriesPage() {
                 max={999}
                 value={orderInput}
                 onChange={(e) => setOrderInput(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] font-medium text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+            <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
               Short Description (Optional)
             </label>
             <input
@@ -556,13 +553,13 @@ export function AdminCategoriesPage() {
               value={descriptionInput}
               onChange={(e) => setDescriptionInput(e.target.value)}
               placeholder="Brief subtitle for this gift category"
-              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
           {!isAllGifts && (
-            <div className="flex items-center justify-between rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2.5">
-              <span className="text-xs font-bold text-[#1E1035]">
+            <div className="flex items-center justify-between rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
+              <span className="text-xs font-bold text-[#172B25]">
                 Visible on Storefront
               </span>
               <AdminToggleSwitch
@@ -575,12 +572,12 @@ export function AdminCategoriesPage() {
 
           {/* Assign Products to Category */}
           {!isAllGifts && (
-            <div className="rounded-xl border border-[#EFE3FF] bg-[#FAF8FF] p-3">
-              <p className="text-xs font-extrabold text-[#1E1035]">
+            <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
+              <p className="text-xs font-extrabold text-[#172B25]">
                 Assign Products to {nameInput.trim() || 'This Category'}
               </p>
               {products.length === 0 ? (
-                <p className="mt-1 text-[11.5px] text-[#75648E]">
+                <p className="mt-1 text-[11.5px] text-[#71817A]">
                   No products added yet. You can assign products later when adding items.
                 </p>
               ) : (
@@ -594,16 +591,16 @@ export function AdminCategoriesPage() {
                         onClick={() => toggleProductAssignment(p.id)}
                         className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors ${
                           checked
-                            ? 'border-[#6A11CB] bg-white font-bold text-[#6A11CB]'
-                            : 'border-[#EAE0FA] bg-white/70 font-medium text-[#4A3860]'
+                            ? 'border-[#087A55] bg-white font-bold text-[#087A55]'
+                            : 'border-[#E1EAE5] bg-white/80 font-medium text-[#4A5C56]'
                         }`}
                       >
                         <span className="truncate">{p.name}</span>
                         <span
                           className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border ${
                             checked
-                              ? 'border-[#6A11CB] bg-[#6A11CB] text-white'
-                              : 'border-[#CFC1E5] bg-white'
+                              ? 'border-[#087A55] bg-[#087A55] text-white'
+                              : 'border-[#CBE4D8] bg-white'
                           }`}
                         >
                           {checked && <Check className="h-3 w-3" />}
@@ -627,22 +624,24 @@ export function AdminCategoriesPage() {
             : `"${deleteTarget?.name ?? ''}" will be removed from both desktop and mobile storefronts.`
         }
         confirmLabel={deleteLinkedCount > 0 ? 'Reassign & Delete' : 'Delete'}
+        danger
         onConfirm={() => void confirmDeleteCategory()}
         onCancel={() => setDeleteTarget(null)}
       >
         {deleteLinkedCount > 0 && (
-          <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] p-3">
+          <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
             <label
               htmlFor="reassign-category-select"
-              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
             >
-              Move {deleteLinkedCount} {deleteLinkedCount === 1 ? 'product' : 'products'} to:
+              Move {deleteLinkedCount}{' '}
+              {deleteLinkedCount === 1 ? 'product' : 'products'} to:
             </label>
             <select
               id="reassign-category-select"
               value={reassignTargetId}
               onChange={(e) => setReassignTargetId(e.target.value)}
-              className="h-9 w-full rounded-lg border border-[#DFCEF7] bg-white px-2.5 text-xs font-semibold text-[#1E1035] focus:border-[#6A11CB] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-[#E1EAE5] bg-white px-2.5 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
             >
               {reassignOptions.map((cat) => (
                 <option key={cat.id} value={cat.id}>

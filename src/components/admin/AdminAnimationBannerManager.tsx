@@ -71,22 +71,22 @@ function statusMeta(status: MobileAnimationBanner['status']): {
     case 'PUBLISHED':
       return {
         label: 'Active / Published',
-        classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        classes: 'bg-[#E8F7F0] text-[#075B43] border-[#CBE4D8]',
       };
     case 'BACKUP':
       return {
         label: 'Backup (Rollback Ready)',
-        classes: 'bg-[#F5ECFF] text-[#6A11CB] border-[#DFC7FA]',
+        classes: 'bg-[#DBEAFE] text-[#1E3A8A] border-[#BFDBFE]',
       };
     case 'DISABLED':
       return {
         label: 'Disabled',
-        classes: 'bg-amber-50 text-amber-800 border-amber-200',
+        classes: 'bg-[#FEF3C7] text-[#78350F] border-[#FDE68A]',
       };
     default:
       return {
         label: 'Draft',
-        classes: 'bg-slate-100 text-slate-700 border-slate-200',
+        classes: 'bg-[#F0F6F3] text-[#4A5C56] border-[#E1EAE5]',
       };
   }
 }
@@ -101,7 +101,7 @@ function MobileFramePreview({
   onMediaStatusChange?: (status: 'loading' | 'ready' | 'error') => void;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#DFCEF7] bg-white shadow-sm">
+    <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-sm">
       <div className="relative w-full overflow-hidden bg-transparent text-[#1E1B3A]">
         <MobileAnimatedHero
           preview
@@ -110,9 +110,8 @@ function MobileFramePreview({
           ignoreReducedMotion
         />
 
-        {/* Overlaid Header (Menu, Transparent Logo, Bell, Cart) + Location + Search */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
-          <div className="flex items-center justify-between px-2.5 pt-2 pb-1">
+          <div className="flex items-center justify-between px-2.5 pb-1 pt-2">
             <div className="flex items-center gap-1.5">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 text-[#1E1B3A] shadow-xs ring-1 ring-white/55 backdrop-blur-md">
                 <Menu className="h-3.5 w-3.5" />
@@ -145,11 +144,9 @@ function MobileFramePreview({
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[#F4ECFF] bg-white px-3 py-2">
-        <span className="text-[10px] font-extrabold text-[#1E1035]">
-          Shop by Category
-        </span>
-        <span className="text-[9.5px] font-semibold text-[#6A11CB]">{caption}</span>
+      <div className="flex items-center justify-between border-t border-[#EDF3F0] bg-white px-3 py-2">
+        <span className="text-[10px] font-extrabold text-[#172B25]">Shop by Category</span>
+        <span className="text-[9.5px] font-semibold text-[#087A55]">{caption}</span>
       </div>
     </div>
   );
@@ -175,20 +172,20 @@ export function AdminAnimationBannerManager({
   const [maxSizeDraftMb, setMaxSizeDraftMb] = useState<number>(configuredMaxSizeMb);
   const [savingMaxSize, setSavingMaxSize] = useState(false);
 
-  // Staged upload & mandatory preview state
   const [isDragging, setIsDragging] = useState(false);
   const [validatingFile, setValidatingFile] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [stagedFile, setStagedFile] = useState<ValidatedAnimationFile | null>(null);
   const [stagedObjectUrl, setStagedObjectUrl] = useState<string | null>(null);
   const [stagedPosterUrl, setStagedPosterUrl] = useState<string | null>(null);
-  const [previewStatus, setPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [previewStatus, setPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
+    'idle'
+  );
 
-  // Upload/publish progress state
   const [publishing, setPublishing] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<MobileAnimationUploadProgress | null>(null);
+  const [uploadProgress, setUploadProgress] =
+    useState<MobileAnimationUploadProgress | null>(null);
 
-  // Action confirmation modals
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
   const [disableTarget, setDisableTarget] = useState<MobileAnimationBanner | null>(null);
   const [removeTarget, setRemoveTarget] = useState<MobileAnimationBanner | null>(null);
@@ -200,7 +197,6 @@ export function AdminAnimationBannerManager({
     setMaxSizeDraftMb(configuredMaxSizeMb);
   }, [configuredMaxSizeMb]);
 
-  // Revoke local object URLs cleanly whenever staged file changes or component unmounts
   useEffect(() => {
     return () => {
       if (stagedObjectUrl) URL.revokeObjectURL(stagedObjectUrl);
@@ -265,9 +261,7 @@ export function AdminAnimationBannerManager({
       const result = await validateAnimationUploadFile(file, configuredMaxSizeMb);
       if (!result.valid || !result.data) {
         clearStagedSelection();
-        setValidationError(
-          result.error || 'Selected file failed animation validation.'
-        );
+        setValidationError(result.error || 'Selected file failed animation validation.');
         return;
       }
 
@@ -453,23 +447,23 @@ export function AdminAnimationBannerManager({
   return (
     <section
       aria-labelledby="admin-dynamic-animation-heading"
-      className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_10px_26px_-14px_rgba(106,17,203,0.22)] lg:p-4"
+      className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)] lg:p-4"
     >
       {/* Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-[#F2E9FF] pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-[#EDF3F0] pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="admin-dynamic-animation-heading"
-              className="text-[15px] font-extrabold text-[#1E1035]"
+              className="text-[15px] font-extrabold text-[#172B25]"
             >
-              Dynamic Animation Banner Upload &amp; Management
+              Dynamic 3D Animation Banner Upload &amp; Management
             </h2>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                 activeMode === 'ANIMATED_HERO'
-                  ? 'border-[#DFC7FA] bg-[#F5ECFF] text-[#6A11CB]'
-                  : 'border-slate-200 bg-slate-50 text-slate-600'
+                  ? 'border-[#CBE4D8] bg-[#E8F7F0] text-[#075B43]'
+                  : 'border-[#E1EAE5] bg-[#F5F8F7] text-[#4A5C56]'
               }`}
             >
               <Film className="h-3 w-3" />
@@ -478,19 +472,17 @@ export function AdminAnimationBannerManager({
                 : 'Sliding Mode Active (Upload Ready)'}
             </span>
           </div>
-          <p className="mt-0.5 text-[11.5px] text-[#685782]">
-            Upload MP4, WebM, GIF, PNG, or WebP for the Mobile Homepage animation area. Previous
-            active animations stay live until replaced and are kept as rollback backups.
+          <p className="mt-0.5 text-[11.5px] text-[#4A5C56]">
+            Upload MP4, WebM, GIF, PNG, or WebP for the Mobile Homepage animation area.
+            Previous active animations stay live until replaced and are kept as rollback
+            backups.
           </p>
         </div>
 
-        {/* Configurable Max Size Selector (Default 10 MB) */}
-        <div className="flex items-center gap-2 rounded-xl border border-[#E6D6FA] bg-[#FAF6FF] px-2.5 py-1.5">
-          <Sliders className="h-3.5 w-3.5 text-[#6A11CB]" />
-          <label
-            htmlFor="admin-anim-max-mb"
-            className="text-[11px] font-bold text-[#4A3860]"
-          >
+        {/* Configurable Max Size Selector */}
+        <div className="flex items-center gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 py-1.5">
+          <Sliders className="h-3.5 w-3.5 text-[#087A55]" />
+          <label htmlFor="admin-anim-max-mb" className="text-[11px] font-bold text-[#4A5C56]">
             Max Size:
           </label>
           <select
@@ -498,7 +490,7 @@ export function AdminAnimationBannerManager({
             value={maxSizeDraftMb}
             disabled={savingMaxSize}
             onChange={(e) => void handleSaveMaxSizeMb(Number(e.target.value))}
-            className="cursor-pointer rounded-lg border border-[#DCC6F7] bg-white px-2 py-1 text-[11px] font-extrabold text-[#6A11CB] focus:border-[#6A11CB] focus:outline-none disabled:opacity-60"
+            className="cursor-pointer rounded-lg border border-[#CBE4D8] bg-white px-2 py-1 text-[11px] font-extrabold text-[#087A55] focus:border-[#087A55] focus:outline-none disabled:opacity-60"
           >
             {MAX_SIZE_OPTIONS_MB.map((mb) => (
               <option key={mb} value={mb}>
@@ -513,37 +505,29 @@ export function AdminAnimationBannerManager({
       {migrationRequired && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+          className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#FCD34D] bg-[#FEF3C7] p-3 text-xs text-[#78350F]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
           <div className="min-w-0 space-y-1">
-            <p className="font-extrabold">
-              Supabase Setup Required Before First Upload
-            </p>
-            <p className="text-[11.5px] leading-relaxed text-amber-900">
-              Run the additive migration file{' '}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] font-bold">
-                supabase/migrations/003_mobile_animation_banners.sql
-              </code>{' '}
-              once in your Supabase SQL Editor. It safely creates the{' '}
-              <strong>mobile_animation_banners</strong> table,{' '}
-              <strong>giftkart-hero-animations</strong> Storage bucket, RLS policies, and
-              atomic publish/rollback functions without touching any existing tables.
+            <p className="font-extrabold">Supabase Setup Required Before First Upload</p>
+            <p className="text-[11.5px] leading-relaxed">
+              Ensure the existing animation storage bucket &amp; table are active in your
+              Supabase project before uploading new animations.
             </p>
           </div>
         </div>
       )}
 
-      {/* Responsive 2-Column Desktop / Stacked Mobile Grid */}
+      {/* Responsive 2-Column Grid */}
       <div className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* LEFT COLUMN: CURRENT LIVE ANIMATION STATUS & PREVIEW */}
-        <div className="flex flex-col rounded-2xl border border-[#EFE3FF] bg-[#FCFAFF] p-3">
+        {/* LEFT COLUMN: CURRENT LIVE ANIMATION */}
+        <div className="flex flex-col rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-[13.5px] font-extrabold text-[#1E1035]">
+              <h3 className="text-[13.5px] font-extrabold text-[#172B25]">
                 Current Animation
               </h3>
-              <p className="text-[11px] text-[#685782]">
+              <p className="text-[11px] text-[#4A5C56]">
                 Live on Mobile Customer Website when Animation Banner is ON
               </p>
             </div>
@@ -557,7 +541,7 @@ export function AdminAnimationBannerManager({
                 Active
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#E2D1FA] bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E1EAE5] bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#087A55]">
                 No Upload Yet
               </span>
             )}
@@ -572,32 +556,31 @@ export function AdminAnimationBannerManager({
             }
           />
 
-          {/* Current File Metadata Grid */}
           {currentPublished ? (
-            <div className="mt-3 rounded-xl border border-[#EAE0FA] bg-white p-2.5">
+            <div className="mt-3 rounded-xl border border-[#E1EAE5] bg-white p-2.5">
               <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
                 <div className="col-span-2 min-w-0">
-                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#7E6C96]">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#71817A]">
                     File Name
                   </span>
-                  <span className="block truncate font-extrabold text-[#1E1035]">
+                  <span className="block truncate font-extrabold text-[#172B25]">
                     {currentPublished.fileName}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#7E6C96]">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#71817A]">
                     Format &amp; Size
                   </span>
-                  <span className="font-bold text-[#1E1035]">
+                  <span className="font-bold text-[#172B25]">
                     {currentPublished.fileFormat.toUpperCase()} ·{' '}
                     {formatBytes(currentPublished.fileSizeBytes)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#7E6C96]">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#71817A]">
                     Dimensions &amp; Loop
                   </span>
-                  <span className="font-bold text-[#1E1035]">
+                  <span className="font-bold text-[#172B25]">
                     {currentPublished.width && currentPublished.height
                       ? `${currentPublished.width}×${currentPublished.height}px`
                       : 'Responsive'}
@@ -607,10 +590,10 @@ export function AdminAnimationBannerManager({
                   </span>
                 </div>
                 <div className="col-span-2">
-                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#7E6C96]">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#71817A]">
                     Last Published / Updated
                   </span>
-                  <span className="font-semibold text-[#4A3860]">
+                  <span className="font-semibold text-[#4A5C56]">
                     {formatDateTime(
                       currentPublished.publishedAt || currentPublished.updatedAt
                     )}
@@ -618,13 +601,12 @@ export function AdminAnimationBannerManager({
                 </div>
               </div>
 
-              {/* Active Animation Controls */}
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F2E9FF] pt-2.5">
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#EDF3F0] pt-2.5">
                 <button
                   type="button"
                   disabled={publishing || busyActionId === currentPublished.id}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-transform active:scale-95 disabled:opacity-50"
+                  className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95 disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>Replace Animation</span>
@@ -633,7 +615,7 @@ export function AdminAnimationBannerManager({
                   type="button"
                   disabled={publishing || busyActionId === currentPublished.id}
                   onClick={() => setDisableTarget(currentPublished)}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-[11.5px] font-bold text-amber-800 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FCD34D] bg-[#FEF3C7] px-3 text-[11.5px] font-bold text-[#78350F] transition-colors hover:bg-[#FDE68A] disabled:opacity-50"
                 >
                   <PauseCircle className="h-3.5 w-3.5" />
                   <span>Disable</span>
@@ -643,7 +625,7 @@ export function AdminAnimationBannerManager({
                   disabled={publishing || busyActionId === currentPublished.id}
                   onClick={() => setRemoveTarget(currentPublished)}
                   aria-label="Remove current animation"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] px-3 text-[11.5px] font-bold text-[#C81E68] transition-colors hover:bg-[#FFE2EE] disabled:opacity-50"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2] disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Remove</span>
@@ -651,20 +633,20 @@ export function AdminAnimationBannerManager({
               </div>
             </div>
           ) : (
-            <div className="mt-3 rounded-xl border border-dashed border-[#DCC6F7] bg-white p-3 text-center">
-              <p className="text-[12px] font-bold text-[#2B0B4E]">
+            <div className="mt-3 rounded-xl border border-dashed border-[#A7D4BF] bg-white p-3 text-center">
+              <p className="text-[12px] font-bold text-[#172B25]">
                 No custom animation uploaded yet
               </p>
-              <p className="mt-0.5 text-[11px] text-[#685782]">
-                Upload an MP4, WebM, GIF, PNG, or WebP animation. The container stays completely
-                transparent and collapses with zero blank space when empty.
+              <p className="mt-0.5 text-[11px] text-[#4A5C56]">
+                Upload an MP4, WebM, GIF, PNG, or WebP animation. The container stays
+                completely transparent and collapses with zero blank space when empty.
               </p>
               {latestBackup && (
                 <button
                   type="button"
                   disabled={busyActionId === latestBackup.id}
                   onClick={() => setRollbackTarget(latestBackup)}
-                  className="mt-2.5 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#6A11CB]/30 bg-[#F5ECFF] px-3 text-[11.5px] font-extrabold text-[#6A11CB]"
+                  className="mt-2.5 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-extrabold text-[#087A55]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Restore Last Backup ({latestBackup.fileName})</span>
@@ -675,17 +657,17 @@ export function AdminAnimationBannerManager({
         </div>
 
         {/* RIGHT COLUMN: UPLOAD / REPLACE + MANDATORY PREVIEW + SAFE PUBLISH */}
-        <div className="flex flex-col rounded-2xl border border-[#EFE3FF] bg-[#FCFAFF] p-3">
+        <div className="flex flex-col rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-[13.5px] font-extrabold text-[#1E1035]">
+              <h3 className="text-[13.5px] font-extrabold text-[#172B25]">
                 {currentPublished ? 'Replace / Upload New Animation' : 'Upload New Animation'}
               </h3>
-              <p className="text-[11px] text-[#685782]">
+              <p className="text-[11px] text-[#4A5C56]">
                 Primary: MP4, WebM · Optional: GIF, PNG, WebP · Max {configuredMaxSizeMb} MB
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#6A11CB] ring-1 ring-[#E6D6FA]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#087A55] ring-1 ring-[#CBE4D8]">
               <ShieldCheck className="h-3 w-3" />
               Verified Upload
             </span>
@@ -699,26 +681,24 @@ export function AdminAnimationBannerManager({
             className="hidden"
           />
 
-          {/* Validation Error Banner */}
           {validationError && (
             <div
               role="alert"
-              className="mb-2.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11.5px] font-semibold text-rose-800"
+              className="mb-2.5 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-2.5 text-[11.5px] font-semibold text-[#991B1B]"
             >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#BA1A1A]" />
               <div className="min-w-0 flex-1">{validationError}</div>
               <button
                 type="button"
                 onClick={() => setValidationError(null)}
                 aria-label="Dismiss validation error"
-                className="shrink-0 cursor-pointer text-rose-500 hover:text-rose-700"
+                className="shrink-0 cursor-pointer text-[#BA1A1A] hover:opacity-75"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          {/* Drag & Drop + Mobile File Picker Zone (shown when no staged file yet) */}
           {!stagedFile ? (
             <div
               onDragOver={(e) => {
@@ -729,20 +709,20 @@ export function AdminAnimationBannerManager({
               onDrop={handleDrop}
               className={`flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
                 isDragging
-                  ? 'border-[#6A11CB] bg-[#F3E8FF]'
-                  : 'border-[#D4BCF5] bg-white hover:border-[#6A11CB]'
+                  ? 'border-[#087A55] bg-[#E8F7F0]'
+                  : 'border-[#A7D4BF] bg-white hover:border-[#087A55]'
               }`}
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6A11CB] to-[#FF4D8D] text-white shadow-sm">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#087A55] text-white shadow-sm">
                 <UploadCloud className="h-6 w-6" />
               </span>
 
-              <p className="mt-3 text-[13px] font-extrabold text-[#1E1035]">
+              <p className="mt-3 text-[13px] font-extrabold text-[#172B25]">
                 {validatingFile
                   ? 'Inspecting format, codec & dimensions...'
                   : 'Drag & drop animation here'}
               </p>
-              <p className="mt-1 max-w-[280px] text-[11px] leading-relaxed text-[#685782]">
+              <p className="mt-1 max-w-[280px] text-[11px] leading-relaxed text-[#4A5C56]">
                 Inspects real file format, MIME type, video codec, dimensions, duration &amp;
                 size (up to {configuredMaxSizeMb} MB).
               </p>
@@ -751,60 +731,59 @@ export function AdminAnimationBannerManager({
                 type="button"
                 disabled={validatingFile || publishing}
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-3.5 inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] px-5 text-xs font-extrabold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-55"
+                className="mt-3.5 inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087A55] px-5 text-xs font-extrabold text-white shadow-sm transition-all hover:bg-[#075B43] active:scale-95 disabled:opacity-55"
               >
                 <FileVideo className="h-4 w-4" />
                 <span>{validatingFile ? 'Validating...' : 'Choose File'}</span>
               </button>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold text-[#685782]">
-                <span className="rounded-md bg-[#F5ECFF] px-2 py-0.5 text-[#6A11CB]">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold text-[#4A5C56]">
+                <span className="rounded-md bg-[#E8F7F0] px-2 py-0.5 text-[#075B43]">
                   MP4 (H.264)
                 </span>
-                <span className="rounded-md bg-[#F5ECFF] px-2 py-0.5 text-[#6A11CB]">
+                <span className="rounded-md bg-[#E8F7F0] px-2 py-0.5 text-[#075B43]">
                   WebM (VP9)
                 </span>
-                <span className="rounded-md bg-[#F8F5FC] px-2 py-0.5">GIF</span>
-                <span className="rounded-md bg-[#F8F5FC] px-2 py-0.5">PNG</span>
-                <span className="rounded-md bg-[#F8F5FC] px-2 py-0.5">WebP</span>
+                <span className="rounded-md bg-[#F0F6F3] px-2 py-0.5">GIF</span>
+                <span className="rounded-md bg-[#F0F6F3] px-2 py-0.5">PNG</span>
+                <span className="rounded-md bg-[#F0F6F3] px-2 py-0.5">WebP</span>
               </div>
-              <div className="mt-3 w-full max-w-[300px] rounded-xl border border-[#EAE0FA] bg-[#FAF6FF] px-3 py-2 text-left text-[10.5px] text-[#4A3860]">
-                <p className="font-extrabold text-[#1E1035]">
+              <div className="mt-3 w-full max-w-[300px] rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-left text-[10.5px] text-[#4A5C56]">
+                <p className="font-extrabold text-[#172B25]">
                   Recommended Canvas: 1080 × 1080 px (1:1 Square)
                 </p>
-                <p className="mt-0.5 leading-snug text-[#685782]">
-                  GIF or Alpha-transparent WebM recommended. Header, Location &amp; Search float as
-                  overlays on top — keep main artwork centered below the top overlay zone.
+                <p className="mt-0.5 leading-snug">
+                  GIF or Alpha-transparent WebM recommended. Header, Location &amp; Search
+                  float as overlays on top — keep main artwork centered below the top overlay
+                  zone.
                 </p>
               </div>
             </div>
           ) : (
-            /* Mandatory Staged Preview & Safe Publish Flow */
             <div className="flex flex-1 flex-col space-y-3">
-              {/* Mandatory Preview Status Pill */}
               <div
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11.5px] font-bold ${
                   previewStatus === 'ready'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    ? 'border-[#CBE4D8] bg-[#E8F7F0] text-[#075B43]'
                     : previewStatus === 'error'
-                      ? 'border-rose-200 bg-rose-50 text-rose-800'
-                      : 'border-[#E2D1FA] bg-white text-[#6A11CB]'
+                    ? 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                    : 'border-[#E1EAE5] bg-white text-[#087A55]'
                 }`}
               >
                 <span className="flex items-center gap-1.5">
                   {previewStatus === 'ready' ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#087A55]" />
                   ) : previewStatus === 'error' ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#BA1A1A]" />
                   ) : (
-                    <PlayCircle className="h-4 w-4 shrink-0 animate-pulse text-[#6A11CB]" />
+                    <PlayCircle className="h-4 w-4 shrink-0 animate-pulse text-[#087A55]" />
                   )}
                   <span>
                     {previewStatus === 'ready'
                       ? 'Preview Verified — Ready to Publish'
                       : previewStatus === 'error'
-                        ? 'Preview Playback Failed — Publish Blocked'
-                        : 'Verifying Live Preview Playback...'}
+                      ? 'Preview Playback Failed — Publish Blocked'
+                      : 'Verifying Live Preview Playback...'}
                   </span>
                 </span>
                 <button
@@ -817,28 +796,26 @@ export function AdminAnimationBannerManager({
                 </button>
               </div>
 
-              {/* Mandatory Live Mobile Preview Player */}
               <MobileFramePreview
                 animation={stagedPreviewMedia}
                 caption="New Upload Preview"
                 onMediaStatusChange={setPreviewStatus}
               />
 
-              {/* Validated Metadata Summary */}
-              <div className="rounded-xl border border-[#EAE0FA] bg-white p-2.5 text-[11px]">
+              <div className="rounded-xl border border-[#E1EAE5] bg-white p-2.5 text-[11px]">
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="col-span-2 truncate font-extrabold text-[#1E1035]">
+                  <div className="col-span-2 truncate font-extrabold text-[#172B25]">
                     {stagedFile.fileName}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#5D4C75]">
-                    <HardDrive className="h-3.5 w-3.5 text-[#6A11CB]" />
+                  <div className="flex items-center gap-1.5 text-[#4A5C56]">
+                    <HardDrive className="h-3.5 w-3.5 text-[#087A55]" />
                     <span className="font-bold">
                       {stagedFile.fileFormat.toUpperCase()} ·{' '}
                       {formatBytes(stagedFile.fileSizeBytes)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#5D4C75]">
-                    <Clock className="h-3.5 w-3.5 text-[#6A11CB]" />
+                  <div className="flex items-center gap-1.5 text-[#4A5C56]">
+                    <Clock className="h-3.5 w-3.5 text-[#087A55]" />
                     <span className="font-bold">
                       {stagedFile.width}×{stagedFile.height}px
                       {stagedFile.durationSeconds
@@ -849,7 +826,7 @@ export function AdminAnimationBannerManager({
                 </div>
 
                 {stagedFile.warnings.length > 0 && (
-                  <div className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-800">
+                  <div className="mt-2 rounded-lg bg-[#FEF3C7] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#78350F]">
                     {stagedFile.warnings.map((w, i) => (
                       <p key={i}>• {w}</p>
                     ))}
@@ -857,31 +834,29 @@ export function AdminAnimationBannerManager({
                 )}
               </div>
 
-              {/* Upload Progress Bar */}
               {uploadProgress && (
-                <div className="rounded-xl border border-[#DFC7FA] bg-white p-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#2B0B4E]">
+                <div className="rounded-xl border border-[#CBE4D8] bg-white p-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#172B25]">
                     <span>{uploadProgress.label}</span>
-                    <span className="tabular-nums text-[#6A11CB]">
+                    <span className="tabular-nums text-[#087A55]">
                       {uploadProgress.percent}%
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#EFE3FF]">
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E8F7F0]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] transition-all duration-200"
+                      className="h-full rounded-full bg-[#087A55] transition-all duration-200"
                       style={{ width: `${uploadProgress.percent}%` }}
                     />
                   </div>
                 </div>
               )}
 
-              {/* Staged Actions: Choose Different / Cancel / Publish & Update */}
               <div className="flex flex-wrap gap-2 pt-0.5">
                 <button
                   type="button"
                   disabled={publishing}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DFCEF7] bg-white px-3 text-xs font-bold text-[#4A3860] hover:bg-[#FAF6FF] disabled:opacity-50"
+                  className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7] disabled:opacity-50"
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
                   <span>Change File</span>
@@ -890,15 +865,15 @@ export function AdminAnimationBannerManager({
                   type="button"
                   disabled={!canPublishStaged}
                   onClick={() => setConfirmPublishOpen(true)}
-                  className="inline-flex min-h-[42px] flex-[1.6] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] via-[#7E1DE0] to-[#FF4D8D] px-4 text-xs font-extrabold text-white shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-[42px] flex-[1.6] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] px-4 text-xs font-extrabold text-white shadow-sm transition-all hover:bg-[#075B43] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>
                     {publishing
                       ? 'Publishing...'
                       : currentPublished
-                        ? 'Replace & Publish Live'
-                        : 'Publish & Update'}
+                      ? 'Replace & Publish Live'
+                      : 'Publish & Update'}
                   </span>
                 </button>
               </div>
@@ -908,15 +883,15 @@ export function AdminAnimationBannerManager({
       </div>
 
       {/* BACKUP & HISTORY (ONE-CLICK ROLLBACK) */}
-      <div className="mt-4 rounded-2xl border border-[#EFE3FF] bg-[#FCFAFF] p-3">
+      <div className="mt-4 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-[#6A11CB]" />
-            <h3 className="text-[13px] font-extrabold text-[#1E1035]">
+            <History className="h-4 w-4 text-[#087A55]" />
+            <h3 className="text-[13px] font-extrabold text-[#172B25]">
               Backup History &amp; Rollback
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-[#685782]">
+          <span className="text-[11px] font-bold text-[#4A5C56]">
             {loadingHistory
               ? 'Loading...'
               : `${historyItems.length} Saved Backup${historyItems.length === 1 ? '' : 's'}`}
@@ -924,7 +899,7 @@ export function AdminAnimationBannerManager({
         </div>
 
         {historyItems.length === 0 ? (
-          <p className="mt-2 text-[11.5px] text-[#75648E]">
+          <p className="mt-2 text-[11.5px] text-[#71817A]">
             When you replace or disable an animation, previous versions are automatically saved
             here so you can rollback in one tap without re-uploading.
           </p>
@@ -938,12 +913,12 @@ export function AdminAnimationBannerManager({
               return (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-[#EAE0FA] bg-white p-2.5"
+                  className="rounded-xl border border-[#E1EAE5] bg-white p-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[12.5px] font-extrabold text-[#1E1035]">
+                        <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
                           {item.fileName}
                         </p>
                         <span
@@ -952,7 +927,7 @@ export function AdminAnimationBannerManager({
                           {badge.label}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#685782]">
+                      <p className="mt-0.5 text-[11px] text-[#4A5C56]">
                         {item.fileFormat.toUpperCase()} · {formatBytes(item.fileSizeBytes)}
                         {item.width && item.height
                           ? ` · ${item.width}×${item.height}px`
@@ -969,7 +944,7 @@ export function AdminAnimationBannerManager({
                       <button
                         type="button"
                         onClick={() => setInspectItem(isInspecting ? null : item)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E2D1FA] bg-[#FAF6FF] px-2.5 text-[11px] font-bold text-[#6A11CB]"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-[11px] font-bold text-[#087A55]"
                       >
                         <PlayCircle className="h-3.5 w-3.5" />
                         <span>{isInspecting ? 'Hide' : 'Preview'}</span>
@@ -978,7 +953,7 @@ export function AdminAnimationBannerManager({
                         type="button"
                         disabled={isBusy || publishing}
                         onClick={() => setRollbackTarget(item)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#6A11CB] px-2.5 text-[11px] font-extrabold text-white transition-transform active:scale-95 disabled:opacity-50"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#087A55] px-2.5 text-[11px] font-extrabold text-white transition-all hover:bg-[#075B43] active:scale-95 disabled:opacity-50"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>
@@ -990,7 +965,7 @@ export function AdminAnimationBannerManager({
                         disabled={isBusy || publishing}
                         onClick={() => setRemoveTarget(item)}
                         aria-label={`Remove ${item.fileName}`}
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FF4D8D]/30 bg-[#FFF0F6] text-[#C81E68] hover:bg-[#FFE2EE] disabled:opacity-50"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2] disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -998,7 +973,7 @@ export function AdminAnimationBannerManager({
                   </div>
 
                   {isInspecting && (
-                    <div className="mt-3 border-t border-[#F2E9FF] pt-3">
+                    <div className="mt-3 border-t border-[#EDF3F0] pt-3">
                       <MobileFramePreview
                         animation={{
                           url: item.publicUrl,
@@ -1019,10 +994,12 @@ export function AdminAnimationBannerManager({
         )}
       </div>
 
-      {/* Publish Confirmation Dialog */}
+      {/* Confirmation Dialogs */}
       <AdminConfirmDialog
         open={confirmPublishOpen}
-        title={currentPublished ? 'Replace & Publish Live Animation?' : 'Publish Animation Live?'}
+        title={
+          currentPublished ? 'Replace & Publish Live Animation?' : 'Publish Animation Live?'
+        }
         message={
           currentPublished
             ? `This will upload "${stagedFile?.fileName ?? ''}" and make it live on the GiftKart Mobile Homepage. Your current animation ("${currentPublished.fileName}") will be preserved as a rollback backup.`
@@ -1034,7 +1011,6 @@ export function AdminAnimationBannerManager({
         onCancel={() => setConfirmPublishOpen(false)}
       />
 
-      {/* Disable Confirmation Dialog */}
       <AdminConfirmDialog
         open={Boolean(disableTarget)}
         title="Disable Custom Animation?"
@@ -1045,7 +1021,6 @@ export function AdminAnimationBannerManager({
         onCancel={() => setDisableTarget(null)}
       />
 
-      {/* Rollback / Restore Confirmation Dialog */}
       <AdminConfirmDialog
         open={Boolean(rollbackTarget)}
         title={
@@ -1060,7 +1035,6 @@ export function AdminAnimationBannerManager({
         onCancel={() => setRollbackTarget(null)}
       />
 
-      {/* Permanent Remove Confirmation Dialog */}
       <AdminConfirmDialog
         open={Boolean(removeTarget)}
         title="Remove Animation Permanently?"

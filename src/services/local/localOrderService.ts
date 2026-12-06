@@ -927,4 +927,94 @@ export class LocalOrderService implements IOrderService {
     await saveAdminCollection('orders', nextAll, 'orders');
     return updated;
   }
+
+  async adminUpdateOrderDeliveryAddress(
+    orderId: string,
+    input: {
+      fullName: string;
+      phone: string;
+      addressLine1: string;
+      addressLine2?: string;
+      city: string;
+      state: string;
+      pincode: string;
+      note?: string;
+    }
+  ): Promise<DemoOrder> {
+    if (!getAdminBearerToken()) {
+      throw new Error('Admin sign-in required.');
+    }
+    const existing = await this.readAdminOrders();
+    const idx = existing.findIndex((o) => o.id === orderId);
+    if (idx < 0) {
+      throw new Error(`Order not found: ${orderId}`);
+    }
+    const target = existing[idx];
+    const canonical = normalizeOrderStatus(target.fulfillmentStatus);
+    if (
+      canonical === 'Delivered' ||
+      canonical === 'Cancelled' ||
+      canonical === 'Returned' ||
+      canonical === 'Delivery Failed'
+    ) {
+      throw new Error('Delivery address cannot be modified once an order is Delivered or Cancelled.');
+    }
+
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    const addressLine1 = input.addressLine1.trim();
+    const addressLine2 = input.addressLine2?.trim() || undefined;
+    const city = input.city.trim();
+    const state = input.state.trim();
+    const pincode = input.pincode.replace(/\D/g, '').slice(0, 6);
+    const note = input.note?.trim() || '';
+
+    if (!fullName || !addressLine1 || !city || !state) {
+      throw new Error('Please fill in recipient name, address line, city, and state.');
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      throw new Error('Please enter a valid 10-digit mobile number.');
+    }
+    if (!/^\d{6}$/.test(pincode)) {
+      throw new Error('Please enter a valid 6-digit PIN code.');
+    }
+
+    const admin = getCurrentLocalAdminMeta();
+    const now = new Date().toISOString();
+    const nextCustomer: OrderCustomerDetails = {
+      ...target.customer,
+      fullName,
+      phone,
+      addressLine1,
+      addressLine2,
+      city,
+      state,
+      pincode,
+    };
+
+    const updated: DemoOrder = {
+      ...target,
+      customer: nextCustomer,
+      statusHistory: [
+        ...target.statusHistory,
+        {
+          id: `hist-${Date.now()}-admedit`,
+          type: 'STATUS_UPDATE',
+          status: target.fulfillmentStatus,
+          timestamp: now,
+          note: note || `Delivery address updated by ${admin.name}.`,
+          updatedBy: 'Admin',
+          adminName: admin.name,
+          adminEmail: admin.email,
+          metadataSummary: 'Delivery Address Edited by Admin',
+        },
+      ],
+      updatedAt: now,
+    };
+
+    const nextAll = [...existing];
+    nextAll[idx] = updated;
+    await saveAdminCollection('orders', nextAll, 'orders');
+    return updated;
+  }
 }

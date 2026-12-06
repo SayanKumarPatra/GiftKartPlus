@@ -21,6 +21,7 @@ import {
   AdminToggleSwitch,
   readImageFileAsDataUrl,
 } from '../../components/admin/AdminSharedUI';
+import { AdminSystemHubTabs } from '../../components/admin/AdminSystemHubTabs';
 import {
   cleanWhatsAppDigits,
   normalizeOfficialContactFields,
@@ -156,7 +157,7 @@ export function AdminSettingsPage() {
     if (!file || !draft) return;
     setUploadingLogo(true);
     try {
-      const dataUrl = await readImageFileAsDataUrl(file, 420, true);
+      const dataUrl = await readImageFileAsDataUrl(file, 420, true, 'branding');
       setDraft({ ...draft, logoUrl: dataUrl });
       showNotice('Logo ready! Tap "Save Changes" below.');
     } catch (err) {
@@ -228,10 +229,15 @@ export function AdminSettingsPage() {
     }
   }
 
+  const inputClass =
+    'h-10 w-full rounded-xl border border-[#DCE7E1] bg-[#F5F8F7] px-3 text-[13px] text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:bg-white focus:outline-none';
+  const textareaClass =
+    'w-full rounded-xl border border-[#DCE7E1] bg-[#F5F8F7] p-3 text-xs leading-relaxed text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:bg-white focus:outline-none';
+
   if (activeSection && draft) {
     const sectionMeta = SETTINGS_GROUPS.find((g) => g.id === activeSection);
     return (
-      <div className="space-y-3">
+      <div className="space-y-3.5 pb-4">
         <AdminToast
           message={toast?.message ?? null}
           tone={toast?.tone}
@@ -241,22 +247,22 @@ export function AdminSettingsPage() {
         <button
           type="button"
           onClick={() => setActiveSection(null)}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold text-[#6A11CB]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE4D8] bg-[#E8F7F0] px-3 py-1.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Website Settings</span>
         </button>
 
         <form
           onSubmit={handleSave}
           noValidate
-          className="space-y-3 rounded-2xl border border-[#EBD8FF] bg-white p-4 shadow-[0_8px_20px_-14px_rgba(106,17,203,0.18)]"
+          className="space-y-3 rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]"
         >
-          <div className="border-b border-[#F2E9FF] pb-2.5">
-            <h2 className="text-[15.5px] font-extrabold text-[#1E1035]">
+          <div className="border-b border-[#EDF3F0] pb-2.5">
+            <h2 className="text-[15.5px] font-extrabold text-[#172B25]">
               {sectionMeta?.title}
             </h2>
-            <p className="text-[11.5px] text-[#75648E]">
+            <p className="text-[11.5px] text-[#71817A]">
               {sectionMeta?.subtitle}
             </p>
           </div>
@@ -264,7 +270,7 @@ export function AdminSettingsPage() {
           {activeSection === 'general' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Website Name
                 </label>
                 <input
@@ -273,12 +279,12 @@ export function AdminSettingsPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, storeName: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Tagline
                 </label>
                 <input
@@ -287,12 +293,12 @@ export function AdminSettingsPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, tagline: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Website Logo
                 </label>
                 <div className="flex items-center gap-2.5">
@@ -307,7 +313,7 @@ export function AdminSettingsPage() {
                     type="button"
                     disabled={uploadingLogo}
                     onClick={() => logoInputRef.current?.click()}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#6A11CB]/30 bg-[#F5ECFF] px-3 text-xs font-bold text-[#6A11CB]"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-xs font-bold text-[#087A55] transition-colors hover:bg-[#D7EFE3]"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
@@ -316,7 +322,7 @@ export function AdminSettingsPage() {
                     <button
                       type="button"
                       onClick={() => setDraft({ ...draft, logoUrl: '' })}
-                      className="h-9 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-600"
+                      className="h-9 cursor-pointer rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
                     >
                       Use Default
                     </button>
@@ -327,20 +333,20 @@ export function AdminSettingsPage() {
                     src={draft.logoUrl?.trim() || BRAND_ASSETS.logo}
                     alt="Active GiftKart logo preview"
                     referrerPolicy="no-referrer"
-                    className="h-11 w-auto rounded-lg border border-[#EFE3FF] bg-white px-2 py-1 object-contain"
+                    className="h-11 w-auto rounded-lg border border-[#E1EAE5] bg-white px-2 py-1 object-contain"
                   />
-                  <span className="text-[11px] font-semibold text-[#685782]">
+                  <span className="text-[11px] font-semibold text-[#4A5C56]">
                     {draft.logoUrl?.trim() ? 'Custom Logo Active' : 'Official GiftKart Logo Active'}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] p-3">
+              <div className="flex items-center justify-between rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
                 <div>
-                  <p className="text-xs font-extrabold text-[#1E1035]">
+                  <p className="text-xs font-extrabold text-[#172B25]">
                     Maintenance Mode
                   </p>
-                  <p className="text-[11px] text-[#75648E]">
+                  <p className="text-[11px] text-[#71817A]">
                     Temporarily pause public storefront while keeping Admin accessible
                   </p>
                 </div>
@@ -358,7 +364,7 @@ export function AdminSettingsPage() {
           {activeSection === 'contact' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Contact Email
                 </label>
                 <input
@@ -367,11 +373,11 @@ export function AdminSettingsPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, supportEmail: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Contact Number
                 </label>
                 <input
@@ -380,11 +386,11 @@ export function AdminSettingsPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, supportPhone: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Service Area Summary
                 </label>
                 <input
@@ -393,7 +399,7 @@ export function AdminSettingsPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, serviceCitiesSummary: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
             </>
@@ -411,7 +417,7 @@ export function AdminSettingsPage() {
                 ] as const
               ).map(({ key, label, placeholder }) => (
                 <div key={key}>
-                  <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                  <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                     {label}
                   </label>
                   <input
@@ -431,7 +437,7 @@ export function AdminSettingsPage() {
                       })
                     }
                     placeholder={placeholder}
-                    className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
               ))}
@@ -441,7 +447,7 @@ export function AdminSettingsPage() {
           {activeSection === 'seo' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   SEO Title
                 </label>
                 <input
@@ -456,11 +462,11 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   SEO Meta Description
                 </label>
                 <textarea
@@ -475,7 +481,7 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
             </>
@@ -484,7 +490,7 @@ export function AdminSettingsPage() {
           {activeSection === 'about' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   About Headline
                 </label>
                 <input
@@ -499,11 +505,11 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   About Page Content
                 </label>
                 <textarea
@@ -518,7 +524,7 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
             </>
@@ -527,7 +533,7 @@ export function AdminSettingsPage() {
           {activeSection === 'policies' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Privacy Policy Statement
                 </label>
                 <textarea
@@ -543,11 +549,11 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Terms &amp; Conditions Statement
                 </label>
                 <textarea
@@ -563,11 +569,11 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Return &amp; Refund Policy Statement
                 </label>
                 <textarea
@@ -583,7 +589,7 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
             </>
@@ -592,7 +598,7 @@ export function AdminSettingsPage() {
           {activeSection === 'footer' && (
             <>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Footer Brand Description
                 </label>
                 <textarea
@@ -607,11 +613,11 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-xs leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={textareaClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+                <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                   Copyright Text
                 </label>
                 <input
@@ -626,17 +632,17 @@ export function AdminSettingsPage() {
                       },
                     })
                   }
-                  className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-xs text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                  className={inputClass}
                 />
               </div>
             </>
           )}
 
-          <div className="sticky bottom-[74px] z-20 -mx-4 rounded-b-2xl border-t border-[#EFE3FF] bg-white/98 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(106,17,203,0.28)] backdrop-blur-sm lg:bottom-0">
+          <div className="sticky bottom-[74px] z-20 -mx-4 rounded-b-2xl border-t border-[#EDF3F0] bg-white/98 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(7,91,67,0.18)] backdrop-blur-sm lg:bottom-0">
             <button
               type="submit"
               disabled={saving || uploadingLogo}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] text-xs font-extrabold text-white shadow-sm disabled:opacity-60"
+              className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -648,36 +654,41 @@ export function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {SETTINGS_GROUPS.map(({ id, title, subtitle, Icon }) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => void openSection(id)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#EBD8FF]/90 bg-white px-3.5 py-3.5 text-left shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)] transition-all active:scale-[0.99] hover:border-[#6A11CB]/40"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F4EAFF] text-[#6A11CB]">
-              <Icon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[14px] font-extrabold text-[#1E1035]">
-                {title}
-              </p>
-              <p className="truncate text-[11.5px] font-medium text-[#75648E]">
-                {subtitle}
-              </p>
+      {/* Screen 12 System Management Hub Navigation */}
+      <AdminSystemHubTabs />
+
+      <div className="space-y-2.5">
+        {SETTINGS_GROUPS.map(({ id, title, subtitle, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => void openSection(id)}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 py-3.5 text-left shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)] transition-all active:scale-[0.99] hover:border-[#087A55]/40"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+                  {title}
+                </p>
+                <p className="truncate text-[11.5px] font-medium text-[#71817A]">
+                  {subtitle}
+                </p>
+              </div>
             </div>
-          </div>
-          <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#8B7AA0]" />
-        </button>
-      ))}
+            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#71817A]" />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

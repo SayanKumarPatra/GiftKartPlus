@@ -270,7 +270,7 @@ export function AdminNotificationsPage() {
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -278,17 +278,17 @@ export function AdminNotificationsPage() {
       />
 
       {/* Top Summary & Live Push Readiness Card */}
-      <div className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_8px_20px_-14px_rgba(106,17,203,0.2)]">
+      <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F4EAFF] text-[#6A11CB]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
               <BellRing className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[14.5px] font-extrabold text-[#1E1035]">
+              <h2 className="text-[14.5px] font-extrabold text-[#172B25]">
                 Website &amp; Browser Push Alerts
               </h2>
-              <p className="text-[11.5px] text-[#75648E]">
+              <p className="text-[11.5px] text-[#71817A]">
                 {activeCount}/{notifications.length} active · Lock-screen web push &amp; GiftKart chime
               </p>
             </div>
@@ -300,7 +300,7 @@ export function AdminNotificationsPage() {
                 playGiftKartNotificationChime(true);
                 showNotice('Playing GiftKart notification chime!');
               }}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E2D1FA] bg-[#FAF6FF] px-2.5 text-[11.5px] font-bold text-[#6A11CB] hover:bg-[#F1E6FF]"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-[11.5px] font-bold text-[#087A55] hover:bg-[#D7EFE3]"
             >
               <Volume2 className="h-3.5 w-3.5" />
               <span>Test Tone</span>
@@ -308,7 +308,7 @@ export function AdminNotificationsPage() {
             <button
               type="button"
               onClick={openNewNotification}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-transform active:scale-95"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#087A55] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>Create</span>
@@ -317,17 +317,17 @@ export function AdminNotificationsPage() {
         </div>
 
         {/* Live Subscribed Browsers/Devices Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-[11.5px] text-[#4A3860]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5 text-[11.5px] text-[#4A5C56]">
           <div className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4 shrink-0 text-[#6A11CB]" />
+            <Smartphone className="h-4 w-4 shrink-0 text-[#087A55]" />
             <span>
-              <strong className="font-extrabold text-[#1E1035] tabular-nums">
+              <strong className="font-extrabold tabular-nums text-[#172B25]">
                 {pushStats ? pushStats.totalDevices : 0}
               </strong>{' '}
               {(pushStats?.totalDevices ?? 0) === 1 ? 'browser' : 'browsers'} subscribed for web push alerts
             </span>
           </div>
-          <span className="text-[10.5px] font-semibold text-[#685782]">
+          <span className="text-[10.5px] font-semibold text-[#71817A]">
             Order updates also push automatically
           </span>
         </div>
@@ -345,23 +345,29 @@ export function AdminNotificationsPage() {
           {notifications.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl border border-[#EBD8FF]/90 bg-white p-3 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+              className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-[13.5px] font-extrabold text-[#1E1035]">
+                    <p className="text-[13.5px] font-extrabold text-[#172B25]">
                       {item.title}
                     </p>
-                    <span className="text-[11px] font-bold text-[#685782]">
-                      · {item.isActive ? 'Active' : 'Inactive'}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                        item.isActive
+                          ? 'bg-[#E8F7F0] text-[#087A55]'
+                          : 'bg-[#F0F6F3] text-[#71817A]'
+                      }`}
+                    >
+                      {item.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </div>
-                  <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-[#4A3860]">
+                  <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-[#4A5C56]">
                     {item.message}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#685782]">
-                    <Users className="h-3 w-3 text-[#6A11CB]" />
+                  <div className="mt-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#71817A]">
+                    <Users className="h-3 w-3 text-[#087A55]" />
                     <span>All Store Customers</span>
                   </div>
                 </div>
@@ -373,12 +379,12 @@ export function AdminNotificationsPage() {
                 />
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#F4ECFF] pt-2.5">
+              <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EDF3F0] pt-2.5">
                 <button
                   type="button"
                   disabled={sendingPushId === item.id}
                   onClick={() => void handleManualPush(item)}
-                  className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg bg-[#6A11CB] px-2.5 text-[11px] font-extrabold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#087A55] px-2.5 text-[11px] font-extrabold text-white transition-colors hover:bg-[#075B43] disabled:opacity-60"
                 >
                   <Send className="h-3 w-3" />
                   <span>{sendingPushId === item.id ? 'Sending...' : 'Send Push'}</span>
@@ -386,7 +392,7 @@ export function AdminNotificationsPage() {
                 <button
                   type="button"
                   onClick={() => openEditNotification(item)}
-                  className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-[#E5D5FA] bg-white px-2.5 text-[11px] font-bold text-[#4A3860] hover:border-[#6A11CB] hover:text-[#6A11CB]"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E1EAE5] bg-white px-2.5 text-[11px] font-bold text-[#4A5C56] hover:border-[#087A55] hover:text-[#087A55]"
                 >
                   <Edit3 className="h-3 w-3" />
                   <span>Edit</span>
@@ -394,7 +400,7 @@ export function AdminNotificationsPage() {
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(item)}
-                  className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-[#FF4D8D]/30 bg-[#FFF0F6] px-2.5 text-[11px] font-bold text-[#C81E68] hover:bg-[#FFE2EE]"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-[11px] font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>Delete</span>
@@ -409,7 +415,7 @@ export function AdminNotificationsPage() {
       <button
         type="button"
         onClick={openNewNotification}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#7E1DE0] to-[#A624C2] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.5)] transition-transform active:scale-[0.98]"
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(8,122,85,0.45)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
       >
         <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
         <span>Create &amp; Send Push Notification</span>
@@ -426,7 +432,7 @@ export function AdminNotificationsPage() {
             <button
               type="button"
               onClick={() => setEditorOpen(false)}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#DFCEF7] bg-white text-xs font-bold text-[#4A3860]"
+              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -434,7 +440,7 @@ export function AdminNotificationsPage() {
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] text-xs font-extrabold text-white shadow-sm disabled:opacity-60"
+              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
               <span>
@@ -454,7 +460,7 @@ export function AdminNotificationsPage() {
           <div>
             <label
               htmlFor="notif-title-input"
-              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
             >
               Notification Title *
             </label>
@@ -465,14 +471,14 @@ export function AdminNotificationsPage() {
               value={draft.title}
               onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
               placeholder="e.g. Festive Gift Offer Live!"
-              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#DCE7E1] bg-[#F5F8F7] px-3 text-[13px] font-medium text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="notif-message-input"
-              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
             >
               Notification Message *
             </label>
@@ -483,17 +489,17 @@ export function AdminNotificationsPage() {
               value={draft.message}
               onChange={(e) => setDraft((prev) => ({ ...prev, message: e.target.value }))}
               placeholder="Write a clear, exciting message for customers..."
-              className="w-full resize-none rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 py-2.5 text-[12.5px] leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="w-full resize-none rounded-xl border border-[#DCE7E1] bg-[#F5F8F7] px-3 py-2.5 text-[12.5px] leading-relaxed text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
-          <div className="space-y-2.5 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2.5">
+          <div className="space-y-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="block text-xs font-bold text-[#1E1035]">
+                <span className="block text-xs font-bold text-[#172B25]">
                   Active on Storefront
                 </span>
-                <span className="text-[10.5px] text-[#75648E]">
+                <span className="text-[10.5px] text-[#71817A]">
                   Shows inside the header notification bell
                 </span>
               </div>
@@ -505,12 +511,12 @@ export function AdminNotificationsPage() {
             </div>
 
             {draft.isActive && (
-              <div className="flex items-center justify-between gap-2 border-t border-[#EAE0FA] pt-2.5">
+              <div className="flex items-center justify-between gap-2 border-t border-[#E1EAE5] pt-2.5">
                 <div>
-                  <span className="block text-xs font-bold text-[#1E1035]">
+                  <span className="block text-xs font-bold text-[#172B25]">
                     Send Phone Push Alert (Lock Screen + Sound)
                   </span>
-                  <span className="text-[10.5px] text-[#75648E]">
+                  <span className="text-[10.5px] text-[#71817A]">
                     Alerts subscribed phones at top of screen with chime &amp; vibration
                   </span>
                 </div>
@@ -538,4 +544,3 @@ export function AdminNotificationsPage() {
     </div>
   );
 }
-

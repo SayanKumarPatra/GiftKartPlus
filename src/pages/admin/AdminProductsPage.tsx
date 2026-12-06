@@ -34,6 +34,8 @@ import {
 const MAX_PRODUCT_IMAGES = 6;
 const LEGACY_DEFAULT_PERSONALIZATION_PROMPT = 'Enter custom name or message to print';
 
+type AvailabilityFilter = 'ALL' | 'AVAILABLE' | 'UNAVAILABLE';
+
 function normalizeBestForCustomization(raw?: string): string {
   const cleaned = (raw ?? '').trim();
   if (!cleaned || cleaned === LEGACY_DEFAULT_PERSONALIZATION_PROMPT) return '';
@@ -82,6 +84,14 @@ function isValidImageSource(value: string): boolean {
   );
 }
 
+function isProductAvailable(product: Product): boolean {
+  return (
+    product.isActive &&
+    product.availability !== 'OUT_OF_STOCK' &&
+    product.stockCount > 0
+  );
+}
+
 export function AdminProductsPage() {
   const { data: categories } = useCategories(true);
   const { data: products } = useProducts({ includeInactive: true });
@@ -95,6 +105,7 @@ export function AdminProductsPage() {
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>('ALL');
   const [visibleCount, setVisibleCount] = useState(20);
   const [filterOpen, setFilterOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -104,11 +115,13 @@ export function AdminProductsPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(
+    null
+  );
 
   useEffect(() => {
     setVisibleCount(20);
-  }, [search, categoryFilter]);
+  }, [search, categoryFilter, availabilityFilter]);
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -133,6 +146,15 @@ export function AdminProductsPage() {
     return map;
   }, [categories]);
 
+  const availabilityCounts = useMemo(() => {
+    const available = products.filter(isProductAvailable).length;
+    return {
+      ALL: products.length,
+      AVAILABLE: available,
+      UNAVAILABLE: products.length - available,
+    };
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
@@ -143,6 +165,9 @@ export function AdminProductsPage() {
       ) {
         return false;
       }
+      const avail = isProductAvailable(p);
+      if (availabilityFilter === 'AVAILABLE' && !avail) return false;
+      if (availabilityFilter === 'UNAVAILABLE' && avail) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
@@ -151,20 +176,15 @@ export function AdminProductsPage() {
         (categoryMap.get(p.categoryId) ?? '').toLowerCase().includes(q)
       );
     });
-  }, [products, categoryFilter, search, categoryMap]);
+  }, [products, categoryFilter, availabilityFilter, search, categoryMap]);
 
   function openAddProduct() {
-    setDraft(
-      createEmptyProductDraft(assignableCategories[0]?.id || 'cat-photo-frame')
-    );
+    setDraft(createEmptyProductDraft(assignableCategories[0]?.id || 'cat-photo-frame'));
     setEditorOpen(true);
   }
 
   function openEditProduct(product: Product) {
-    const available =
-      product.isActive &&
-      product.availability !== 'OUT_OF_STOCK' &&
-      product.stockCount > 0;
+    const available = isProductAvailable(product);
     const existingImages = Array.isArray(product.images)
       ? product.images
           .map((img) => (typeof img === 'string' ? img.trim() : ''))
@@ -177,9 +197,7 @@ export function AdminProductsPage() {
       name: product.name,
       description: product.description || product.shortDescription || '',
       priceInr: String(product.priceInr),
-      compareAtPriceInr: product.compareAtPriceInr
-        ? String(product.compareAtPriceInr)
-        : '',
+      compareAtPriceInr: product.compareAtPriceInr ? String(product.compareAtPriceInr) : '',
       categoryId: product.categoryId,
       images: existingImages,
       imageUrlInput: '',
@@ -364,9 +382,7 @@ export function AdminProductsPage() {
 
     setSaving(true);
     try {
-      const existing = draft.id
-        ? products.find((p) => p.id === draft.id)
-        : undefined;
+      const existing = draft.id ? products.find((p) => p.id === draft.id) : undefined;
       const productId = existing?.id || `prod-${Date.now()}`;
       const productSlug =
         existing?.slug || `${slugify(cleanName)}-${Date.now().toString(36).slice(-4)}`;
@@ -414,7 +430,9 @@ export function AdminProductsPage() {
         categoryId: nextCategoryId,
         subcategoryId: nextSubcategoryId,
         occasionTags: existing?.occasionTags ?? ['Birthday', 'Special Occasion'],
-        images: finalImages.filter((u) => u.trim().length > 0).slice(0, MAX_PRODUCT_IMAGES),
+        images: finalImages
+          .filter((u) => u.trim().length > 0)
+          .slice(0, MAX_PRODUCT_IMAGES),
         variants: existing?.variants ?? [],
         stockCount: draft.isAvailable
           ? existing?.stockCount && existing.stockCount > 0
@@ -472,7 +490,7 @@ export function AdminProductsPage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -482,30 +500,57 @@ export function AdminProductsPage() {
       {/* Search + Category Filter Row */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A6894]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products..."
-            className="h-10 w-full rounded-full border border-[#E5D5FA] bg-white pl-9.5 pr-3.5 text-[13px] font-medium text-[#1E1035] placeholder:text-[#8E7EA6] shadow-[0_4px_12px_-8px_rgba(106,17,203,0.18)] focus:border-[#6A11CB] focus:outline-none"
+            placeholder="Search products, SKU, or category..."
+            className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
           />
         </div>
         <button
           type="button"
           onClick={() => setFilterOpen((prev) => !prev)}
           aria-label="Filter by category"
-          className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+          className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl border transition-colors ${
             categoryFilter !== 'ALL' || filterOpen
-              ? 'border-[#6A11CB] bg-[#6A11CB] text-white'
-              : 'border-[#E5D5FA] bg-white text-[#6A11CB]'
+              ? 'border-[#087A55] bg-[#087A55] text-white'
+              : 'border-[#E1EAE5] bg-white text-[#087A55] hover:bg-[#E8F7F0]'
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Collapsible 10-Category Filter Pills */}
+      {/* Availability Status Filter Pills */}
+      <div className="flex items-center gap-1.5">
+        {(
+          [
+            { key: 'ALL', label: `All (${availabilityCounts.ALL})` },
+            { key: 'AVAILABLE', label: `Available (${availabilityCounts.AVAILABLE})` },
+            { key: 'UNAVAILABLE', label: `Unavailable (${availabilityCounts.UNAVAILABLE})` },
+          ] as { key: AvailabilityFilter; label: string }[]
+        ).map((tab) => {
+          const active = availabilityFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setAvailabilityFilter(tab.key)}
+              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+                active
+                  ? 'bg-[#087A55] text-white shadow-xs'
+                  : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Collapsible Category Filter Pills */}
       {filterOpen && (
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <button
@@ -513,11 +558,11 @@ export function AdminProductsPage() {
             onClick={() => setCategoryFilter('ALL')}
             className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors ${
               categoryFilter === 'ALL'
-                ? 'bg-[#6A11CB] text-white'
-                : 'border border-[#E5D5FA] bg-white text-[#4A3860]'
+                ? 'bg-[#087A55] text-white'
+                : 'border border-[#E1EAE5] bg-white text-[#4A5C56]'
             }`}
           >
-            All ({products.length})
+            All Categories ({products.length})
           </button>
           {assignableCategories.map((cat) => (
             <button
@@ -526,8 +571,8 @@ export function AdminProductsPage() {
               onClick={() => setCategoryFilter(cat.id)}
               className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors ${
                 categoryFilter === cat.id
-                  ? 'bg-[#6A11CB] text-white'
-                  : 'border border-[#E5D5FA] bg-white text-[#4A3860]'
+                  ? 'bg-[#087A55] text-white'
+                  : 'border border-[#E1EAE5] bg-white text-[#4A5C56]'
               }`}
             >
               {cat.name}
@@ -544,23 +589,20 @@ export function AdminProductsPage() {
           description={
             products.length === 0
               ? 'Add your first GiftKart product to publish it live on the storefront.'
-              : 'Try clearing your search or switching category filters.'
+              : 'Try clearing your search or switching category/availability filters.'
           }
         />
       ) : (
         <div className="space-y-2.5">
           {filteredProducts.slice(0, visibleCount).map((product) => {
-            const isAvailable =
-              product.isActive &&
-              product.availability !== 'OUT_OF_STOCK' &&
-              product.stockCount > 0;
+            const isAvailable = isProductAvailable(product);
             return (
               <div
                 key={product.id}
-                className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#EBD8FF]/90 bg-white p-2.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EFE3FF] bg-[#FAF6FF]">
+                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                     {product.images[0] ? (
                       <img
                         src={product.images[0]}
@@ -570,24 +612,24 @@ export function AdminProductsPage() {
                         className="h-full w-full max-h-full max-w-full object-contain object-center"
                       />
                     ) : (
-                      <Package className="h-5 w-5 text-[#9B8AB4]" />
+                      <Package className="h-5 w-5 text-[#71817A]" />
                     )}
                     {product.images.length > 1 && (
-                      <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#1E1035]/80 px-1 py-0.5 text-[9px] font-extrabold leading-none tabular-nums text-white">
+                      <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#172B25]/85 px-1 py-0.5 text-[9px] font-extrabold leading-none tabular-nums text-white">
                         <Images className="h-2.5 w-2.5" />
                         {product.images.length}
                       </span>
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-extrabold text-[#1E1035]">
+                    <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                       {product.name}
                     </p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-extrabold tabular-nums text-[#6A11CB]">
+                      <span className="text-[13px] font-extrabold tabular-nums text-[#087A55]">
                         {formatInr(product.priceInr)}
                       </span>
-                      <span className="text-[11px] font-medium text-[#75648E]">
+                      <span className="text-[11px] font-medium text-[#4A5C56]">
                         · {categoryMap.get(product.categoryId) || 'Uncategorized'}
                       </span>
                     </div>
@@ -595,19 +637,19 @@ export function AdminProductsPage() {
                       <span
                         className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isAvailable
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-neutral-100 text-neutral-600'
+                            ? 'bg-[#E8F7F0] text-[#075B43]'
+                            : 'bg-[#F0F6F3] text-[#71817A]'
                         }`}
                       >
                         {isAvailable ? 'Available' : 'Unavailable'}
                       </span>
                       {product.sku && (
-                        <span className="inline-block rounded-full bg-[#FAF6FF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#6E5B85]">
+                        <span className="inline-block rounded-full bg-[#F5F8F7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#4A5C56]">
                           {product.sku}
                         </span>
                       )}
                       {product.images.length > 1 && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5ECFF] px-2 py-0.5 text-[10px] font-bold text-[#6A11CB]">
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10px] font-bold text-[#087A55]">
                           {product.images.length} photos
                         </span>
                       )}
@@ -618,9 +660,7 @@ export function AdminProductsPage() {
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <AdminToggleSwitch
                     checked={isAvailable}
-                    onChange={(next) =>
-                      void handleQuickAvailabilityToggle(product, next)
-                    }
+                    onChange={(next) => void handleQuickAvailabilityToggle(product, next)}
                     label={`Toggle availability for ${product.name}`}
                   />
                   <div className="flex items-center gap-1.5">
@@ -628,7 +668,7 @@ export function AdminProductsPage() {
                       type="button"
                       onClick={() => openEditProduct(product)}
                       aria-label={`Edit ${product.name}`}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E5D5FA] bg-[#FAF6FF] text-[#6A11CB] hover:bg-[#F3E8FF]"
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] text-[#087A55] hover:bg-[#087A55] hover:text-white"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
@@ -636,7 +676,7 @@ export function AdminProductsPage() {
                       type="button"
                       onClick={() => setDeleteTarget(product)}
                       aria-label={`Delete ${product.name}`}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -649,7 +689,7 @@ export function AdminProductsPage() {
             <button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + 20)}
-              className="flex h-10 w-full cursor-pointer items-center justify-center rounded-2xl border border-[#E5D5FA] bg-white text-xs font-extrabold text-[#6A11CB] transition-colors hover:bg-[#FAF6FF]"
+              className="flex h-10 w-full cursor-pointer items-center justify-center rounded-2xl border border-[#E1EAE5] bg-white text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
             >
               Load More Products ({filteredProducts.length - visibleCount} remaining)
             </button>
@@ -661,13 +701,13 @@ export function AdminProductsPage() {
       <button
         type="button"
         onClick={openAddProduct}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#7E1DE0] to-[#A624C2] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.5)] transition-transform active:scale-[0.98]"
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
       >
         <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
         <span>Add New Product</span>
       </button>
 
-      {/* Always-Visible Sticky-Footer Add / Edit Product Sheet */}
+      {/* Sticky-Footer Add / Edit Product Sheet */}
       <AdminSheetModal
         open={editorOpen}
         title={draft.id ? 'Edit Product' : 'Add New Product'}
@@ -678,7 +718,7 @@ export function AdminProductsPage() {
             <button
               type="button"
               onClick={() => setEditorOpen(false)}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#DFCEF7] bg-white text-xs font-bold text-[#4A3860]"
+              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -686,7 +726,7 @@ export function AdminProductsPage() {
               type="button"
               disabled={saving || uploading}
               onClick={() => void handleSaveProduct()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#9B23EA] text-xs font-extrabold text-white shadow-sm disabled:opacity-60"
+              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Product'}</span>
@@ -696,23 +736,23 @@ export function AdminProductsPage() {
       >
         <form onSubmit={handleSaveProduct} noValidate className="space-y-3">
           {/* Multi-Photo Product Gallery (Up to 6 Photos) */}
-          <div className="rounded-2xl border border-[#EFE3FF] bg-[#FCF9FF] p-3">
+          <div className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <label className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-[#3B0764]">
-                <Images className="h-3.5 w-3.5 text-[#6A11CB]" />
+              <label className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-[#172B25]">
+                <Images className="h-3.5 w-3.5 text-[#087A55]" />
                 <span>
                   Product Photos ({draft.images.length}/{MAX_PRODUCT_IMAGES})
                 </span>
               </label>
               {draft.images.length > 0 ? (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-emerald-700">
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#087A55]">
                   <Check className="h-3 w-3" />
                   {draft.images.length === 1
                     ? '1 photo ready'
                     : `${draft.images.length} photos ready`}
                 </span>
               ) : (
-                <span className="text-[10.5px] font-semibold text-[#7A6894]">
+                <span className="text-[10.5px] font-semibold text-[#71817A]">
                   Add up to {MAX_PRODUCT_IMAGES} photos
                 </span>
               )}
@@ -727,15 +767,14 @@ export function AdminProductsPage() {
               className="hidden"
             />
 
-            {/* 3-Column Photo Gallery Grid */}
             <div className="grid grid-cols-3 gap-2">
               {draft.images.map((imgUrl, idx) => (
                 <div
                   key={`${imgUrl.slice(0, 48)}-${idx}`}
                   className={`group relative aspect-square overflow-hidden rounded-xl border-2 bg-white shadow-xs ${
                     idx === 0
-                      ? 'border-[#6A11CB] ring-2 ring-[#6A11CB]/15'
-                      : 'border-[#E5D5FA]'
+                      ? 'border-[#087A55] ring-2 ring-[#087A55]/15'
+                      : 'border-[#E1EAE5]'
                   }`}
                 >
                   <img
@@ -744,30 +783,27 @@ export function AdminProductsPage() {
                     className="h-full w-full max-h-full max-w-full object-contain object-center"
                   />
 
-                  {/* Top-left badge: Main or #N */}
                   <span
                     className={`absolute left-1 top-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold leading-none shadow-xs ${
                       idx === 0
-                        ? 'bg-[#6A11CB] text-white'
-                        : 'bg-[#1E1035]/75 text-white'
+                        ? 'bg-[#087A55] text-white'
+                        : 'bg-[#172B25]/75 text-white'
                     }`}
                   >
                     {idx === 0 ? 'Main' : `#${idx + 1}`}
                   </span>
 
-                  {/* Top-right remove button */}
                   <button
                     type="button"
                     onClick={() => handleRemoveImage(idx)}
                     aria-label={`Remove photo ${idx + 1}`}
-                    className="absolute right-1 top-1 flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-full bg-rose-600/95 text-white shadow-sm transition-transform hover:scale-105 active:scale-95"
+                    className="absolute right-1 top-1 flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-full bg-[#BA1A1A] text-white shadow-sm transition-transform hover:scale-105 active:scale-95"
                   >
                     <X className="h-3 w-3 stroke-[2.6]" />
                   </button>
 
-                  {/* Bottom action strip: Set Main & Reorder */}
                   {draft.images.length > 1 && (
-                    <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-0.5 rounded-lg bg-[#1E1035]/72 px-1 py-0.5 backdrop-blur-[2px]">
+                    <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-0.5 rounded-lg bg-[#172B25]/75 px-1 py-0.5 backdrop-blur-[2px]">
                       <button
                         type="button"
                         disabled={idx === 0}
@@ -784,7 +820,7 @@ export function AdminProductsPage() {
                           onClick={() => handleSetMainImage(idx)}
                           title="Set as Main Cover Photo"
                           aria-label={`Set photo ${idx + 1} as main cover`}
-                          className="flex h-5 cursor-pointer items-center gap-0.5 rounded bg-amber-400/95 px-1.5 text-[9px] font-extrabold text-[#1E1035] hover:bg-amber-300"
+                          className="flex h-5 cursor-pointer items-center gap-0.5 rounded bg-[#10A875] px-1.5 text-[9px] font-extrabold text-white hover:bg-[#087A55]"
                         >
                           <Star className="h-2.5 w-2.5 fill-current" />
                           <span>Cover</span>
@@ -807,45 +843,43 @@ export function AdminProductsPage() {
                 </div>
               ))}
 
-              {/* Add Photo Tile */}
               {draft.images.length < MAX_PRODUCT_IMAGES && (
                 <button
                   type="button"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#CBB0F2] bg-white px-2 text-center text-[#6A11CB] transition-colors hover:border-[#6A11CB] hover:bg-[#F5ECFF]/70 disabled:opacity-60"
+                  className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#A7D4BF] bg-white px-2 text-center text-[#087A55] transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] disabled:opacity-60"
                 >
                   <ImagePlus className="h-5 w-5" />
                   <span className="text-[10.5px] font-extrabold leading-tight">
                     {uploading
                       ? 'Optimizing...'
                       : draft.images.length === 0
-                        ? 'Add Photos'
-                        : 'Add More'}
+                      ? 'Add Photos'
+                      : 'Add More'}
                   </span>
                 </button>
               )}
             </div>
 
-            {/* Multi-select upload trigger + Paste URL option */}
             <div className="mt-2.5 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={uploading || draft.images.length >= MAX_PRODUCT_IMAGES}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#6A11CB]/30 bg-[#F5ECFF] px-3 text-[11.5px] font-bold text-[#6A11CB] transition-colors hover:bg-[#EBDCFF] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] transition-colors hover:bg-[#D5F0E3] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {uploading
                       ? 'Compressing photos...'
                       : draft.images.length >= MAX_PRODUCT_IMAGES
-                        ? `Max ${MAX_PRODUCT_IMAGES} Photos Added`
-                        : 'Select Multiple Photos'}
+                      ? `Max ${MAX_PRODUCT_IMAGES} Photos Added`
+                      : 'Select Multiple Photos'}
                   </span>
                 </button>
-                <span className="text-[10px] font-medium text-[#7A6894]">
+                <span className="text-[10px] font-medium text-[#71817A]">
                   1st photo = Cover
                 </span>
               </div>
@@ -865,13 +899,13 @@ export function AdminProductsPage() {
                       }
                     }}
                     placeholder="Or paste photo URL & tap Add..."
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-[#DFCEF7] bg-white px-2.5 text-[11.5px] text-[#1E1035] focus:border-[#6A11CB] focus:outline-none"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-[#E1EAE5] bg-white px-2.5 text-[11.5px] text-[#172B25] focus:border-[#087A55] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
                     disabled={!draft.imageUrlInput.trim()}
-                    className="h-8 shrink-0 cursor-pointer rounded-lg border border-[#D8C2F8] bg-white px-2.5 text-[11px] font-extrabold text-[#6A11CB] hover:bg-[#F5ECFF] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="h-8 shrink-0 cursor-pointer rounded-lg border border-[#CBE4D8] bg-white px-2.5 text-[11px] font-extrabold text-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     + Add
                   </button>
@@ -881,23 +915,21 @@ export function AdminProductsPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+            <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
               Product Name *
             </label>
             <input
               type="text"
               value={draft.name}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, name: e.target.value }))
-              }
+              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
               placeholder="e.g. Custom Coffee Mug"
-              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+              <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                 Price (₹) *
               </label>
               <input
@@ -909,11 +941,11 @@ export function AdminProductsPage() {
                   setDraft((prev) => ({ ...prev, priceInr: e.target.value }))
                 }
                 placeholder="299"
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11.5px] font-bold text-[#4A3860]">
+              <label className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]">
                 Original MRP (₹)
               </label>
               <input
@@ -922,13 +954,10 @@ export function AdminProductsPage() {
                 min={0}
                 value={draft.compareAtPriceInr}
                 onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    compareAtPriceInr: e.target.value,
-                  }))
+                  setDraft((prev) => ({ ...prev, compareAtPriceInr: e.target.value }))
                 }
                 placeholder="Optional"
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -937,7 +966,7 @@ export function AdminProductsPage() {
             <div>
               <label
                 htmlFor="admin-product-category"
-                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+                className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
               >
                 Category *
               </label>
@@ -947,7 +976,7 @@ export function AdminProductsPage() {
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, categoryId: e.target.value }))
                 }
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[13px] font-medium text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[13px] font-medium text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               >
                 {assignableCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -960,7 +989,7 @@ export function AdminProductsPage() {
             <div>
               <label
                 htmlFor="admin-product-code"
-                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+                className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
               >
                 Product Code
               </label>
@@ -972,7 +1001,7 @@ export function AdminProductsPage() {
                   setDraft((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
                 }
                 placeholder="e.g. GK-MUG-101"
-                className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 font-mono text-[12.5px] font-semibold uppercase text-[#1E1035] placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 font-mono text-[12.5px] font-semibold uppercase text-[#172B25] placeholder:font-sans placeholder:font-normal placeholder:normal-case focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -980,7 +1009,7 @@ export function AdminProductsPage() {
           <div>
             <label
               htmlFor="admin-product-details"
-              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
             >
               Product Details
             </label>
@@ -992,14 +1021,14 @@ export function AdminProductsPage() {
                 setDraft((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Write detailed product description, size, material, and care info..."
-              className="w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] p-3 text-[12.5px] leading-relaxed text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-[12.5px] leading-relaxed text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="admin-best-for-customization"
-              className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+              className="mb-1 block text-[11.5px] font-bold text-[#4A5C56]"
             >
               Best For Customization
             </label>
@@ -1014,13 +1043,13 @@ export function AdminProductsPage() {
                 }))
               }
               placeholder="e.g. Photo Customization, Name Printing, Custom Text, Personalised Design"
-              className="h-10 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] px-3 text-[12.5px] text-[#1E1035] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-[12.5px] text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
             />
           </div>
 
-          <div className="space-y-2.5 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] p-3">
+          <div className="space-y-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#1E1035]">
+              <span className="text-xs font-bold text-[#172B25]">
                 Availability ({draft.isAvailable ? 'Available' : 'Unavailable'})
               </span>
               <AdminToggleSwitch
@@ -1034,9 +1063,9 @@ export function AdminProductsPage() {
 
             <label
               htmlFor="admin-whatsapp-customization"
-              className="flex cursor-pointer items-center justify-between gap-3 border-t border-[#EAE0FA] pt-2.5 select-none"
+              className="flex cursor-pointer select-none items-center justify-between gap-3 border-t border-[#E1EAE5] pt-2.5"
             >
-              <span className="text-xs font-bold text-[#1E1035]">
+              <span className="text-xs font-bold text-[#172B25]">
                 WhatsApp Customization Available
               </span>
               <input
@@ -1049,7 +1078,7 @@ export function AdminProductsPage() {
                     whatsappCustomizationAvailable: e.target.checked,
                   }))
                 }
-                className="h-4.5 w-4.5 shrink-0 cursor-pointer rounded border-[#CBB0F2] accent-[#6A11CB]"
+                className="h-4.5 w-4.5 shrink-0 cursor-pointer rounded border-[#CBE4D8] accent-[#087A55]"
               />
             </label>
           </div>
@@ -1061,6 +1090,7 @@ export function AdminProductsPage() {
         title="Delete Product?"
         message={`Are you sure you want to permanently remove "${deleteTarget?.name ?? ''}" from your store?`}
         confirmLabel="Delete"
+        danger
         onConfirm={() => void confirmDeleteProduct()}
         onCancel={() => setDeleteTarget(null)}
       />

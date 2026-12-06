@@ -1,21 +1,27 @@
-import React, { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
+  HelpCircle,
+  KeyRound,
   Lock,
   Mail,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import { BrandLogo } from '../../components/ui/BrandLogo';
+
+const REMEMBER_EMAIL_KEY = 'gk_admin_remember_email';
 
 export function AdminLoginPage() {
   const {
     adminSession,
-    isAuthReady,
     isAdminPasscodeConfigured,
     authorizedAdminEmail,
     setupAdminPasscode,
@@ -23,23 +29,31 @@ export function AdminLoginPage() {
   } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const from =
+    (location.state as { from?: string } | null)?.from || '/admin';
 
-  const [email, setEmail] = useState(authorizedAdminEmail);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem(REMEMBER_EMAIL_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [passcode, setPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPasscode, setShowPasscode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
-  const from =
-    (location.state as { from?: string } | null)?.from &&
-    (location.state as { from?: string }).from !== '/admin/login'
-      ? (location.state as { from: string }).from
-      : '/admin';
+  useEffect(() => {
+    if (adminSession) {
+      navigate(from, { replace: true });
+    }
+  }, [adminSession, navigate, from]);
 
-  if (isAuthReady && adminSession) {
-    return <Navigate to={from} replace />;
-  }
+  const isFirstTimeSetup = !isSupabaseConfigured() && !isAdminPasscodeConfigured;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,199 +61,277 @@ export function AdminLoginPage() {
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      setError('Please enter your admin email address.');
+      setError('Please enter your authorized admin email address.');
       return;
     }
-    if (!password.trim()) {
-      setError('Please enter your password.');
+    if (!passcode.trim()) {
+      setError('Please enter your admin password.');
       return;
     }
 
-    if (!isAdminPasscodeConfigured) {
-      if (password.trim().length < 6) {
-        setError('Create a password with at least 6 characters.');
+    if (isFirstTimeSetup) {
+      if (passcode.trim().length < 6) {
+        setError('Admin password must be at least 6 characters.');
         return;
       }
-      if (password.trim() !== confirmPassword.trim()) {
-        setError('Passwords do not match.');
+      if (passcode.trim() !== confirmPasscode.trim()) {
+        setError('Passwords do not match. Please confirm your password.');
         return;
       }
     }
 
     setSubmitting(true);
     try {
-      if (!isAdminPasscodeConfigured) {
+      try {
+        if (rememberMe) {
+          localStorage.setItem(REMEMBER_EMAIL_KEY, normalizedEmail);
+        } else {
+          localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+
+      if (isFirstTimeSetup) {
         await setupAdminPasscode({
           email: normalizedEmail,
-          passcode: password.trim(),
+          passcode: passcode.trim(),
+          displayName: 'GiftKart Store Admin',
         });
       } else {
         await signInAdminDemo({
           email: normalizedEmail,
-          passcode: password.trim(),
+          passcode: passcode.trim(),
         });
       }
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to authenticate admin credentials.'
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-[#F7F3FF]">
-      {/* Branded Purple-Pink Gradient Top Hero matching Mockup Screen 1 */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#5B0EB7] via-[#6A11CB] to-[#D6288E] px-5 pb-20 pt-12 text-center text-white">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF4D8D]/25 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-white/15 blur-2xl"
-        />
-
-        <div className="relative mx-auto flex max-w-sm flex-col items-center">
-          <BrandLogo size="md" inverted />
-          <p className="mt-2.5 text-[13.5px] font-bold tracking-wide text-white/95">
-            Admin Panel
-          </p>
-        </div>
-      </div>
-
-      {/* Crisp White Login Card Overlapping Hero */}
-      <div className="relative z-10 mx-auto -mt-12 w-full max-w-sm flex-1 px-4 pb-10">
-        <div className="rounded-[26px] border border-[#EBD8FF] bg-white p-5 shadow-[0_18px_40px_-18px_rgba(106,17,203,0.28)]">
-          <div className="text-center">
-            <h2 className="text-[19px] font-extrabold text-[#1E1035]">
-              {isAdminPasscodeConfigured ? 'Admin Login' : 'Set Admin Password'}
-            </h2>
-            <p className="mt-1 text-[12px] text-[#685782]">
-              {isAdminPasscodeConfigured
-                ? 'Access to manage your GiftKart store'
-                : 'First-time setup for your authorized GiftKart admin account'}
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F8F7] px-4 py-8 text-[#172B25]">
+      <div className="w-full max-w-[400px]">
+        {/* Clean White Stitch Login Card */}
+        <div className="rounded-[28px] border border-[#E1EAE5] bg-white p-6 shadow-[0_18px_42px_-20px_rgba(7,91,67,0.18)] sm:p-7">
+          {/* Brand Logo + Subtitle */}
+          <div className="flex flex-col items-center text-center">
+            <BrandLogo size="md" />
+            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#E8F7F0] px-3 py-1 text-[11px] font-extrabold text-[#087A55]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{isFirstTimeSetup ? 'First-Time Admin Setup' : 'Authorized Admin Access'}</span>
+            </span>
+            <h1 className="mt-3 text-[20px] font-extrabold tracking-tight text-[#172B25]">
+              {isFirstTimeSetup ? 'Create Admin Password' : 'Sign in to GiftKart'}
+            </h1>
+            <p className="mt-1 text-[12px] text-[#4A5C56]">
+              {isFirstTimeSetup
+                ? 'Set up your secure administrator credentials to continue.'
+                : 'Manage orders, products, verified reviews & store settings.'}
             </p>
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="mt-3.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] font-medium text-rose-700"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-4 space-y-3" noValidate>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+            {/* Admin Email */}
             <div>
               <label
                 htmlFor="admin-email"
-                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+                className="mb-1.5 block text-[12px] font-bold text-[#172B25]"
               >
                 Admin Email
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A11CB]" />
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71817A]" />
                 <input
                   id="admin-email"
                   type="email"
                   autoComplete="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin.giftkart@gmail.com"
-                  className="h-11 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] pl-10 pr-3.5 text-[13.5px] font-medium text-[#1E1035] placeholder:text-[#9686AC] focus:border-[#6A11CB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6A11CB]/20"
+                  placeholder="Enter your admin email"
+                  className="h-11 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] pl-10 pr-3.5 text-[13.5px] font-medium text-[#172B25] placeholder:text-[#71817A] transition-colors focus:border-[#087A55] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#087A55]/15"
                 />
               </div>
             </div>
 
+            {/* Admin Password */}
             <div>
-              <label
-                htmlFor="admin-password"
-                className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
-              >
-                {isAdminPasscodeConfigured ? 'Password' : 'Create Password (min 6 chars)'}
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="admin-password"
+                  className="text-[12px] font-bold text-[#172B25]"
+                >
+                  {isFirstTimeSetup ? 'Create Password' : 'Password'}
+                </label>
+                {!isFirstTimeSetup && (
+                  <button
+                    type="button"
+                    onClick={() => setForgotOpen(true)}
+                    className="cursor-pointer text-[11.5px] font-bold text-[#087A55] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A11CB]" />
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71817A]" />
                 <input
                   id="admin-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={isAdminPasscodeConfigured ? 'current-password' : 'new-password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isAdminPasscodeConfigured ? 'Enter your password' : 'Set a strong password'}
-                  className="h-11 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] pl-10 pr-10 text-[13.5px] font-medium text-[#1E1035] placeholder:text-[#9686AC] focus:border-[#6A11CB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6A11CB]/20"
+                  type={showPasscode ? 'text' : 'password'}
+                  autoComplete={isFirstTimeSetup ? 'new-password' : 'current-password'}
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter your password"
+                  className="h-11 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] pl-10 pr-11 text-[13.5px] font-medium text-[#172B25] placeholder:text-[#71817A] transition-colors focus:border-[#087A55] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#087A55]/15"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7A6894] hover:text-[#6A11CB]"
+                  onClick={() => setShowPasscode((prev) => !prev)}
+                  aria-label={showPasscode ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#4A5C56] hover:bg-[#E8F7F0] hover:text-[#087A55]"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPasscode ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
-            {!isAdminPasscodeConfigured && (
+            {/* Confirm Password (First-Time Local Setup Only) */}
+            {isFirstTimeSetup && (
               <div>
                 <label
-                  htmlFor="admin-password-confirm"
-                  className="mb-1 block text-[11.5px] font-bold text-[#4A3860]"
+                  htmlFor="admin-confirm-password"
+                  className="mb-1.5 block text-[12px] font-bold text-[#172B25]"
                 >
                   Confirm Password
                 </label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A11CB]" />
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71817A]" />
                   <input
-                    id="admin-password-confirm"
-                    type={showPassword ? 'text' : 'password'}
+                    id="admin-confirm-password"
+                    type={showPasscode ? 'text' : 'password'}
                     autoComplete="new-password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    value={confirmPasscode}
+                    onChange={(e) => setConfirmPasscode(e.target.value)}
                     placeholder="Re-enter your password"
-                    className="h-11 w-full rounded-xl border border-[#DFCEF7] bg-[#FAF8FF] pl-10 pr-3.5 text-[13.5px] font-medium text-[#1E1035] placeholder:text-[#9686AC] focus:border-[#6A11CB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6A11CB]/20"
+                    className="h-11 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] pl-10 pr-3.5 text-[13.5px] font-medium text-[#172B25] placeholder:text-[#71817A] transition-colors focus:border-[#087A55] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#087A55]/15"
                   />
                 </div>
               </div>
             )}
 
+            {/* Remember Me */}
+            {!isFirstTimeSetup && (
+              <label className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-[#4A5C56] select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#CBD8D2] accent-[#087A55]"
+                />
+                <span>Remember admin email on this device</span>
+              </label>
+            )}
+
+            {/* Error Alert */}
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[12px] font-semibold text-[#991B1B]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BA1A1A]" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Primary Green Submit Button */}
             <button
               type="submit"
               disabled={submitting}
-              className="mt-1 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6A11CB] via-[#7E1DE0] to-[#B026B8] px-5 text-[14px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(106,17,203,0.55)] transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-65"
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087A55] text-[14px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.65)] transition-all hover:bg-[#075B43] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-65"
             >
+              <CheckCircle2 className="h-4 w-4" />
               <span>
                 {submitting
-                  ? 'Signing In...'
-                  : isAdminPasscodeConfigured
-                    ? 'Log In'
-                    : 'Save Password & Enter'}
+                  ? 'Signing in...'
+                  : isFirstTimeSetup
+                    ? 'Save Password & Enter'
+                    : 'Secure Login'}
               </span>
-              <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <div className="mt-4 flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-[#5E4D75]">
-            <ShieldCheck className="h-4 w-4 text-[#6A11CB]" />
-            <span>Secure Admin Access</span>
+          <div className="mt-5 border-t border-[#EDF3F0] pt-4 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#4A5C56] transition-colors hover:text-[#087A55]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to GiftKart Storefront</span>
+            </Link>
           </div>
         </div>
-
-        <div className="mt-5 text-center">
-          <Link
-            to="/"
-            className="text-xs font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
-          >
-            ← Return to GiftKart Storefront
-          </Link>
-        </div>
       </div>
+
+      {/* Forgot Password Info Modal */}
+      {forgotOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin Password Recovery"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F241D]/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setForgotOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E1EAE5] bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                  <HelpCircle className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-[14.5px] font-extrabold text-[#172B25]">
+                    Admin Password Reset
+                  </h2>
+                  <p className="text-[11px] text-[#4A5C56]">
+                    Protected single-admin access
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                aria-label="Close"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-[#F0F6F3] text-[#4A5C56]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-3 text-[12.5px] leading-relaxed text-[#4A5C56]">
+              For store security, GiftKart Admin login is restricted to the authorized administrator account{' '}
+              <strong className="text-[#172B25]">{authorizedAdminEmail}</strong>. You can reset your Supabase Auth password from your Supabase Dashboard → Authentication → Users, or update it anytime inside Admin Security once logged in.
+            </p>
+            <button
+              type="button"
+              onClick={() => setForgotOpen(false)}
+              className="mt-4 h-10 w-full cursor-pointer rounded-xl bg-[#087A55] text-xs font-extrabold text-white hover:bg-[#075B43]"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

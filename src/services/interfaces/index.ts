@@ -107,6 +107,19 @@ export interface IOrderService {
     decision: 'APPROVE' | 'REJECT',
     note?: string
   ): Promise<DemoOrder>;
+  adminUpdateOrderDeliveryAddress(
+    orderId: string,
+    input: {
+      fullName: string;
+      phone: string;
+      addressLine1: string;
+      addressLine2?: string;
+      city: string;
+      state: string;
+      pincode: string;
+      note?: string;
+    }
+  ): Promise<DemoOrder>;
 }
 
 export interface CouponValidationResult {

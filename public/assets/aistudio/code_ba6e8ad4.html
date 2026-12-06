@@ -1,0 +1,342 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reviews Management — GiftKart Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-green': '#10A875',
+        'deep-green': '#087A55',
+        'dark-green': '#075B43',
+        'light-mint': '#E8F7F0',
+        'soft-bg': '#F5F8F7',
+        'brand-white': '#FFFFFF',
+        'border-mint': '#E1EAE5',
+        'success': '#087A55',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7F0',
+        'on-success-container': '#075B43',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#087A55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8F7F0',
+        'light-on-primary-container': '#075B43',
+        'light-secondary': '#087A55',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8F7F0',
+        'light-on-secondary-container': '#075B43',
+        'light-tertiary': '#1D4ED8',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DBEAFE',
+        'light-on-tertiary-container': '#1E3A8A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F5F8F7',
+        'light-on-background': '#172B25',
+        'light-surface': '#F5F8F7',
+        'light-surface-dim': '#E1EAE5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F6F3',
+        'light-surface-container': '#E8F7F0',
+        'light-surface-container-high': '#E1EAE5',
+        'light-surface-container-highest': '#D5E3DC',
+        'light-on-surface': '#172B25',
+        'light-surface-variant': '#E1EAE5',
+        'light-on-surface-variant': '#4A5C56',
+        'light-outline': '#71817A',
+        'light-outline-variant': '#E1EAE5',
+        'light-inverse-surface': '#172B25',
+        'light-inverse-on-surface': '#F5F8F7',
+        'light-inverse-primary': '#6EE7B7',
+        'light-shadow': '#075B43',
+        'light-scrim': '#075B43',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Mulish"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>.lucide { stroke-width: 1.85; }</style>
+</head>
+<body class="min-h-[884px] bg-light-surface text-light-on-surface font-body antialiased" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] flex flex-col max-w-3xl mx-auto bg-light-surface relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Frosted Glass Top App Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest/85 backdrop-blur-md border-b border-light-outline-variant text-light-on-surface px-gutter-lg py-gutter-md flex items-center justify-between">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../admin-dashboard/AdminDashboard.html" aria-label="Back to dashboard" class="p-1.5 rounded-md hover:bg-light-primary-container text-light-on-surface">
+          <i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i>
+        </a>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg">Reviews Management</h1>
+      </div>
+      <a href="../payments-settings/PaymentsAndSettings.html" aria-label="Admin profile" class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-md shadow-sm">A</a>
+    </header>
+
+    <main class="flex-1 px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md">
+      <!-- Search & Filters -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="relative flex items-center">
+          <i data-lucide="search" aria-hidden="true" class="w-5 h-5 text-light-on-surface-variant absolute left-3 pointer-events-none"></i>
+          <input id="revSearch" type="search" placeholder="Search by Order ID, customer, or product..." class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest pl-10 pr-gutter-md py-gutter-sm font-body text-body-md">
+        </div>
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <select id="revRatingFilter" aria-label="Filter by rating" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm">
+            <option value="ALL">All Ratings</option>
+            <option value="5">5 Stars</option>
+            <option value="4">4 Stars</option>
+          </select>
+          <select id="revPhotoFilter" aria-label="Filter by photo" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm">
+            <option value="ALL">All Photos</option>
+            <option value="YES">With Photo</option>
+          </select>
+          <select id="revStatusFilter" aria-label="Filter by status" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm">
+            <option value="ALL">All Status</option>
+            <option value="Approved">Approved</option>
+            <option value="Hidden">Hidden</option>
+          </select>
+        </div>
+      </section>
+
+      <div id="revToast" class="hidden rounded-md bg-success-container text-on-success-container px-gutter-md py-gutter-sm font-body text-body-sm"></div>
+
+      <!-- Reviews List -->
+      <section id="reviewsList" class="flex flex-col gap-gutter-md"></section>
+    </main>
+
+    <!-- Lightbox Modal -->
+    <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-light-scrim/80 flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-label="Review photo preview">
+      <div class="relative max-w-md w-full bg-light-surface-container-lowest rounded-xl p-gutter-md">
+        <button id="closeLightbox" type="button" aria-label="Close photo" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface text-light-on-surface flex items-center justify-center shadow">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <img id="lightboxImg" src alt="Uploaded customer review photo" class="w-full rounded-lg object-cover max-h-[618px]" data-stitch-vh="max-h-[618px]===max-h-[70vh]">
+      </div>
+    </div>
+
+    <!-- Edit Review Modal -->
+    <div id="editRevModal" class="hidden fixed inset-0 z-50 bg-light-scrim/50 flex items-end sm:items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-label="Edit review">
+      <div class="w-full max-w-md bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-lg flex flex-col gap-gutter-md">
+        <h2 class="font-title text-title-lg text-light-on-surface">Edit Review Comment</h2>
+        <textarea id="editRevText" rows="3" class="w-full rounded-md border border-light-outline-variant p-gutter-md font-body text-body-md"></textarea>
+        <div class="flex justify-end gap-gutter-sm">
+          <button id="cancelEditRev" type="button" class="px-gutter-lg py-gutter-sm rounded-md border border-light-outline-variant font-label text-label-md">Cancel</button>
+          <button id="saveEditRev" type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-md">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-3 left-3 right-3 z-30 max-w-3xl mx-auto rounded-full bg-light-surface-container-lowest/90 backdrop-blur-md border border-light-outline-variant shadow-lg px-gutter-sm py-1.5 grid grid-cols-5 items-center">
+      <a href="../admin-dashboard/AdminDashboard.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="layout-dashboard" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Dashboard</span>
+      </a>
+      <a href="../all-orders/AllOrders.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="receipt" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Orders</span>
+      </a>
+      <a href="../products-management/Products.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="package" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Products</span>
+      </a>
+      <a href="../reviews-management/ReviewsManagement.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full bg-light-primary-container text-light-primary transition-colors duration-state-change">
+        <i data-lucide="star" class="w-5 h-5 fill-current" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Reviews</span>
+      </a>
+      <a href="../payments-settings/PaymentsAndSettings.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-md text-light-on-surface-variant hover:text-light-primary">
+        <i data-lucide="layout-grid" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">More</span>
+      </a>
+    </nav>
+  </div>
+
+  <script data-stitch-original-script="25d867c16e8bd99d===../../images/product_photo_frame.jpg|||389bd1f0948afb42===../../images/product_coffee_mug.jpg">
+    (function () {
+      let reviews = [
+        { id: 1, orderId: '#GK12584', product: 'Personalized Photo Frame', img: 'https://lh3.googleusercontent.com/aida/ALJJyrB3bTFZbNsTUYaj_LS7K7Aa3M_YgIdAx2-L-0piA-jnngdxJjUUyMZLY585vVaVswQ4frMvw0p6gZPgipEYNF83hetcF0fsZaVAZ2TDyVdt1meU4-gkib1c4hsXz1dQqYcbQlDPb58QOP-xPmREWjOEC2mNVBXc_l8JHi4TKt3Q5sCptSxvLYethrxaII-Ipg9U1oHcko-tznvjncwpgAAk_c-fEIwotMWV0pEkWxrNdcTjsIGdlFs-SbiiPA', customer: 'Suman Das', rating: 5, comment: 'Excellent quality and fast delivery!', date: '05 Dec, 2026', status: 'Approved', edited: false, hasPhoto: true },
+        { id: 2, orderId: '#GK12571', product: 'Custom Coffee Mug', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBUPxI2q5gKK7nt9rNJUBB__PdPjKmNySEQr6UXfXhYGW0EMZAZGYA9InCpdoS180Q_5fBcxxtr4_2o04tli1GLacpDYBMg4vN59Mk0SPIl_upewkOqkuNf4pxr48t-zWNO9pAmSzi45jTY9W1H4sf9QKMV2yIR5Q_noJ-CGPQZNvcSYPCChhdPHRcfUvDYA1F3JLaKY3gLp19_aBb3WIlX7ZkM7AVR78m06qZX5MgdL4eIbt7yZTx6rz61', customer: 'Priya Roy', rating: 5, comment: 'Loved the print and packaging.', date: '28 Nov, 2026', status: 'Hidden', edited: true, hasPhoto: true }
+      ];
+
+      let editingId = null;
+      const listEl = document.getElementById('reviewsList');
+      const toastEl = document.getElementById('revToast');
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        setTimeout(function () { toastEl.classList.add('hidden'); }, 2500);
+      }
+
+      function render() {
+        const q = document.getElementById('revSearch').value.trim().toLowerCase();
+        const rf = document.getElementById('revRatingFilter').value;
+        const pf = document.getElementById('revPhotoFilter').value;
+        const sf = document.getElementById('revStatusFilter').value;
+
+        const filtered = reviews.filter(function (r) {
+          const mq = !q || r.orderId.toLowerCase().includes(q) || r.customer.toLowerCase().includes(q) || r.product.toLowerCase().includes(q);
+          const mr = rf === 'ALL' || String(r.rating) === rf;
+          const mp = pf === 'ALL' || r.hasPhoto;
+          const ms = sf === 'ALL' || r.status === sf;
+          return mq && mr && mp && ms;
+        });
+
+        listEl.innerHTML = filtered.map(function (r) {
+          const badgeCls = r.status === 'Approved' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container';
+          return '<article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest rounded-lg p-gutter-lg border border-light-outline-variant/60 shadow-sm flex flex-col gap-gutter-sm">' +
+            '<div class="flex items-start gap-gutter-md">' +
+              '<button type="button" data-lightbox="' + r.img + '" class="shrink-0 rounded-md overflow-hidden border border-light-outline-variant/50">' +
+                '<img src="' + r.img + '" alt="' + r.product + '" class="w-14 h-14 object-cover">' +
+              '</button>' +
+              '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center justify-between gap-gutter-xs">' +
+                  '<h2 class="font-title text-title-md text-light-on-surface truncate">' + r.product + '</h2>' +
+                  '<span class="px-gutter-sm py-0.5 rounded-full font-label text-label-sm ' + badgeCls + '">' + r.status + '</span>' +
+                '</div>' +
+                '<p class="font-mono text-mono-md text-light-primary">' + r.orderId + ' · ' + r.rating + '.0 <i data-lucide="star" class="w-3.5 h-3.5 inline fill-current"></i></p>' +
+                '<p class="font-body text-body-md text-light-on-surface-variant mt-1">"' + r.comment + '"' + (r.edited ? ' <span class="text-light-primary font-label text-label-sm">(Edited)</span>' : '') + '</p>' +
+                '<p class="font-body text-body-sm text-light-on-surface-variant mt-1">' + r.customer + ' · ' + r.date + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant/40">' +
+              '<button type="button" data-toggle="' + r.id + '" class="px-gutter-md py-1 rounded-md border border-light-primary text-light-primary bg-transparent hover:bg-light-primary-container/50 font-label text-label-sm transition-colors">' + (r.status === 'Approved' ? 'Hide' : 'Approve') + '</button>' +
+              '<button type="button" data-edit="' + r.id + '" class="px-gutter-md py-1 rounded-md border border-light-outline-variant text-light-on-surface bg-transparent hover:bg-light-surface-container-low font-label text-label-sm transition-colors">Edit</button>' +
+              '<button type="button" data-del="' + r.id + '" class="px-gutter-md py-1 rounded-md border border-light-error text-light-error bg-transparent hover:bg-light-error-container/50 font-label text-label-sm transition-colors">Delete</button>' +
+            '</div>' +
+          '</article>';
+        }).join('');
+
+        listEl.querySelectorAll('[data-lightbox]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            document.getElementById('lightboxImg').src = el.getAttribute('data-lightbox');
+            document.getElementById('lightboxModal').classList.remove('hidden');
+          });
+        });
+        listEl.querySelectorAll('[data-toggle]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            const id = Number(el.getAttribute('data-toggle'));
+            const item = reviews.find(function (x) { return x.id === id; });
+            item.status = item.status === 'Approved' ? 'Hidden' : 'Approved';
+            render(); if (window.lucide) lucide.createIcons();
+            showToast('Review ' + item.status.toLowerCase() + ' & synced with website.');
+          });
+        });
+        listEl.querySelectorAll('[data-edit]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            editingId = Number(el.getAttribute('data-edit'));
+            const item = reviews.find(function (x) { return x.id === editingId; });
+            document.getElementById('editRevText').value = item.comment;
+            document.getElementById('editRevModal').classList.remove('hidden');
+          });
+        });
+        listEl.querySelectorAll('[data-del]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            const id = Number(el.getAttribute('data-del'));
+            if (confirm('Delete this review permanently?')) {
+              reviews = reviews.filter(function (x) { return x.id !== id; });
+              render(); if (window.lucide) lucide.createIcons();
+              showToast('Review deleted.');
+            }
+          });
+        });
+      }
+
+      document.getElementById('closeLightbox').addEventListener('click', function () {
+        document.getElementById('lightboxModal').classList.add('hidden');
+      });
+      document.getElementById('cancelEditRev').addEventListener('click', function () {
+        document.getElementById('editRevModal').classList.add('hidden');
+      });
+      document.getElementById('saveEditRev').addEventListener('click', function () {
+        const item = reviews.find(function (x) { return x.id === editingId; });
+        if (item) {
+          item.comment = document.getElementById('editRevText').value.trim() || item.comment;
+          item.edited = true;
+        }
+        document.getElementById('editRevModal').classList.add('hidden');
+        render(); if (window.lucide) lucide.createIcons();
+        showToast('Review updated with Edited label.');
+      });
+
+      ['revSearch', 'revRatingFilter', 'revPhotoFilter', 'revStatusFilter'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', render);
+        document.getElementById(id).addEventListener('change', render);
+      });
+      render(); if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+  <script>if (window.lucide) lucide.createIcons();</script>
+
+
+</body></html>

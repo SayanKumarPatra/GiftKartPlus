@@ -20,6 +20,7 @@ import {
   AdminEmptyState,
   AdminToast,
 } from '../../components/admin/AdminSharedUI';
+import { AdminSystemHubTabs } from '../../components/admin/AdminSystemHubTabs';
 
 type DeletedCategory = 'customers' | 'orders' | 'payments';
 
@@ -194,20 +195,23 @@ export function AdminRecentlyDeletedPage() {
   })();
 
   return (
-    <div className="space-y-4 pb-4">
+    <div className="space-y-3.5 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
+      {/* Screen 12 System Management Hub Navigation */}
+      <AdminSystemHubTabs />
+
       {/* Page Intro */}
       <div className="flex flex-col gap-1 px-0.5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-[19px] font-extrabold tracking-tight text-[#1E1035]">
+          <h2 className="text-[18px] font-extrabold tracking-tight text-[#172B25]">
             Recently Deleted
           </h2>
-          <p className="text-[12px] font-medium text-[#685782]">
+          <p className="text-[12px] font-medium text-[#71817A]">
             Restore deleted Customers, Orders, or Payments, or permanently remove them.
           </p>
         </div>
@@ -217,7 +221,7 @@ export function AdminRecentlyDeletedPage() {
       <div
         role="tablist"
         aria-label="Recently Deleted categories"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#EBD8FF] bg-white p-1.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
       >
         {tabs.map(({ key, label, count, Icon }) => {
           const active = activeCategory === key;
@@ -230,15 +234,15 @@ export function AdminRecentlyDeletedPage() {
               onClick={() => setActiveCategory(key)}
               className={`flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold whitespace-nowrap transition-all ${
                 active
-                  ? 'bg-gradient-to-r from-[#6A11CB] to-[#8C28EA] text-white shadow-xs'
-                  : 'text-[#4A3860] hover:bg-[#FAF6FF] hover:text-[#6A11CB]'
+                  ? 'bg-[#087A55] text-white shadow-xs'
+                  : 'text-[#4A5C56] hover:bg-[#F0F6F3] hover:text-[#087A55]'
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{label}</span>
               <span
                 className={`tabular-nums text-[11px] ${
-                  active ? 'text-white/90' : 'text-[#75648E]'
+                  active ? 'text-white/90' : 'text-[#71817A]'
                 }`}
               >
                 ({count})
@@ -250,8 +254,8 @@ export function AdminRecentlyDeletedPage() {
 
       {/* Error Banner */}
       {error && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#FF4D8D]/35 bg-[#FFF0F6] p-3.5 text-xs text-[#9E1650]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D8D]" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#BA1A1A]" />
           <div className="min-w-0 flex-1">
             <p className="font-bold">Unable to load Recently Deleted records</p>
             <p className="mt-0.5 leading-relaxed">{error}</p>
@@ -265,7 +269,7 @@ export function AdminRecentlyDeletedPage() {
           {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="h-20 animate-pulse rounded-2xl border border-[#EBD8FF] bg-white/80"
+              className="h-20 animate-pulse rounded-2xl border border-[#E1EAE5] bg-white/80"
             />
           ))}
         </div>
@@ -279,11 +283,11 @@ export function AdminRecentlyDeletedPage() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.2)] md:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(7,91,67,0.16)] md:block">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                    <tr className="border-b border-[#EDF3F0] bg-[#F5F8F7] text-[11px] font-extrabold text-[#4A5C56]">
                       <th className="px-4 py-3">Customer</th>
                       <th className="px-4 py-3">Email / Phone</th>
                       <th className="px-4 py-3 text-right">Orders</th>
@@ -291,31 +295,31 @@ export function AdminRecentlyDeletedPage() {
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2E9FF]">
+                  <tbody className="divide-y divide-[#EDF3F0]">
                     {deleted.customers.map((customer) => {
                       const isRestoring = restoringKey === `customer:${customer.id}`;
                       return (
-                        <tr key={customer.id} className="hover:bg-[#FCF9FF]">
+                        <tr key={customer.id} className="hover:bg-[#F8FBFA]">
                           <td className="px-4 py-3">
-                            <p className="font-extrabold text-[#1E1035]">
+                            <p className="font-extrabold text-[#172B25]">
                               {customer.fullName || 'Customer'}
                             </p>
-                            <p className="mt-0.5 font-mono text-[10.5px] text-[#75648E]">
+                            <p className="mt-0.5 font-mono text-[10.5px] text-[#71817A]">
                               {customer.id}
                             </p>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-[#3E2A56]">
+                            <p className="font-semibold text-[#172B25]">
                               {customer.email || '—'}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-[#75648E]">
+                            <p className="mt-0.5 text-[11px] text-[#71817A]">
                               {customer.phone || 'No phone'}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-right font-bold tabular-nums text-[#6A11CB]">
+                          <td className="px-4 py-3 text-right font-bold tabular-nums text-[#087A55]">
                             {customer.orderCount}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#594A6B]">
+                          <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#4A5C56]">
                             {formatDateTime(customer.deletedAt)}
                           </td>
                           <td className="px-4 py-3">
@@ -324,7 +328,7 @@ export function AdminRecentlyDeletedPage() {
                                 type="button"
                                 disabled={isRestoring}
                                 onClick={() => void handleRestoreCustomer(customer)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8BEFA] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] whitespace-nowrap transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -334,7 +338,7 @@ export function AdminRecentlyDeletedPage() {
                                 onClick={() =>
                                   setPermanentTarget({ type: 'customer', record: customer })
                                 }
-                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] px-3 text-[11.5px] font-bold text-[#C81E62] whitespace-nowrap transition-colors hover:bg-[#FFE1EE]"
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] whitespace-nowrap transition-colors hover:bg-[#FEE2E2]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>Permanent Delete</span>
@@ -356,25 +360,25 @@ export function AdminRecentlyDeletedPage() {
                 return (
                   <div
                     key={customer.id}
-                    className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-extrabold text-[#1E1035]">
+                        <p className="truncate text-[14px] font-extrabold text-[#172B25]">
                           {customer.fullName || 'Customer'}
                         </p>
-                        <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#594A6B]">
+                        <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#4A5C56]">
                           {customer.email || '—'}
                         </p>
                         {customer.phone && (
-                          <p className="text-[11px] text-[#75648E]">{customer.phone}</p>
+                          <p className="text-[11px] text-[#71817A]">{customer.phone}</p>
                         )}
                       </div>
-                      <span className="shrink-0 text-[11.5px] font-extrabold tabular-nums text-[#6A11CB]">
+                      <span className="shrink-0 text-[11.5px] font-extrabold tabular-nums text-[#087A55]">
                         {customer.orderCount} {customer.orderCount === 1 ? 'order' : 'orders'}
                       </span>
                     </div>
-                    <p className="mt-2 border-t border-[#F3EAFF] pt-2 text-[11px] tabular-nums text-[#75648E]">
+                    <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
                       Deleted: {formatDateTime(customer.deletedAt)}
                     </p>
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -382,7 +386,7 @@ export function AdminRecentlyDeletedPage() {
                         type="button"
                         disabled={isRestoring}
                         onClick={() => void handleRestoreCustomer(customer)}
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D8BEFA] bg-[#FAF6FF] px-2.5 text-xs font-extrabold text-[#6A11CB] transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                         <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -392,7 +396,7 @@ export function AdminRecentlyDeletedPage() {
                         onClick={() =>
                           setPermanentTarget({ type: 'customer', record: customer })
                         }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] px-2.5 text-xs font-extrabold text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>Permanent Delete</span>
@@ -414,11 +418,11 @@ export function AdminRecentlyDeletedPage() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.2)] md:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(7,91,67,0.16)] md:block">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                    <tr className="border-b border-[#EDF3F0] bg-[#F5F8F7] text-[11px] font-extrabold text-[#4A5C56]">
                       <th className="px-4 py-3">Order ID</th>
                       <th className="px-4 py-3">Customer &amp; Contact</th>
                       <th className="px-4 py-3 text-right">Order Amount</th>
@@ -426,30 +430,30 @@ export function AdminRecentlyDeletedPage() {
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2E9FF]">
+                  <tbody className="divide-y divide-[#EDF3F0]">
                     {deleted.orders.map((order) => {
                       const isRestoring = restoringKey === `order:${order.id}`;
                       return (
-                        <tr key={order.id} className="hover:bg-[#FCF9FF]">
+                        <tr key={order.id} className="hover:bg-[#F8FBFA]">
                           <td className="px-4 py-3">
-                            <p className="font-extrabold text-[#1E1035]">
+                            <p className="font-extrabold text-[#172B25]">
                               #{order.orderNumber}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-[#75648E]">
+                            <p className="mt-0.5 text-[11px] text-[#71817A]">
                               {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'} ·{' '}
                               {order.paymentStatus}
                             </p>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="font-bold text-[#3E2A56]">{order.customerName}</p>
-                            <p className="mt-0.5 text-[11px] text-[#75648E]">
+                            <p className="font-bold text-[#172B25]">{order.customerName}</p>
+                            <p className="mt-0.5 text-[11px] text-[#71817A]">
                               {order.customerPhone || order.customerEmail || '—'}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
+                          <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#087A55]">
                             {formatInr(order.grandTotalInr)}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#594A6B]">
+                          <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#4A5C56]">
                             {formatDateTime(order.deletedAt)}
                           </td>
                           <td className="px-4 py-3">
@@ -458,7 +462,7 @@ export function AdminRecentlyDeletedPage() {
                                 type="button"
                                 disabled={isRestoring}
                                 onClick={() => void handleRestoreOrder(order)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8BEFA] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] whitespace-nowrap transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -468,7 +472,7 @@ export function AdminRecentlyDeletedPage() {
                                 onClick={() =>
                                   setPermanentTarget({ type: 'order', record: order })
                                 }
-                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] px-3 text-[11.5px] font-bold text-[#C81E62] whitespace-nowrap transition-colors hover:bg-[#FFE1EE]"
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] whitespace-nowrap transition-colors hover:bg-[#FEE2E2]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>Permanent Delete</span>
@@ -490,26 +494,26 @@ export function AdminRecentlyDeletedPage() {
                 return (
                   <div
                     key={order.id}
-                    className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-extrabold text-[#1E1035]">
+                        <p className="truncate text-[14px] font-extrabold text-[#172B25]">
                           #{order.orderNumber}
                         </p>
-                        <p className="mt-0.5 truncate text-xs font-bold text-[#3E2A56]">
+                        <p className="mt-0.5 truncate text-xs font-bold text-[#4A5C56]">
                           {order.customerName}
                         </p>
-                        <p className="truncate text-[11px] text-[#75648E]">
+                        <p className="truncate text-[11px] text-[#71817A]">
                           {order.customerPhone || order.customerEmail || '—'} ·{' '}
                           {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
                         </p>
                       </div>
-                      <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#6A11CB]">
+                      <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#087A55]">
                         {formatInr(order.grandTotalInr)}
                       </span>
                     </div>
-                    <p className="mt-2 border-t border-[#F3EAFF] pt-2 text-[11px] tabular-nums text-[#75648E]">
+                    <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
                       Deleted: {formatDateTime(order.deletedAt)}
                     </p>
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -517,7 +521,7 @@ export function AdminRecentlyDeletedPage() {
                         type="button"
                         disabled={isRestoring}
                         onClick={() => void handleRestoreOrder(order)}
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D8BEFA] bg-[#FAF6FF] px-2.5 text-xs font-extrabold text-[#6A11CB] transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                         <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -527,7 +531,7 @@ export function AdminRecentlyDeletedPage() {
                         onClick={() =>
                           setPermanentTarget({ type: 'order', record: order })
                         }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] px-2.5 text-xs font-extrabold text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>Permanent Delete</span>
@@ -548,11 +552,11 @@ export function AdminRecentlyDeletedPage() {
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,17,203,0.2)] md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(7,91,67,0.16)] md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#EFE3FF] bg-[#FAF6FF] text-[11px] font-extrabold text-[#594A6B]">
+                  <tr className="border-b border-[#EDF3F0] bg-[#F5F8F7] text-[11px] font-extrabold text-[#4A5C56]">
                     <th className="px-4 py-3">Payment ID &amp; Order</th>
                     <th className="px-4 py-3">Customer &amp; Contact</th>
                     <th className="px-4 py-3 text-right">Payment Amount</th>
@@ -560,29 +564,29 @@ export function AdminRecentlyDeletedPage() {
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2E9FF]">
+                <tbody className="divide-y divide-[#EDF3F0]">
                   {deleted.payments.map((payment) => {
                     const isRestoring = restoringKey === `payment:${payment.id}`;
                     return (
-                      <tr key={payment.id} className="hover:bg-[#FCF9FF]">
+                      <tr key={payment.id} className="hover:bg-[#F8FBFA]">
                         <td className="px-4 py-3">
-                          <p className="font-mono text-[11.5px] font-extrabold text-[#1E1035]">
+                          <p className="font-mono text-[11.5px] font-extrabold text-[#172B25]">
                             {payment.id}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-[#75648E]">
+                          <p className="mt-0.5 text-[11px] text-[#71817A]">
                             Order #{payment.orderNumber} · {payment.status}
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-bold text-[#3E2A56]">{payment.customerName}</p>
-                          <p className="mt-0.5 text-[11px] text-[#75648E]">
+                          <p className="font-bold text-[#172B25]">{payment.customerName}</p>
+                          <p className="mt-0.5 text-[11px] text-[#71817A]">
                             {payment.customerPhone || payment.customerEmail || '—'}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#6A11CB]">
+                        <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#087A55]">
                           {formatInr(payment.amountInr)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#594A6B]">
+                        <td className="px-4 py-3 whitespace-nowrap text-[11.5px] tabular-nums text-[#4A5C56]">
                           {formatDateTime(payment.deletedAt)}
                         </td>
                         <td className="px-4 py-3">
@@ -591,7 +595,7 @@ export function AdminRecentlyDeletedPage() {
                               type="button"
                               disabled={isRestoring}
                               onClick={() => void handleRestorePayment(payment)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8BEFA] bg-[#FAF6FF] px-3 text-[11.5px] font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] whitespace-nowrap transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -601,7 +605,7 @@ export function AdminRecentlyDeletedPage() {
                               onClick={() =>
                                 setPermanentTarget({ type: 'payment', record: payment })
                               }
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FF4D8D]/35 bg-[#FFF0F6] px-3 text-[11.5px] font-bold text-[#C81E62] whitespace-nowrap transition-colors hover:bg-[#FFE1EE]"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] whitespace-nowrap transition-colors hover:bg-[#FEE2E2]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Permanent Delete</span>
@@ -623,26 +627,26 @@ export function AdminRecentlyDeletedPage() {
               return (
                 <div
                   key={payment.id}
-                  className="rounded-2xl border border-[#EBD8FF] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(106,17,203,0.18)]"
+                  className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[12px] font-extrabold text-[#1E1035]">
+                      <p className="truncate font-mono text-[12px] font-extrabold text-[#172B25]">
                         {payment.id}
                       </p>
-                      <p className="mt-0.5 truncate text-xs font-bold text-[#3E2A56]">
+                      <p className="mt-0.5 truncate text-xs font-bold text-[#4A5C56]">
                         Order #{payment.orderNumber} · {payment.customerName}
                       </p>
-                      <p className="truncate text-[11px] text-[#75648E]">
+                      <p className="truncate text-[11px] text-[#71817A]">
                         {payment.customerPhone || payment.customerEmail || '—'} ·{' '}
                         {payment.status}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#6A11CB]">
+                    <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#087A55]">
                       {formatInr(payment.amountInr)}
                     </span>
                   </div>
-                  <p className="mt-2 border-t border-[#F3EAFF] pt-2 text-[11px] tabular-nums text-[#75648E]">
+                  <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
                     Deleted: {formatDateTime(payment.deletedAt)}
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -650,7 +654,7 @@ export function AdminRecentlyDeletedPage() {
                       type="button"
                       disabled={isRestoring}
                       onClick={() => void handleRestorePayment(payment)}
-                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D8BEFA] bg-[#FAF6FF] px-2.5 text-xs font-extrabold text-[#6A11CB] transition-colors hover:bg-[#F1E6FF] disabled:opacity-60"
+                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                     >
                       <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                       <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
@@ -660,7 +664,7 @@ export function AdminRecentlyDeletedPage() {
                       onClick={() =>
                         setPermanentTarget({ type: 'payment', record: payment })
                       }
-                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D8D]/35 bg-[#FFF0F6] px-2.5 text-xs font-extrabold text-[#C81E62] transition-colors hover:bg-[#FFE1EE]"
+                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       <span>Permanent Delete</span>
@@ -688,20 +692,20 @@ export function AdminRecentlyDeletedPage() {
       >
         {permanentDialogMeta && (
           <div className="space-y-2.5">
-            <div className="rounded-xl border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-2.5 text-xs">
-              <p className="font-extrabold text-[#1E1035]">
+            <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5 text-xs">
+              <p className="font-extrabold text-[#172B25]">
                 {permanentDialogMeta.primaryLabel}
               </p>
-              <p className="mt-0.5 text-[11.5px] font-semibold text-[#594A6B]">
+              <p className="mt-0.5 text-[11.5px] font-semibold text-[#4A5C56]">
                 {permanentDialogMeta.secondaryLabel}
               </p>
-              <p className="mt-1 break-all font-mono text-[10.5px] text-[#75648E]">
+              <p className="mt-1 break-all font-mono text-[10.5px] text-[#71817A]">
                 ID: {permanentDialogMeta.recordId}
               </p>
             </div>
-            <div className="flex items-start gap-2 rounded-xl border border-[#FF4D8D]/30 bg-[#FFF0F6] px-3 py-2 text-[11.5px] text-[#9E1650]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
-              <p className="leading-relaxed font-medium">{permanentDialogMeta.warning}</p>
+            <div className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11.5px] text-[#991B1B]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#BA1A1A]" />
+              <p className="font-medium leading-relaxed">{permanentDialogMeta.warning}</p>
             </div>
           </div>
         )}
