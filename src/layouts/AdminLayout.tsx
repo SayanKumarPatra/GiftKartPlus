@@ -198,25 +198,25 @@ export function AdminLayout() {
       {/* Main Content Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Clean Frosted Glass Top App Bar */}
-        <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/90 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3.5 lg:h-16 lg:px-6">
-            <div className="flex min-w-0 items-center gap-2.5">
+        <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex h-13 max-w-5xl items-center justify-between gap-2 px-3 lg:h-15 lg:px-6">
+            <div className="flex min-w-0 items-center gap-2">
               {isDashboard ? (
                 <>
                   <button
                     type="button"
                     onClick={() => setDrawerOpen(true)}
                     aria-label="Open admin menu"
-                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55] lg:hidden"
+                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55] lg:hidden"
                   >
-                    <Menu className="h-5 w-5" />
+                    <Menu className="h-[18px] w-[18px]" />
                   </button>
                   {/* Original GiftKart Logo with NO extra "Admin Panel" label beside it */}
                   <Link to="/admin" className="inline-flex items-center lg:hidden">
                     <BrandLogo size="sm" />
                   </Link>
                   <div className="hidden lg:block">
-                    <h1 className="text-[18px] font-extrabold tracking-tight text-[#172B25]">
+                    <h1 className="text-[17px] font-extrabold tracking-tight text-[#172B25]">
                       Dashboard
                     </h1>
                   </div>
@@ -227,11 +227,11 @@ export function AdminLayout() {
                     type="button"
                     onClick={() => navigate(backTo || '/admin')}
                     aria-label="Go back"
-                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
+                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
                   >
-                    <ArrowLeft className="h-4.5 w-4.5 stroke-[2.3]" />
+                    <ArrowLeft className="h-4 w-4 stroke-[2.2]" />
                   </button>
-                  <h1 className="truncate text-[16px] font-extrabold tracking-tight text-[#172B25] lg:text-[18px]">
+                  <h1 className="truncate text-[15px] font-extrabold tracking-tight text-[#172B25] lg:text-[17px]">
                     {title}
                   </h1>
                 </>
@@ -239,13 +239,13 @@ export function AdminLayout() {
             </div>
 
             {/* Right Actions: Live Notification Bell + Profile Avatar */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <Link
                 to="/admin/notifications"
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
+                className="relative flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
               >
-                <Bell className="h-[18px] w-[18px]" />
+                <Bell className="h-[17px] w-[17px]" />
                 {totalAlerts > 0 && (
                   <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#10A875] ring-2 ring-white" />
                 )}
@@ -255,7 +255,7 @@ export function AdminLayout() {
                 to="/admin/settings"
                 aria-label="Admin settings and profile"
                 title={adminSession?.email || 'Admin Profile'}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#087A55] text-xs font-extrabold text-white shadow-xs transition-transform active:scale-95 hover:bg-[#075B43]"
+                className="flex h-8.5 w-8.5 items-center justify-center rounded-full bg-[#087A55] text-[11.5px] font-extrabold text-white shadow-xs transition-transform active:scale-95 hover:bg-[#075B43]"
               >
                 {adminInitial}
               </Link>
@@ -264,7 +264,7 @@ export function AdminLayout() {
         </header>
 
         {/* Page Body */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 pb-28 pt-4 lg:px-6 lg:pb-10 lg:pt-5">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-22 pt-3 lg:px-6 lg:pb-8 lg:pt-4">
           <Outlet />
         </main>
       </div>
@@ -283,8 +283,8 @@ export function AdminLayout() {
             if (e.target === e.currentTarget) setDrawerOpen(false);
           }}
         >
-          <div className="flex h-full w-[86%] max-w-[330px] flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#EDF3F0] px-4 py-3.5">
+          <div className="flex h-full w-[84%] max-w-[310px] flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#EDF3F0] px-3.5 py-3">
               <BrandLogo size="sm" />
               <button
                 type="button"
@@ -296,17 +296,17 @@ export function AdminLayout() {
               </button>
             </div>
 
-            <div className="border-b border-[#EDF3F0] bg-[#F5F8F7] px-4 py-3">
-              <p className="truncate text-[13px] font-extrabold text-[#172B25]">
+            <div className="border-b border-[#EDF3F0] bg-[#F5F8F7] px-3.5 py-2.5">
+              <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
                 {adminSession?.displayName || 'GiftKart Admin'}
               </p>
-              <p className="truncate text-[11px] font-medium text-[#4A5C56]">
+              <p className="truncate text-[10.5px] font-medium text-[#4A5C56]">
                 {adminSession?.email || 'Authorized Administrator'}
               </p>
             </div>
 
-            <div className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-              <p className="px-2 pb-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[#71817A]">
+            <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-2.5">
+              <p className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[#71817A]">
                 Store Management
               </p>
               {MORE_DRAWER_ITEMS.map(({ to, label, subtitle, Icon }) => {
@@ -316,35 +316,35 @@ export function AdminLayout() {
                     key={to}
                     to={to}
                     onClick={() => setDrawerOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors ${
                       active
                         ? 'bg-[#E8F7F0] text-[#087A55]'
                         : 'text-[#172B25] hover:bg-[#F5F8F7]'
                     }`}
                   >
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                         active
                           ? 'bg-[#087A55] text-white'
                           : 'bg-[#F0F6F3] text-[#087A55]'
                       }`}
                     >
-                      <Icon className="h-4.5 w-4.5" />
+                      <Icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold">{label}</p>
-                      <p className="truncate text-[11px] text-[#4A5C56]">{subtitle}</p>
+                      <p className="truncate text-[12.5px] font-bold">{label}</p>
+                      <p className="truncate text-[10.5px] text-[#4A5C56]">{subtitle}</p>
                     </div>
                   </Link>
                 );
               })}
             </div>
 
-            <div className="space-y-2 border-t border-[#EDF3F0] p-3">
+            <div className="space-y-1.5 border-t border-[#EDF3F0] p-2.5">
               <Link
                 to="/"
                 onClick={() => setDrawerOpen(false)}
-                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] text-xs font-bold text-[#087A55]"
+                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] text-[11.5px] font-bold text-[#087A55]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>View Customer Storefront</span>
@@ -352,7 +352,7 @@ export function AdminLayout() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-bold text-[#BA1A1A]"
+                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11.5px] font-bold text-[#BA1A1A]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Sign Out</span>

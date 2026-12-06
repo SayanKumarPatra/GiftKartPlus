@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -10,11 +10,9 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  Film,
   Image as ImageIcon,
   MapPin,
   Menu,
-  Percent,
   PlayCircle,
   Plus,
   Save,
@@ -36,6 +34,7 @@ import {
   readImageFileAsDataUrl,
 } from '../../components/admin/AdminSharedUI';
 import { AdminAnimationBannerManager } from '../../components/admin/AdminAnimationBannerManager';
+import { AdminMarketingHubTabs } from '../../components/admin/AdminMarketingHubTabs';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import {
   MobileAnimatedHero,
@@ -69,7 +68,6 @@ function createUniqueBannerId(): string {
 }
 
 export function AdminBannerPage() {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: settings } = useStoreSettings();
   const { data: publishedAnimation } = usePublishedMobileAnimation();
@@ -90,7 +88,7 @@ export function AdminBannerPage() {
 
   const [selectedMode, setSelectedMode] = useState<MobileBannerMode>(savedBannerMode);
   const [savingMode, setSavingMode] = useState(false);
-  const [showModePreview, setShowModePreview] = useState(true);
+  const [showModePreview, setShowModePreview] = useState(false);
 
   const [previewIdx, setPreviewIdx] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -344,62 +342,43 @@ export function AdminBannerPage() {
   const isEditingExisting = slides.some((s) => s.id === draft.id);
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 11 Unified 3-Tab Switcher: Banner Settings | 3D Banner | Offers */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]">
-        <button
-          type="button"
-          onClick={() => switchHubTab('SLIDING')}
-          className={`inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold transition-all ${
-            activeHubTab === 'SLIDING'
-              ? 'bg-[#087A55] text-white shadow-xs'
-              : 'text-[#4A5C56] hover:bg-[#F5F8F7]'
-          }`}
-        >
-          <ImageIcon className="h-3.5 w-3.5" />
-          <span>Banner Settings</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => switchHubTab('3D')}
-          className={`inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold transition-all ${
-            activeHubTab === '3D'
-              ? 'bg-[#087A55] text-white shadow-xs'
-              : 'text-[#4A5C56] hover:bg-[#F5F8F7]'
-          }`}
-        >
-          <Film className="h-3.5 w-3.5" />
-          <span>3D Banner</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/offers')}
-          className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold text-[#4A5C56] transition-all hover:bg-[#F5F8F7]"
-        >
-          <Percent className="h-3.5 w-3.5" />
-          <span>Offers</span>
-        </button>
-      </div>
+      {/* Unified Marketing Hub 3-Tab Switcher */}
+      <AdminMarketingHubTabs
+        activeTab={activeHubTab}
+        onSelectBannerTab={switchHubTab}
+      />
 
-      {/* MOBILE HOMEPAGE BANNER MODE SWITCHER */}
-      <section
-        aria-labelledby="admin-banner-mode-heading"
-        className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)]"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2
-              id="admin-banner-mode-heading"
-              className="text-[15px] font-extrabold text-[#172B25]"
-            >
-              Mobile Homepage Banner Mode
-            </h2>
+      {/* TAB CONTENT: 3D ANIMATION BANNER MANAGER */}
+      {activeHubTab === '3D' && (
+        <AdminAnimationBannerManager
+          activeMode={savedBannerMode}
+          onNotice={showNotice}
+        />
+      )}
+
+      {/* TAB CONTENT: SLIDING BANNERS & MODE SETTINGS */}
+      {activeHubTab === 'SLIDING' && (
+        <>
+          {/* MOBILE HOMEPAGE BANNER MODE SWITCHER */}
+          <section
+            aria-labelledby="admin-banner-mode-heading"
+            className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)]"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2
+                  id="admin-banner-mode-heading"
+                  className="text-[14.5px] font-extrabold text-[#172B25]"
+                >
+                  Mobile Homepage Banner Mode
+                </h2>
             <p className="mt-0.5 text-[11.5px] text-[#4A5C56]">
               Active live mode:{' '}
               <span className="font-extrabold text-[#087A55]">
@@ -654,19 +633,8 @@ export function AdminBannerPage() {
             <span>{savingMode ? 'Saving...' : 'Save Changes'}</span>
           </button>
         </div>
-      </section>
+          </section>
 
-      {/* TAB CONTENT: 3D ANIMATION BANNER MANAGER */}
-      {activeHubTab === '3D' && (
-        <AdminAnimationBannerManager
-          activeMode={savedBannerMode}
-          onNotice={showNotice}
-        />
-      )}
-
-      {/* TAB CONTENT: TRADITIONAL SLIDING BANNER LIBRARY */}
-      {activeHubTab === 'SLIDING' && (
-        <>
           <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.2)]">
             {activePreview ? (
               <div className="relative aspect-[3/1] w-full overflow-hidden rounded-xl bg-[#F0F6F3]">
@@ -744,7 +712,7 @@ export function AdminBannerPage() {
                   className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#087A55] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                  <span>Add</span>
+                  <span>Add Banner</span>
                 </button>
               </div>
             </div>
@@ -754,10 +722,10 @@ export function AdminBannerPage() {
             <AdminEmptyState
               icon={<ImageIcon className="h-5 w-5" />}
               title="No banners added yet."
-              description="Tap Add New Banner below to upload sliding banners for your homepage."
+              description="Tap Add Banner above to upload sliding banners for your homepage."
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {slides.map((slide, idx) => {
                 const label =
                   `${slide.titlePrefix} ${slide.titleHighlight}`.trim() ||
@@ -765,20 +733,20 @@ export function AdminBannerPage() {
                 return (
                   <div
                     key={slide.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <img
                         src={slide.imageUrl}
                         alt={label}
-                        className="h-12 w-20 shrink-0 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] object-cover"
+                        className="h-11 w-18 shrink-0 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] object-cover"
                       />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-extrabold text-[#172B25]">
                           {label}
                         </p>
-                        <p className="truncate text-[11px] text-[#71817A]">
-                          #{idx + 1} · Link: {slide.ctaHref || '/shop'}
+                        <p className="truncate text-[10.5px] text-[#71817A]">
+                          #{idx + 1} · {slide.ctaHref || '/shop'}
                         </p>
                         <div className="mt-1 flex items-center gap-1">
                           <button
@@ -830,15 +798,6 @@ export function AdminBannerPage() {
               })}
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={openNewBanner}
-            className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
-          >
-            <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-            <span>Add New Banner</span>
-          </button>
         </>
       )}
 

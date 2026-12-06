@@ -217,14 +217,14 @@ export function AdminDashboardPage() {
     adminSession?.displayName?.trim().split(/\s+/)[0] || 'Admin';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* Welcome Row + Live Sync Action */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h2 className="truncate text-[20px] font-extrabold tracking-tight text-[#172B25] sm:text-[22px]">
+          <h2 className="truncate text-[18px] font-extrabold tracking-tight text-[#172B25] sm:text-[20px]">
             Welcome, {firstName}
           </h2>
-          <p className="text-[12.5px] font-medium text-[#4A5C56]">
+          <p className="truncate text-[11.5px] font-medium text-[#4A5C56]">
             {lastSyncedAt
               ? `Live store overview · Synced ${lastSyncedAt}`
               : 'Live store overview'}
@@ -235,27 +235,27 @@ export function AdminDashboardPage() {
           type="button"
           disabled={syncing}
           onClick={() => void handleLiveSync()}
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE0D6] bg-white px-3.5 text-xs font-extrabold text-[#087A55] shadow-xs transition-colors hover:bg-[#E8F7F0] active:scale-95 disabled:opacity-60"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE0D6] bg-white px-3 text-[11.5px] font-extrabold text-[#087A55] shadow-xs transition-colors hover:bg-[#E8F7F0] active:scale-95 disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-          <span>{syncing ? 'Syncing...' : 'Sync'}</span>
+          <span>{syncing ? 'Syncing' : 'Sync'}</span>
         </button>
       </div>
 
       {/* 4 Borderless Quick Actions */}
-      <section aria-label="Quick Actions" className="grid grid-cols-4 gap-2.5 sm:gap-3">
+      <section aria-label="Quick Actions" className="grid grid-cols-4 gap-2 sm:gap-2.5">
         {QUICK_ACTIONS.map(({ to, label, Icon, bg, fg }) => (
           <Link
             key={to}
             to={to}
-            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-3.5 text-center shadow-[0_6px_18px_-14px_rgba(7,91,67,0.28)] ring-1 ring-[#E1EAE5]/80 transition-all hover:-translate-y-0.5 hover:ring-[#10A875]/45 active:scale-[0.97]"
+            className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-1.5 py-2.5 text-center shadow-[0_6px_16px_-14px_rgba(7,91,67,0.28)] ring-1 ring-[#E1EAE5]/90 transition-all hover:-translate-y-0.5 hover:ring-[#10A875]/45 active:scale-[0.97]"
           >
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg} ${fg}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl ${bg} ${fg}`}
             >
-              <Icon className="h-5 w-5" />
+              <Icon className="h-[18px] w-[18px]" />
             </span>
-            <span className="text-[11.5px] font-bold text-[#172B25] sm:text-xs">
+            <span className="w-full truncate text-[11px] font-bold text-[#172B25]">
               {label}
             </span>
           </Link>
@@ -263,133 +263,133 @@ export function AdminDashboardPage() {
       </section>
 
       {/* 4 KPI Summary Cards */}
-      <section aria-label="Store KPIs" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Store KPIs" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Link
           to="/admin/orders"
-          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-bold text-[#4A5C56]">
               Total Orders
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-              <ShoppingBag className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+              <ShoppingBag className="h-3.5 w-3.5" />
             </span>
           </div>
-          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+          <p className="mt-2 text-[22px] font-extrabold leading-none tabular-nums text-[#172B25]">
             {totalOrdersCount}
           </p>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#087A55]">
+          <p className="mt-1 truncate text-[10.5px] font-semibold text-[#087A55]">
             {products.length} catalog products
           </p>
         </Link>
 
         <Link
           to="/admin/customers"
-          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-bold text-[#4A5C56]">
-              Total Customers
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-bold text-[#4A5C56]">
+              Customers
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4338CA]">
-              <Users className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF] text-[#4338CA]">
+              <Users className="h-3.5 w-3.5" />
             </span>
           </div>
-          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+          <p className="mt-2 text-[22px] font-extrabold leading-none tabular-nums text-[#172B25]">
             {totalCustomersCount}
           </p>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#4A5C56]">
+          <p className="mt-1 truncate text-[10.5px] font-semibold text-[#4A5C56]">
             Registered accounts
           </p>
         </Link>
 
         <Link
           to="/admin/reviews"
-          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-bold text-[#4A5C56]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-bold text-[#4A5C56]">
               Verified Reviews
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#10A875]">
-              <Star className="h-4 w-4 fill-[#10A875]" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#10A875]">
+              <Star className="h-3.5 w-3.5 fill-[#10A875]" />
             </span>
           </div>
-          <p className="mt-2.5 text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+          <p className="mt-2 text-[22px] font-extrabold leading-none tabular-nums text-[#172B25]">
             {verifiedReviewsCount}
           </p>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#087A55]">
+          <p className="mt-1 truncate text-[10.5px] font-semibold text-[#087A55]">
             {reviewsWithPhotosCount} with photos
           </p>
         </Link>
 
         <Link
           to="/admin/reviews"
-          className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
+          className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.25)] transition-colors hover:border-[#10A875]/50"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-bold text-[#4A5C56]">
-              Average Rating
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-bold text-[#4A5C56]">
+              Avg. Rating
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-              <Star className="h-4 w-4 fill-[#087A55]" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+              <Star className="h-3.5 w-3.5 fill-[#087A55]" />
             </span>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#172B25]">
+          <div className="mt-2 flex items-baseline gap-1">
+            <p className="text-[22px] font-extrabold leading-none tabular-nums text-[#172B25]">
               {averageRating !== null ? averageRating.toFixed(1) : '—'}
             </p>
             {averageRating !== null && (
-              <span className="text-xs font-extrabold text-[#10A875]">/ 5.0</span>
+              <span className="text-[11px] font-extrabold text-[#10A875]">/ 5.0</span>
             )}
           </div>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#4A5C56]">
-            {verifiedReviewsCount > 0 ? 'Across delivered orders' : 'No ratings yet'}
+          <p className="mt-1 truncate text-[10.5px] font-semibold text-[#4A5C56]">
+            {verifiedReviewsCount > 0 ? 'Delivered orders' : 'No ratings yet'}
           </p>
         </Link>
       </section>
 
       {/* Main 2-Column Content on Desktop: Orders by Status + Recent Reviews */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* Orders by Status Breakdown */}
-        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.2)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-[15px] font-extrabold text-[#172B25]">
+        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.2)]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-[14px] font-extrabold text-[#172B25]">
                 Orders by Status
               </h3>
-              <p className="text-[11.5px] text-[#4A5C56]">
+              <p className="text-[11px] text-[#4A5C56]">
                 Tap any status to filter All Orders
               </p>
             </div>
             <Link
               to="/admin/orders"
-              className="text-xs font-extrabold text-[#087A55] hover:underline"
+              className="shrink-0 text-[11.5px] font-extrabold text-[#087A55] hover:underline"
             >
               View All
             </Link>
           </div>
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-1.5">
             {statusBreakdown.map((item) => (
               <Link
                 key={item.label}
                 to={`/admin/orders?status=${encodeURIComponent(item.queryStatus)}`}
-                className="block rounded-xl p-2 -mx-2 transition-colors hover:bg-[#F5F8F7]"
+                className="block rounded-xl px-2 py-1.5 -mx-2 transition-colors hover:bg-[#F5F8F7]"
               >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 font-bold text-[#172B25]">
-                    <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
-                    <span>{item.label}</span>
+                <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <span className="flex min-w-0 items-center gap-2 font-bold text-[#172B25]">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${item.dot}`} />
+                    <span className="truncate">{item.label}</span>
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${item.pill}`}
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums ${item.pill}`}
                   >
                     {item.count}
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EDF3F0]">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EDF3F0]">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${item.bar}`}
                     style={{ width: `${orders.length > 0 ? Math.max(item.count > 0 ? 6 : 0, item.percent) : 0}%` }}
@@ -401,28 +401,28 @@ export function AdminDashboardPage() {
         </section>
 
         {/* Recent Customer Reviews */}
-        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(7,91,67,0.2)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-[15px] font-extrabold text-[#172B25]">
+        <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-16px_rgba(7,91,67,0.2)]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-[14px] font-extrabold text-[#172B25]">
                 Recent Reviews
               </h3>
-              <p className="text-[11.5px] text-[#4A5C56]">
+              <p className="text-[11px] text-[#4A5C56]">
                 Verified customer feedback &amp; ratings
               </p>
             </div>
             <Link
               to="/admin/reviews"
-              className="text-xs font-extrabold text-[#087A55] hover:underline"
+              className="shrink-0 text-[11.5px] font-extrabold text-[#087A55] hover:underline"
             >
               Manage
             </Link>
           </div>
 
           {recentReviews.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBE0D6] bg-[#F5F8F7] px-4 py-8 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                <Star className="h-5 w-5" />
+            <div className="mt-3 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBE0D6] bg-[#F5F8F7] px-4 py-6 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                <Star className="h-4.5 w-4.5" />
               </span>
               <p className="mt-2 text-xs font-extrabold text-[#172B25]">
                 No customer reviews yet
@@ -432,7 +432,7 @@ export function AdminDashboardPage() {
               </p>
             </div>
           ) : (
-            <div className="mt-3.5 divide-y divide-[#EDF3F0]">
+            <div className="mt-3 divide-y divide-[#EDF3F0]">
               {recentReviews.map((rev) => {
                 const img = productImageMap.get(rev.productId);
                 const edited =
@@ -442,9 +442,9 @@ export function AdminDashboardPage() {
                   <Link
                     key={rev.id}
                     to="/admin/reviews"
-                    className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:bg-[#F5F8F7]/60"
+                    className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0 transition-colors hover:bg-[#F5F8F7]/60"
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                       {img ? (
                         <img
                           src={img}
@@ -452,13 +452,13 @@ export function AdminDashboardPage() {
                           className="h-full w-full object-contain"
                         />
                       ) : (
-                        <Package className="h-4.5 w-4.5 text-[#71817A]" />
+                        <Package className="h-4 w-4 text-[#71817A]" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
+                          <p className="truncate text-[12px] font-extrabold text-[#172B25]">
                             {rev.productName || 'GiftKart Product'}
                           </p>
                           {edited && (
@@ -480,10 +480,10 @@ export function AdminDashboardPage() {
                           ))}
                         </div>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[#4A5C56]">
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-[#4A5C56]">
                         {rev.comment || 'Rated without written comment.'}
                       </p>
-                      <p className="mt-1 text-[10.5px] font-semibold text-[#71817A]">
+                      <p className="mt-0.5 truncate text-[10px] font-semibold text-[#71817A]">
                         {rev.authorName} · {formatDateTime(edited && rev.updatedAt ? rev.updatedAt : rev.createdAt)}
                       </p>
                     </div>
@@ -565,25 +565,25 @@ export function AdminMorePage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Compact Admin Identity Card */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(7,91,67,0.22)]">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#087A55] text-sm font-extrabold text-white">
+      <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-14px_rgba(7,91,67,0.22)]">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#087A55] text-xs font-extrabold text-white">
             {(adminSession?.displayName?.trim()?.[0] || 'A').toUpperCase()}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+            <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
               {adminSession?.displayName || 'GiftKart Admin'}
             </p>
-            <p className="truncate text-[11.5px] font-medium text-[#4A5C56]">
+            <p className="truncate text-[11px] font-medium text-[#4A5C56]">
               {adminSession?.email}
             </p>
           </div>
         </div>
         <Link
           to="/"
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#E8F7F0] px-3 text-[11px] font-extrabold text-[#087A55]"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#E8F7F0] px-2.5 text-[11px] font-extrabold text-[#087A55]"
         >
           <ExternalLink className="h-3 w-3" />
           <span>Store</span>
@@ -591,27 +591,27 @@ export function AdminMorePage() {
       </div>
 
       {/* Menu Cards */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {MORE_ITEMS.map(({ to, label, subtitle, Icon }) => (
           <Link
             key={to}
             to={to}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 py-3 shadow-[0_6px_16px_-14px_rgba(7,91,67,0.2)] transition-all hover:border-[#10A875]/45 active:scale-[0.99]"
+            className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 shadow-[0_4px_14px_-12px_rgba(7,91,67,0.2)] transition-all hover:border-[#10A875]/45 active:scale-[0.99]"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                <Icon className="h-5 w-5" />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                <Icon className="h-[18px] w-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                <p className="truncate text-[13px] font-extrabold text-[#172B25]">
                   {label}
                 </p>
-                <p className="truncate text-[11.5px] text-[#4A5C56]">
+                <p className="truncate text-[11px] text-[#4A5C56]">
                   {subtitle}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#71817A]" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#71817A]" />
           </Link>
         ))}
       </div>
@@ -620,7 +620,7 @@ export function AdminMorePage() {
       <button
         type="button"
         onClick={() => void handleSignOut()}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+        className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
       >
         <LogOut className="h-4 w-4" />
         <span>Sign Out of Admin</span>

@@ -270,7 +270,7 @@ export function AdminNotificationsPage() {
   }
 
   return (
-    <div className="space-y-3.5 pb-4">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -278,18 +278,18 @@ export function AdminNotificationsPage() {
       />
 
       {/* Top Summary & Live Push Readiness Card */}
-      <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-              <BellRing className="h-5 w-5" />
+      <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+              <BellRing className="h-4.5 w-4.5" />
             </span>
-            <div>
-              <h2 className="text-[14.5px] font-extrabold text-[#172B25]">
-                Website &amp; Browser Push Alerts
+            <div className="min-w-0">
+              <h2 className="truncate text-[14px] font-extrabold text-[#172B25]">
+                Website &amp; Push Alerts
               </h2>
-              <p className="text-[11.5px] text-[#71817A]">
-                {activeCount}/{notifications.length} active · Lock-screen web push &amp; GiftKart chime
+              <p className="text-[11px] text-[#71817A]">
+                {activeCount}/{notifications.length} active · Web push &amp; chime
               </p>
             </div>
           </div>
@@ -300,7 +300,7 @@ export function AdminNotificationsPage() {
                 playGiftKartNotificationChime(true);
                 showNotice('Playing GiftKart notification chime!');
               }}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-[11.5px] font-bold text-[#087A55] hover:bg-[#D7EFE3]"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-[11px] font-bold text-[#087A55] hover:bg-[#D7EFE3]"
             >
               <Volume2 className="h-3.5 w-3.5" />
               <span>Test Tone</span>
@@ -308,7 +308,7 @@ export function AdminNotificationsPage() {
             <button
               type="button"
               onClick={openNewNotification}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#087A55] px-3 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#087A55] px-3 text-[11px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>Create</span>
@@ -317,9 +317,9 @@ export function AdminNotificationsPage() {
         </div>
 
         {/* Live Subscribed Browsers/Devices Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5 text-[11.5px] text-[#4A5C56]">
-          <div className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4 shrink-0 text-[#087A55]" />
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 py-2 text-[11px] text-[#4A5C56]">
+          <div className="flex items-center gap-1.5">
+            <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
             <span>
               <strong className="font-extrabold tabular-nums text-[#172B25]">
                 {pushStats ? pushStats.totalDevices : 0}
@@ -327,8 +327,8 @@ export function AdminNotificationsPage() {
               {(pushStats?.totalDevices ?? 0) === 1 ? 'browser' : 'browsers'} subscribed for web push alerts
             </span>
           </div>
-          <span className="text-[10.5px] font-semibold text-[#71817A]">
-            Order updates also push automatically
+          <span className="text-[10px] font-semibold text-[#71817A]">
+            Order updates push automatically
           </span>
         </div>
       </div>
@@ -341,20 +341,20 @@ export function AdminNotificationsPage() {
           description="Create an alert to publish it in the storefront bell and send a lock-screen push notification with sound to customers."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {notifications.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+              className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-[13.5px] font-extrabold text-[#172B25]">
+                    <p className="text-[13px] font-extrabold text-[#172B25]">
                       {item.title}
                     </p>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
                         item.isActive
                           ? 'bg-[#E8F7F0] text-[#087A55]'
                           : 'bg-[#F0F6F3] text-[#71817A]'
@@ -363,10 +363,10 @@ export function AdminNotificationsPage() {
                       {item.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </div>
-                  <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-[#4A5C56]">
+                  <p className="mt-1 whitespace-pre-line text-[11.5px] leading-relaxed text-[#4A5C56]">
                     {item.message}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#71817A]">
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-[#71817A]">
                     <Users className="h-3 w-3 text-[#087A55]" />
                     <span>All Store Customers</span>
                   </div>
@@ -379,7 +379,7 @@ export function AdminNotificationsPage() {
                 />
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EDF3F0] pt-2.5">
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EDF3F0] pt-2">
                 <button
                   type="button"
                   disabled={sendingPushId === item.id}
@@ -411,16 +411,6 @@ export function AdminNotificationsPage() {
         </div>
       )}
 
-      {/* Primary Create Notification CTA */}
-      <button
-        type="button"
-        onClick={openNewNotification}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-8px_rgba(8,122,85,0.45)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
-      >
-        <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-        <span>Create &amp; Send Push Notification</span>
-      </button>
-
       {/* Create / Edit Sheet Modal */}
       <AdminSheetModal
         open={editorOpen}
@@ -432,7 +422,7 @@ export function AdminNotificationsPage() {
             <button
               type="button"
               onClick={() => setEditorOpen(false)}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
+              className="h-10 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -440,7 +430,7 @@ export function AdminNotificationsPage() {
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
+              className="flex h-10 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
               <span>

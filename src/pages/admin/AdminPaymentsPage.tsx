@@ -164,49 +164,49 @@ export function AdminPaymentsPage() {
     deleteTarget?.status === 'Refunded';
 
   return (
-    <div className="space-y-3.5 pb-4">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 12 System Management Hub Navigation */}
+      {/* System Management Hub Navigation */}
       <AdminSystemHubTabs />
 
       {/* Live Payment KPI Summary */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#71817A]">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="truncate text-[10.5px] font-bold uppercase tracking-wide text-[#71817A]">
               Collected Value
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
-              <CheckCircle2 className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+              <CheckCircle2 className="h-3.5 w-3.5" />
             </span>
           </div>
-          <p className="mt-1.5 text-[18px] font-extrabold tabular-nums text-[#172B25]">
+          <p className="mt-1 text-[17px] font-extrabold tabular-nums text-[#172B25]">
             {formatInr(paymentSummary.settledTotal)}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-[#4A5C56]">
+          <p className="mt-0.5 text-[10.5px] font-medium text-[#4A5C56]">
             {paymentSummary.settledCount} settled{' '}
             {paymentSummary.settledCount === 1 ? 'record' : 'records'}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#71817A]">
-              Pending COD / Unpaid
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="truncate text-[10.5px] font-bold uppercase tracking-wide text-[#71817A]">
+              Pending COD
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
-              <CreditCard className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
+              <CreditCard className="h-3.5 w-3.5" />
             </span>
           </div>
-          <p className="mt-1.5 text-[18px] font-extrabold tabular-nums text-[#172B25]">
+          <p className="mt-1 text-[17px] font-extrabold tabular-nums text-[#172B25]">
             {paymentSummary.pendingCount}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-[#4A5C56]">
+          <p className="mt-0.5 text-[10.5px] font-medium text-[#4A5C56]">
             {transactions.length} total{' '}
             {transactions.length === 1 ? 'entry' : 'entries'}
           </p>
@@ -226,7 +226,7 @@ export function AdminPaymentsPage() {
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-bold transition-all ${
+              className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
                 active
                   ? 'bg-[#087A55] text-white shadow-xs'
                   : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#CBE4D8] hover:bg-[#F0F6F3]'
@@ -323,37 +323,37 @@ export function AdminPaymentsPage() {
           </div>
 
           {/* Mobile Compact Cards */}
-          <div className="space-y-2.5 md:hidden">
+          <div className="space-y-2 md:hidden">
             {filtered.map((txn) => (
               <div
                 key={txn.id}
-                className="flex w-full items-center gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+                className="flex w-full items-center gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-2.5 py-2.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
               >
                 <button
                   type="button"
                   onClick={() => setSelectedPaymentId(txn.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 text-left"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 text-left"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                      <CreditCard className="h-5 w-5" />
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                      <CreditCard className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[12px] font-extrabold text-[#172B25]">
+                      <p className="truncate font-mono text-[11.5px] font-extrabold text-[#172B25]">
                         {txn.id}
                       </p>
-                      <p className="truncate text-[11.5px] text-[#4A5C56]">
+                      <p className="truncate text-[11px] text-[#4A5C56]">
                         #{txn.orderNumber} · {txn.customerName}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-[13.5px] font-extrabold tabular-nums text-[#172B25]">
+                  <div className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="text-[13px] font-extrabold tabular-nums text-[#172B25]">
                       {formatInr(txn.amountInr)}
                     </span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getPaymentBadgeClasses(
+                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${getPaymentBadgeClasses(
                         txn.status
                       )}`}
                     >
@@ -367,9 +367,9 @@ export function AdminPaymentsPage() {
                   aria-label={`Delete payment ${txn.id}`}
                   title="Delete payment record"
                   onClick={() => setDeleteTarget(txn)}
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors active:scale-95 hover:bg-[#FEE2E2]"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors active:scale-95 hover:bg-[#FEE2E2]"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
@@ -390,7 +390,7 @@ export function AdminPaymentsPage() {
               onClick={() => {
                 if (selectedTxn) setDeleteTarget(selectedTxn);
               }}
-              className="flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] hover:bg-[#FEE2E2]"
+              className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] hover:bg-[#FEE2E2]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete Record</span>
@@ -398,7 +398,7 @@ export function AdminPaymentsPage() {
             <button
               type="button"
               onClick={() => setSelectedPaymentId(null)}
-              className="h-11 cursor-pointer rounded-xl bg-[#087A55] text-xs font-extrabold text-white transition-colors hover:bg-[#075B43]"
+              className="h-10 cursor-pointer rounded-xl bg-[#087A55] text-xs font-extrabold text-white transition-colors hover:bg-[#075B43]"
             >
               Done
             </button>

@@ -237,7 +237,7 @@ export function AdminSettingsPage() {
   if (activeSection && draft) {
     const sectionMeta = SETTINGS_GROUPS.find((g) => g.id === activeSection);
     return (
-      <div className="space-y-3.5 pb-4">
+      <div className="space-y-3 pb-4">
         <AdminToast
           message={toast?.message ?? null}
           tone={toast?.tone}
@@ -247,22 +247,22 @@ export function AdminSettingsPage() {
         <button
           type="button"
           onClick={() => setActiveSection(null)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE4D8] bg-[#E8F7F0] px-3 py-1.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#CBE4D8] bg-[#E8F7F0] px-3 py-1 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Website Settings</span>
+          <span>Back to Settings</span>
         </button>
 
         <form
           onSubmit={handleSave}
           noValidate
-          className="space-y-3 rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]"
+          className="space-y-3 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_8px_20px_-14px_rgba(7,91,67,0.16)]"
         >
-          <div className="border-b border-[#EDF3F0] pb-2.5">
-            <h2 className="text-[15.5px] font-extrabold text-[#172B25]">
+          <div className="border-b border-[#EDF3F0] pb-2">
+            <h2 className="text-[15px] font-extrabold text-[#172B25]">
               {sectionMeta?.title}
             </h2>
-            <p className="text-[11.5px] text-[#71817A]">
+            <p className="text-[11px] text-[#71817A]">
               {sectionMeta?.subtitle}
             </p>
           </div>
@@ -638,11 +638,11 @@ export function AdminSettingsPage() {
             </>
           )}
 
-          <div className="sticky bottom-[74px] z-20 -mx-4 rounded-b-2xl border-t border-[#EDF3F0] bg-white/98 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(7,91,67,0.18)] backdrop-blur-sm lg:bottom-0">
+          <div className="sticky bottom-[70px] z-20 -mx-3.5 rounded-b-2xl border-t border-[#EDF3F0] bg-white/98 px-3.5 py-2.5 shadow-[0_-8px_20px_-14px_rgba(7,91,67,0.18)] backdrop-blur-sm lg:bottom-0">
             <button
               type="submit"
               disabled={saving || uploadingLogo}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -661,31 +661,31 @@ export function AdminSettingsPage() {
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 12 System Management Hub Navigation */}
+      {/* System Management Hub Navigation */}
       <AdminSystemHubTabs />
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {SETTINGS_GROUPS.map(({ id, title, subtitle, Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => void openSection(id)}
-            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 py-3.5 text-left shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)] transition-all active:scale-[0.99] hover:border-[#087A55]/40"
+            className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 text-left shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)] transition-all active:scale-[0.99] hover:border-[#087A55]/40"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                <Icon className="h-5 w-5" />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                <Icon className="h-4.5 w-4.5" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+                <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                   {title}
                 </p>
-                <p className="truncate text-[11.5px] font-medium text-[#71817A]">
+                <p className="truncate text-[11px] font-medium text-[#71817A]">
                   {subtitle}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[#71817A]" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#71817A]" />
           </button>
         ))}
       </div>

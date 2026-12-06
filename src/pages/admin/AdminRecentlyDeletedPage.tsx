@@ -195,33 +195,31 @@ export function AdminRecentlyDeletedPage() {
   })();
 
   return (
-    <div className="space-y-3.5 pb-4">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 12 System Management Hub Navigation */}
+      {/* System Management Hub Navigation */}
       <AdminSystemHubTabs />
 
       {/* Page Intro */}
-      <div className="flex flex-col gap-1 px-0.5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-[18px] font-extrabold tracking-tight text-[#172B25]">
-            Recently Deleted
-          </h2>
-          <p className="text-[12px] font-medium text-[#71817A]">
-            Restore deleted Customers, Orders, or Payments, or permanently remove them.
-          </p>
-        </div>
+      <div className="px-0.5">
+        <h2 className="text-[16px] font-extrabold tracking-tight text-[#172B25]">
+          Recently Deleted
+        </h2>
+        <p className="text-[11.5px] font-medium text-[#71817A]">
+          Restore deleted Customers, Orders, or Payments, or permanently remove them.
+        </p>
       </div>
 
       {/* Category Switcher (Customers / Orders / Payments) */}
       <div
         role="tablist"
         aria-label="Recently Deleted categories"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+        className="grid grid-cols-3 gap-1 rounded-2xl border border-[#E1EAE5] bg-white p-1 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
       >
         {tabs.map(({ key, label, count, Icon }) => {
           const active = activeCategory === key;
@@ -232,7 +230,7 @@ export function AdminRecentlyDeletedPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveCategory(key)}
-              className={`flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold whitespace-nowrap transition-all ${
+              className={`flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-extrabold whitespace-nowrap transition-all ${
                 active
                   ? 'bg-[#087A55] text-white shadow-xs'
                   : 'text-[#4A5C56] hover:bg-[#F0F6F3] hover:text-[#087A55]'
@@ -241,7 +239,7 @@ export function AdminRecentlyDeletedPage() {
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{label}</span>
               <span
-                className={`tabular-nums text-[11px] ${
+                className={`shrink-0 tabular-nums text-[10px] ${
                   active ? 'text-white/90' : 'text-[#71817A]'
                 }`}
               >
@@ -354,52 +352,52 @@ export function AdminRecentlyDeletedPage() {
             </div>
 
             {/* Mobile Compact Cards */}
-            <div className="space-y-2.5 md:hidden">
+            <div className="space-y-2 md:hidden">
               {deleted.customers.map((customer) => {
                 const isRestoring = restoringKey === `customer:${customer.id}`;
                 return (
                   <div
                     key={customer.id}
-                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+                        <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                           {customer.fullName || 'Customer'}
                         </p>
-                        <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#4A5C56]">
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-[#4A5C56]">
                           {customer.email || '—'}
                         </p>
                         {customer.phone && (
-                          <p className="text-[11px] text-[#71817A]">{customer.phone}</p>
+                          <p className="text-[10.5px] text-[#71817A]">{customer.phone}</p>
                         )}
                       </div>
-                      <span className="shrink-0 text-[11.5px] font-extrabold tabular-nums text-[#087A55]">
+                      <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-[#087A55]">
                         {customer.orderCount} {customer.orderCount === 1 ? 'order' : 'orders'}
                       </span>
                     </div>
-                    <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
+                    <p className="mt-2 border-t border-[#EDF3F0] pt-1.5 text-[10.5px] tabular-nums text-[#71817A]">
                       Deleted: {formatDateTime(customer.deletedAt)}
                     </p>
-                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         disabled={isRestoring}
                         onClick={() => void handleRestoreCustomer(customer)}
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
+                        className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                        <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
+                        <span className="truncate">{isRestoring ? 'Restoring...' : 'Restore'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           setPermanentTarget({ type: 'customer', record: customer })
                         }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+                        className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2 text-[11px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                        <span>Permanent Delete</span>
+                        <span className="truncate">Permanent Delete</span>
                       </button>
                     </div>
                   </div>
@@ -488,53 +486,53 @@ export function AdminRecentlyDeletedPage() {
             </div>
 
             {/* Mobile Compact Cards */}
-            <div className="space-y-2.5 md:hidden">
+            <div className="space-y-2 md:hidden">
               {deleted.orders.map((order) => {
                 const isRestoring = restoringKey === `order:${order.id}`;
                 return (
                   <div
                     key={order.id}
-                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+                    className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-extrabold text-[#172B25]">
+                        <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
                           #{order.orderNumber}
                         </p>
-                        <p className="mt-0.5 truncate text-xs font-bold text-[#4A5C56]">
+                        <p className="mt-0.5 truncate text-[11.5px] font-bold text-[#4A5C56]">
                           {order.customerName}
                         </p>
-                        <p className="truncate text-[11px] text-[#71817A]">
+                        <p className="truncate text-[10.5px] text-[#71817A]">
                           {order.customerPhone || order.customerEmail || '—'} ·{' '}
                           {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
                         </p>
                       </div>
-                      <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#087A55]">
+                      <span className="shrink-0 text-[13.5px] font-extrabold tabular-nums text-[#087A55]">
                         {formatInr(order.grandTotalInr)}
                       </span>
                     </div>
-                    <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
+                    <p className="mt-2 border-t border-[#EDF3F0] pt-1.5 text-[10.5px] tabular-nums text-[#71817A]">
                       Deleted: {formatDateTime(order.deletedAt)}
                     </p>
-                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         disabled={isRestoring}
                         onClick={() => void handleRestoreOrder(order)}
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
+                        className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                        <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
+                        <span className="truncate">{isRestoring ? 'Restoring...' : 'Restore'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           setPermanentTarget({ type: 'order', record: order })
                         }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+                        className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2 text-[11px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                        <span>Permanent Delete</span>
+                        <span className="truncate">Permanent Delete</span>
                       </button>
                     </div>
                   </div>
@@ -621,53 +619,53 @@ export function AdminRecentlyDeletedPage() {
           </div>
 
           {/* Mobile Compact Cards */}
-          <div className="space-y-2.5 md:hidden">
+          <div className="space-y-2 md:hidden">
             {deleted.payments.map((payment) => {
               const isRestoring = restoringKey === `payment:${payment.id}`;
               return (
                 <div
                   key={payment.id}
-                  className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
+                  className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-12px_rgba(7,91,67,0.14)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[12px] font-extrabold text-[#172B25]">
+                      <p className="truncate font-mono text-[11.5px] font-extrabold text-[#172B25]">
                         {payment.id}
                       </p>
-                      <p className="mt-0.5 truncate text-xs font-bold text-[#4A5C56]">
+                      <p className="mt-0.5 truncate text-[11.5px] font-bold text-[#4A5C56]">
                         Order #{payment.orderNumber} · {payment.customerName}
                       </p>
-                      <p className="truncate text-[11px] text-[#71817A]">
+                      <p className="truncate text-[10.5px] text-[#71817A]">
                         {payment.customerPhone || payment.customerEmail || '—'} ·{' '}
                         {payment.status}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#087A55]">
+                    <span className="shrink-0 text-[13.5px] font-extrabold tabular-nums text-[#087A55]">
                       {formatInr(payment.amountInr)}
                     </span>
                   </div>
-                  <p className="mt-2 border-t border-[#EDF3F0] pt-2 text-[11px] tabular-nums text-[#71817A]">
+                  <p className="mt-2 border-t border-[#EDF3F0] pt-1.5 text-[10.5px] tabular-nums text-[#71817A]">
                     Deleted: {formatDateTime(payment.deletedAt)}
                   </p>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       disabled={isRestoring}
                       onClick={() => void handleRestorePayment(payment)}
-                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
+                      className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-2 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#D7EFE3] disabled:opacity-60"
                     >
                       <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                      <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
+                      <span className="truncate">{isRestoring ? 'Restoring...' : 'Restore'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         setPermanentTarget({ type: 'payment', record: payment })
                       }
-                      className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+                      className="flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2 text-[11px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Permanent Delete</span>
+                      <span className="truncate">Permanent Delete</span>
                     </button>
                   </div>
                 </div>

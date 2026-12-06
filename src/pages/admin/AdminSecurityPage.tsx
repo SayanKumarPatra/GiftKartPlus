@@ -110,32 +110,32 @@ export function AdminSecurityPage() {
     'h-10 w-full rounded-xl border border-[#DCE7E1] bg-[#F5F8F7] px-3 text-xs text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:bg-white focus:outline-none';
 
   return (
-    <div className="space-y-3.5 pb-4">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 12 System Management Hub Navigation */}
+      {/* System Management Hub Navigation */}
       <AdminSystemHubTabs />
 
       {/* Admin Profile Card */}
       <form
         onSubmit={handleSaveProfile}
         noValidate
-        className="space-y-3 rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]"
+        className="space-y-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
             <UserCheck className="h-4.5 w-4.5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[14px] font-extrabold text-[#172B25]">
+            <h2 className="text-[13.5px] font-extrabold text-[#172B25]">
               Admin Profile
             </h2>
-            <p className="truncate text-[11.5px] text-[#71817A]">
-              Authorized Email: {adminSession?.email}
+            <p className="truncate text-[11px] text-[#71817A]">
+              {adminSession?.email}
             </p>
           </div>
         </div>
@@ -166,18 +166,18 @@ export function AdminSecurityPage() {
       <form
         onSubmit={handleChangePassword}
         noValidate
-        className="space-y-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]"
+        className="space-y-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
               <KeyRound className="h-4.5 w-4.5" />
             </span>
-            <div>
-              <h2 className="text-[14px] font-extrabold text-[#172B25]">
+            <div className="min-w-0">
+              <h2 className="text-[13.5px] font-extrabold text-[#172B25]">
                 Change Password
               </h2>
-              <p className="text-[11.5px] text-[#71817A]">
+              <p className="truncate text-[11px] text-[#71817A]">
                 Salted SHA-256 verification
               </p>
             </div>
@@ -238,7 +238,7 @@ export function AdminSecurityPage() {
       </form>
 
       {/* Session & Logout */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]">
+      <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
             <ShieldCheck className="h-4.5 w-4.5" />
@@ -247,7 +247,7 @@ export function AdminSecurityPage() {
             <p className="text-xs font-extrabold text-[#172B25]">
               Active Admin Session
             </p>
-            <p className="truncate text-[11px] text-[#71817A]">
+            <p className="truncate text-[10.5px] text-[#71817A]">
               Signed in {adminSession?.signedInAt ? formatDateTime(adminSession.signedInAt) : 'now'}
             </p>
           </div>
@@ -255,7 +255,7 @@ export function AdminSecurityPage() {
         <button
           type="button"
           onClick={() => void handleLogout()}
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
+          className="inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-[11.5px] font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Log Out</span>
@@ -263,7 +263,7 @@ export function AdminSecurityPage() {
       </div>
 
       {/* Real Admin Activity Logs */}
-      <div className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]">
+      <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-12px_rgba(7,91,67,0.14)]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-[#087A55]" />

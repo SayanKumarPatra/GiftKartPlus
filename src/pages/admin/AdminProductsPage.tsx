@@ -497,23 +497,23 @@ export function AdminProductsPage() {
         onClose={() => setToast(null)}
       />
 
-      {/* Search + Category Filter Row */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
+      {/* Search + Category Filter + Add Row */}
+      <div className="flex items-center gap-1.5">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products, SKU, or category..."
-            className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
+            placeholder="Search products, SKU..."
+            className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white pl-9 pr-3 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
           />
         </div>
         <button
           type="button"
           onClick={() => setFilterOpen((prev) => !prev)}
           aria-label="Filter by category"
-          className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl border transition-colors ${
+          className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
             categoryFilter !== 'ALL' || filterOpen
               ? 'border-[#087A55] bg-[#087A55] text-white'
               : 'border-[#E1EAE5] bg-white text-[#087A55] hover:bg-[#E8F7F0]'
@@ -521,10 +521,18 @@ export function AdminProductsPage() {
         >
           <SlidersHorizontal className="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          onClick={openAddProduct}
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#087A55] px-3 text-xs font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5]" />
+          <span>Add</span>
+        </button>
       </div>
 
       {/* Availability Status Filter Pills */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             { key: 'ALL', label: `All (${availabilityCounts.ALL})` },
@@ -538,7 +546,7 @@ export function AdminProductsPage() {
               key={tab.key}
               type="button"
               onClick={() => setAvailabilityFilter(tab.key)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+              className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
                 active
                   ? 'bg-[#087A55] text-white shadow-xs'
                   : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
@@ -593,16 +601,16 @@ export function AdminProductsPage() {
           }
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {filteredProducts.slice(0, visibleCount).map((product) => {
             const isAvailable = isProductAvailable(product);
             return (
               <div
                 key={product.id}
-                className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                     {product.images[0] ? (
                       <img
                         src={product.images[0]}
@@ -612,30 +620,30 @@ export function AdminProductsPage() {
                         className="h-full w-full max-h-full max-w-full object-contain object-center"
                       />
                     ) : (
-                      <Package className="h-5 w-5 text-[#71817A]" />
+                      <Package className="h-4.5 w-4.5 text-[#71817A]" />
                     )}
                     {product.images.length > 1 && (
-                      <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#172B25]/85 px-1 py-0.5 text-[9px] font-extrabold leading-none tabular-nums text-white">
+                      <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#172B25]/85 px-1 py-0.5 text-[8.5px] font-extrabold leading-none tabular-nums text-white">
                         <Images className="h-2.5 w-2.5" />
                         {product.images.length}
                       </span>
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                    <p className="truncate text-[13px] font-extrabold text-[#172B25]">
                       {product.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-extrabold tabular-nums text-[#087A55]">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                      <span className="text-[12.5px] font-extrabold tabular-nums text-[#087A55]">
                         {formatInr(product.priceInr)}
                       </span>
-                      <span className="text-[11px] font-medium text-[#4A5C56]">
+                      <span className="truncate text-[10.5px] font-medium text-[#4A5C56]">
                         · {categoryMap.get(product.categoryId) || 'Uncategorized'}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
                       <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
                           isAvailable
                             ? 'bg-[#E8F7F0] text-[#075B43]'
                             : 'bg-[#F0F6F3] text-[#71817A]'
@@ -644,13 +652,8 @@ export function AdminProductsPage() {
                         {isAvailable ? 'Available' : 'Unavailable'}
                       </span>
                       {product.sku && (
-                        <span className="inline-block rounded-full bg-[#F5F8F7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#4A5C56]">
+                        <span className="inline-block rounded-full bg-[#F5F8F7] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#4A5C56]">
                           {product.sku}
-                        </span>
-                      )}
-                      {product.images.length > 1 && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10px] font-bold text-[#087A55]">
-                          {product.images.length} photos
                         </span>
                       )}
                     </div>
@@ -697,16 +700,6 @@ export function AdminProductsPage() {
         </div>
       )}
 
-      {/* Primary Add New Product Button */}
-      <button
-        type="button"
-        onClick={openAddProduct}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
-      >
-        <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-        <span>Add New Product</span>
-      </button>
-
       {/* Sticky-Footer Add / Edit Product Sheet */}
       <AdminSheetModal
         open={editorOpen}
@@ -718,7 +711,7 @@ export function AdminProductsPage() {
             <button
               type="button"
               onClick={() => setEditorOpen(false)}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
+              className="h-10 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -726,7 +719,7 @@ export function AdminProductsPage() {
               type="button"
               disabled={saving || uploading}
               onClick={() => void handleSaveProduct()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
+              className="flex h-10 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Product'}</span>
@@ -905,9 +898,10 @@ export function AdminProductsPage() {
                     type="button"
                     onClick={handleAddImageUrl}
                     disabled={!draft.imageUrlInput.trim()}
-                    className="h-8 shrink-0 cursor-pointer rounded-lg border border-[#CBE4D8] bg-white px-2.5 text-[11px] font-extrabold text-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#CBE4D8] bg-white px-2.5 text-[11px] font-extrabold text-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    + Add
+                    <Plus className="h-3 w-3 stroke-[2.5]" />
+                    <span>Add</span>
                   </button>
                 </div>
               )}

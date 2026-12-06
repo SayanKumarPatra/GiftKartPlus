@@ -201,13 +201,13 @@ export function AdminSheetModal({
       }}
     >
       <div
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[26px] border border-[#E1EAE5] bg-white shadow-2xl sm:rounded-2xl"
+        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[20px] border border-[#E1EAE5] bg-white shadow-2xl sm:rounded-2xl"
         style={{ maxHeight: sheetMaxHeight }}
       >
         {/* Sticky Top Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EDF3F0] bg-white px-4 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EDF3F0] bg-white px-3.5 py-3">
           <div className="min-w-0">
-            <h3 className="truncate text-[15.5px] font-extrabold text-[#172B25]">
+            <h3 className="truncate text-[14.5px] font-extrabold text-[#172B25]">
               {title}
             </h3>
             {subtitle && (
@@ -227,15 +227,15 @@ export function AdminSheetModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
           {children}
         </div>
 
         {/* Always-Visible Pinned Bottom Footer */}
         {footer && (
           <div
-            className="shrink-0 border-t border-[#EDF3F0] bg-white px-4 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(7,91,67,0.12)]"
-            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 14px)' }}
+            className="shrink-0 border-t border-[#EDF3F0] bg-white px-3.5 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(7,91,67,0.12)]"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
           >
             {footer}
           </div>
@@ -349,23 +349,23 @@ export function AdminConfirmDialog({
         }
       }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-xl sm:p-5">
+      <div className="w-full max-w-sm rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-xl">
         <h3
           id="admin-confirm-title"
-          className="text-[15.5px] font-extrabold text-[#172B25]"
+          className="text-[14.5px] font-extrabold text-[#172B25]"
         >
           {title}
         </h3>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#4A5C56]">
+        <p className="mt-1.5 text-[12px] leading-relaxed text-[#4A5C56]">
           {message}
         </p>
-        {children && <div className="mt-3">{children}</div>}
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+        {children && <div className="mt-2.5">{children}</div>}
+        <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="h-10 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white px-4 text-xs font-bold text-[#4A5C56] transition-colors hover:bg-[#F5F8F7] disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-9 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white px-3.5 text-xs font-bold text-[#4A5C56] transition-colors hover:bg-[#F5F8F7] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -373,7 +373,7 @@ export function AdminConfirmDialog({
             type="button"
             disabled={loading}
             onClick={onConfirm}
-            className={`h-10 cursor-pointer rounded-xl px-4 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`h-9 cursor-pointer rounded-xl px-3.5 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 ${
               danger ? 'bg-[#BA1A1A] hover:bg-[#991B1B]' : 'bg-[#087A55] hover:bg-[#075B43]'
             }`}
           >
@@ -398,17 +398,17 @@ export function AdminEmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBE0D6] bg-white px-4 py-8 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F7F0] text-[#087A55]">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBE0D6] bg-white px-4 py-6 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
         {icon}
       </div>
-      <p className="mt-2.5 text-[13.5px] font-bold text-[#172B25]">{title}</p>
+      <p className="mt-2 text-[13px] font-bold text-[#172B25]">{title}</p>
       {description && (
-        <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-[#4A5C56]">
+        <p className="mt-1 max-w-xs text-[11.5px] leading-relaxed text-[#4A5C56]">
           {description}
         </p>
       )}
-      {action && <div className="mt-3.5">{action}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

@@ -22,7 +22,7 @@ export function AdminSystemHubTabs() {
           <Link
             key={to}
             to={to}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold whitespace-nowrap transition-all ${
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold whitespace-nowrap transition-all ${
               active
                 ? 'bg-[#087A55] text-white shadow-xs'
                 : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#CBE4D8] hover:bg-[#F0F6F3] hover:text-[#172B25]'

@@ -84,38 +84,38 @@ export function AdminMobileBottomNav({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-3 lg:hidden"
-      style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-2.5 pb-2 lg:hidden"
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
     >
       <nav
         aria-label="Admin bottom navigation"
-        className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center rounded-full border border-[#E1EAE5] bg-white/95 px-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(7,91,67,0.22)] backdrop-blur-md"
+        className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center rounded-full border border-[#E1EAE5] bg-white/95 px-1 py-1 shadow-[0_10px_28px_-8px_rgba(7,91,67,0.22)] backdrop-blur-md"
       >
         {navItems.map(({ key, to, label, Icon, active, badge }) => (
           <Link
             key={key}
             to={to}
             aria-current={active ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1 transition-all active:scale-95 ${
               active
                 ? 'bg-[#E8F7F0] text-[#087A55]'
                 : 'text-[#4A5C56] hover:text-[#087A55]'
             }`}
           >
-            <span className="relative flex h-5 w-5 items-center justify-center">
+            <span className="relative flex h-4.5 w-4.5 items-center justify-center">
               <Icon
-                className={`h-[19px] w-[19px] ${
-                  active ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
+                className={`h-[17px] w-[17px] ${
+                  active ? 'stroke-[2.25] text-[#087A55]' : 'stroke-[1.9]'
                 }`}
               />
               {badge > 0 && (
-                <span className="absolute -right-2.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#BA1A1A] px-1 text-[9px] font-extrabold leading-none text-white shadow-xs">
+                <span className="absolute -right-2.5 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#BA1A1A] px-1 text-[8.5px] font-extrabold leading-none text-white shadow-xs">
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
             </span>
             <span
-              className={`text-[10px] leading-none ${
+              className={`max-w-full truncate px-0.5 text-[9.5px] leading-tight ${
                 active ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
               }`}
             >
@@ -129,21 +129,21 @@ export function AdminMobileBottomNav({
             type="button"
             onClick={onOpenMore}
             aria-label="More admin sections"
-            className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
+            className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-1 transition-all active:scale-95 ${
               isMoreActive
                 ? 'bg-[#E8F7F0] text-[#087A55]'
                 : 'text-[#4A5C56] hover:text-[#087A55]'
             }`}
           >
-            <span className="relative flex h-5 w-5 items-center justify-center">
+            <span className="relative flex h-4.5 w-4.5 items-center justify-center">
               <LayoutGrid
-                className={`h-[19px] w-[19px] ${
-                  isMoreActive ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
+                className={`h-[17px] w-[17px] ${
+                  isMoreActive ? 'stroke-[2.25] text-[#087A55]' : 'stroke-[1.9]'
                 }`}
               />
             </span>
             <span
-              className={`text-[10px] leading-none ${
+              className={`max-w-full truncate px-0.5 text-[9.5px] leading-tight ${
                 isMoreActive ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
               }`}
             >
@@ -154,21 +154,21 @@ export function AdminMobileBottomNav({
           <Link
             to="/admin/more"
             aria-current={isMoreActive ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1 transition-all active:scale-95 ${
               isMoreActive
                 ? 'bg-[#E8F7F0] text-[#087A55]'
                 : 'text-[#4A5C56] hover:text-[#087A55]'
             }`}
           >
-            <span className="relative flex h-5 w-5 items-center justify-center">
+            <span className="relative flex h-4.5 w-4.5 items-center justify-center">
               <LayoutGrid
-                className={`h-[19px] w-[19px] ${
-                  isMoreActive ? 'stroke-[2.3] text-[#087A55]' : 'stroke-[1.9]'
+                className={`h-[17px] w-[17px] ${
+                  isMoreActive ? 'stroke-[2.25] text-[#087A55]' : 'stroke-[1.9]'
                 }`}
               />
             </span>
             <span
-              className={`text-[10px] leading-none ${
+              className={`max-w-full truncate px-0.5 text-[9.5px] leading-tight ${
                 isMoreActive ? 'font-extrabold text-[#087A55]' : 'font-semibold text-[#4A5C56]'
               }`}
             >

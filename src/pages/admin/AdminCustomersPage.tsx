@@ -299,7 +299,7 @@ export function AdminCustomersPage() {
     }
 
     return (
-      <div className="space-y-3.5 pb-6">
+      <div className="space-y-2.5 pb-4">
         <AdminToast
           message={toast?.message ?? null}
           tone={toast?.tone}
@@ -314,30 +314,30 @@ export function AdminCustomersPage() {
               setSearchParams({}, { replace: true });
             }
           }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E1EAE5] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#E1EAE5] bg-white px-3 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Customers</span>
         </button>
 
         {/* Identity Card */}
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-base font-extrabold text-[#087A55]">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(8,122,85,0.2)]">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-sm font-extrabold text-[#087A55]">
                 {(selectedCustomer.fullName[0] || 'C').toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[16px] font-extrabold text-[#172B25]">
+                <p className="truncate text-[15px] font-extrabold text-[#172B25]">
                   {selectedCustomer.fullName}
                 </p>
-                <p className="truncate font-mono text-[11px] font-semibold text-[#71817A]">
+                <p className="truncate font-mono text-[10.5px] font-semibold text-[#71817A]">
                   ID: {selectedCustomer.id}
                 </p>
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                 isBlocked
                   ? 'bg-[#FEF2F2] text-[#BA1A1A]'
                   : 'bg-[#E8F7F0] text-[#075B43]'
@@ -347,62 +347,62 @@ export function AdminCustomersPage() {
             </span>
           </div>
 
-          <div className="mt-3 space-y-1.5 border-t border-[#EDF3F0] pt-3 text-xs text-[#4A5C56]">
+          <div className="mt-2.5 space-y-1 border-t border-[#EDF3F0] pt-2.5 text-[11.5px] text-[#4A5C56]">
             <p className="flex items-center gap-2">
-              <Mail className="h-3.5 w-3.5 text-[#087A55]" />
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
               <span className="truncate font-semibold text-[#172B25]">
                 {selectedCustomer.email || '—'}
               </span>
             </p>
             <p className="flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 text-[#087A55]" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
               <span className="font-semibold text-[#172B25]">
                 {selectedCustomer.phone || 'Not provided'}
               </span>
             </p>
-            <p className="text-[11.5px] text-[#71817A]">
+            <p className="text-[10.5px] text-[#71817A]">
               Registered: {formatDateTime(selectedCustomer.registeredAt)}
               {selectedCustomer.defaultCity ? ` · ${selectedCustomer.defaultCity}` : ''}
             </p>
           </div>
 
           {/* 4-Metric Summary Bar */}
-          <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#EDF3F0] pt-3.5 sm:grid-cols-4">
-            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
-              <p className="text-[10.5px] font-bold text-[#71817A]">Orders</p>
-              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#172B25]">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-[#EDF3F0] pt-3 sm:grid-cols-4">
+            <div className="rounded-xl bg-[#F5F8F7] p-2 text-center">
+              <p className="text-[10px] font-bold text-[#71817A]">Orders</p>
+              <p className="mt-0.5 text-[14px] font-extrabold tabular-nums text-[#172B25]">
                 {customerOrders.length}
               </p>
             </div>
-            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
-              <p className="text-[10.5px] font-bold text-[#71817A]">Total Spent</p>
-              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#087A55]">
+            <div className="rounded-xl bg-[#F5F8F7] p-2 text-center">
+              <p className="text-[10px] font-bold text-[#71817A]">Total Spent</p>
+              <p className="mt-0.5 text-[14px] font-extrabold tabular-nums text-[#087A55]">
                 {formatInr(totalSpent)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
-              <p className="text-[10.5px] font-bold text-[#71817A]">Reviews</p>
-              <p className="mt-0.5 text-[15px] font-extrabold tabular-nums text-[#172B25]">
+            <div className="rounded-xl bg-[#F5F8F7] p-2 text-center">
+              <p className="text-[10px] font-bold text-[#71817A]">Reviews</p>
+              <p className="mt-0.5 text-[14px] font-extrabold tabular-nums text-[#172B25]">
                 {customerReviews.length}
               </p>
             </div>
-            <div className="rounded-xl bg-[#F5F8F7] p-2.5 text-center">
-              <p className="text-[10.5px] font-bold text-[#71817A]">Avg Rating</p>
-              <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-[15px] font-extrabold tabular-nums text-[#087A55]">
+            <div className="rounded-xl bg-[#F5F8F7] p-2 text-center">
+              <p className="text-[10px] font-bold text-[#71817A]">Avg Rating</p>
+              <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-[14px] font-extrabold tabular-nums text-[#087A55]">
                 <span>{avgRating > 0 ? avgRating.toFixed(1) : '—'}</span>
                 {avgRating > 0 && (
-                  <Star className="h-3.5 w-3.5 fill-[#10A875] text-[#10A875]" />
+                  <Star className="h-3 w-3 fill-[#10A875] text-[#10A875]" />
                 )}
               </p>
             </div>
           </div>
 
           {/* Account Actions */}
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setBlockTarget(selectedCustomer)}
-              className={`flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors ${
+              className={`flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold transition-colors ${
                 isBlocked
                   ? 'border border-[#CBE4D8] bg-[#E8F7F0] text-[#075B43] hover:bg-[#D5F0E3]'
                   : 'border border-[#FCD34D] bg-[#FEF3C7] text-[#78350F] hover:bg-[#FDE68A]'
@@ -410,29 +410,29 @@ export function AdminCustomersPage() {
             >
               {isBlocked ? (
                 <>
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Unblock Customer</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Unblock</span>
                 </>
               ) : (
                 <>
-                  <Ban className="h-4 w-4" />
-                  <span>Block Customer</span>
+                  <Ban className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Block</span>
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={() => setDeleteTarget(selectedCustomer)}
-              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+              className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11.5px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
             >
-              <Trash2 className="h-4 w-4" />
-              <span>Delete Customer</span>
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Delete</span>
             </button>
           </div>
         </div>
 
         {/* 3-Tab Switcher: Order History | Saved Addresses | Customer Reviews */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[#E1EAE5] bg-white p-1">
           {(
             [
               { key: 'ORDERS', label: `Orders (${customerOrders.length})` },
@@ -446,7 +446,7 @@ export function AdminCustomersPage() {
                 key={t.key}
                 type="button"
                 onClick={() => setDetailTab(t.key)}
-                className={`h-9 cursor-pointer rounded-xl text-[11.5px] font-extrabold transition-all ${
+                className={`h-8.5 cursor-pointer truncate rounded-xl px-1 text-[11px] font-extrabold transition-all ${
                   active
                     ? 'bg-[#087A55] text-white shadow-xs'
                     : 'text-[#4A5C56] hover:bg-[#F5F8F7]'
@@ -671,7 +671,7 @@ export function AdminCustomersPage() {
   // ALL CUSTOMERS LIST (SCREEN 06 — STITCH GREEN & WHITE)
   // =========================================================================
   return (
-    <div className="space-y-3 pb-4">
+    <div className="space-y-2.5 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -680,18 +680,18 @@ export function AdminCustomersPage() {
 
       {/* Search Customer Input */}
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search customer by name, email, or mobile..."
-          className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
+          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white pl-9 pr-3 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
         />
       </div>
 
       {/* Status Filter Pills */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             { key: 'ALL', label: `All (${statusCounts.ALL})` },
@@ -705,7 +705,7 @@ export function AdminCustomersPage() {
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+              className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
                 active
                   ? 'bg-[#087A55] text-white shadow-xs'
                   : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
@@ -829,24 +829,24 @@ export function AdminCustomersPage() {
               return (
                 <div
                   key={customer.id}
-                  className="flex w-full items-center gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+                  className="flex w-full items-center gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2 shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)]"
                 >
                   <button
                     type="button"
                     onClick={() => setSelectedId(customer.id)}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 text-left"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 text-left"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-sm font-extrabold text-[#087A55]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F7F0] text-xs font-extrabold text-[#087A55]">
                         {(customer.fullName[0] || 'C').toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                          <p className="truncate text-[13px] font-extrabold text-[#172B25]">
                             {customer.fullName}
                           </p>
                           <span
-                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
                               isBlocked
                                 ? 'bg-[#FEF2F2] text-[#BA1A1A]'
                                 : 'bg-[#E8F7F0] text-[#075B43]'
@@ -855,21 +855,21 @@ export function AdminCustomersPage() {
                             {isBlocked ? 'Blocked' : 'Active'}
                           </span>
                         </div>
-                        <p className="truncate text-[11.5px] text-[#4A5C56]">
+                        <p className="truncate text-[11px] text-[#4A5C56]">
                           {customer.email}
                         </p>
-                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#71817A]">
-                          Joined {formatDateTime(customer.registeredAt)} · {formatInr(spent)}
+                        <p className="mt-0.5 truncate text-[10px] font-semibold text-[#71817A]">
+                          {formatDateTime(customer.registeredAt)} · {formatInr(spent)}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#087A55]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#087A55]">
                         <ShoppingBag className="h-3 w-3" />
                         {orderCount}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-[#71817A]" />
+                      <ChevronRight className="h-3.5 w-3.5 text-[#71817A]" />
                     </div>
                   </button>
 
@@ -878,9 +878,9 @@ export function AdminCustomersPage() {
                     aria-label={`Delete customer ${customer.fullName}`}
                     title="Delete customer"
                     onClick={() => setDeleteTarget(customer)}
-                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors active:scale-95 hover:bg-[#FEE2E2]"
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors active:scale-95 hover:bg-[#FEE2E2]"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               );

@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
   Calendar,
   Edit3,
-  Film,
-  Image as ImageIcon,
   Percent,
   Plus,
   Save,
@@ -22,6 +21,7 @@ import {
   AdminToast,
   AdminToggleSwitch,
 } from '../../components/admin/AdminSharedUI';
+import { AdminMarketingHubTabs } from '../../components/admin/AdminMarketingHubTabs';
 
 interface OfferDraft {
   id: string;
@@ -68,7 +68,6 @@ function getOfferStatus(coupon: Coupon): { label: string; badgeClass: string } {
 }
 
 export function AdminOffersPage() {
-  const navigate = useNavigate();
   const { data: coupons } = useCoupons();
   const { data: settings } = useStoreSettings();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -215,47 +214,33 @@ export function AdminOffersPage() {
   }
 
   return (
-    <div className="space-y-3.5 pb-6">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
 
-      {/* Screen 11 Unified 3-Tab Switcher: Banner Settings | 3D Banner | Offers */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E1EAE5] bg-white p-1.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]">
-        <button
-          type="button"
-          onClick={() => navigate('/admin/banners')}
-          className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold text-[#4A5C56] transition-all hover:bg-[#F5F8F7]"
-        >
-          <ImageIcon className="h-3.5 w-3.5" />
-          <span>Banner Settings</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/banners?tab=3d')}
-          className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[11.5px] font-extrabold text-[#4A5C56] transition-all hover:bg-[#F5F8F7]"
-        >
-          <Film className="h-3.5 w-3.5" />
-          <span>3D Banner</span>
-        </button>
-        <button
-          type="button"
-          className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-[11.5px] font-extrabold text-white shadow-xs"
-        >
-          <Percent className="h-3.5 w-3.5" />
-          <span>Offers</span>
-        </button>
-      </div>
+      {/* Unified Marketing Hub 3-Tab Switcher */}
+      <AdminMarketingHubTabs activeTab="OFFERS" />
 
-      <div className="px-0.5">
-        <p className="text-[13.5px] font-extrabold text-[#172B25]">
-          Coupons &amp; Promotional Offers
-        </p>
-        <p className="text-[11.5px] text-[#71817A]">
-          Automatically validated before checkout with expiry handling
-        </p>
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-extrabold text-[#172B25]">
+            Coupons &amp; Promotional Offers
+          </p>
+          <p className="text-[11px] text-[#71817A]">
+            Auto-validated at checkout with expiry handling
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openNewOffer}
+          className="inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#087A55] px-3.5 text-[11.5px] font-extrabold text-white shadow-xs transition-all hover:bg-[#075B43] active:scale-95"
+        >
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>Create Offer</span>
+        </button>
       </div>
 
       {/* Offers List */}
@@ -266,36 +251,36 @@ export function AdminOffersPage() {
           description="Create percentage or flat ₹ coupon codes with optional validity schedules."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {coupons.map((coupon) => {
             const status = getOfferStatus(coupon);
             const linkedBanner = banners.find((b) => b.id === coupon.linkedBannerId);
             return (
               <div
                 key={coupon.id}
-                className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+                className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
               >
-                <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
                       {coupon.discountType === 'PERCENTAGE' ? (
-                        <Percent className="h-5 w-5" />
+                        <Percent className="h-4.5 w-4.5" />
                       ) : (
-                        <Tag className="h-5 w-5" />
+                        <Tag className="h-4.5 w-4.5" />
                       )}
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[14px] font-extrabold tracking-wide text-[#172B25]">
+                        <span className="text-[13.5px] font-extrabold tracking-wide text-[#172B25]">
                           {coupon.code}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status.badgeClass}`}
+                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold ${status.badgeClass}`}
                         >
                           {status.label}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[12px] font-bold text-[#087A55]">
+                      <p className="mt-0.5 text-[11.5px] font-bold text-[#087A55]">
                         {coupon.discountType === 'PERCENTAGE'
                           ? `${coupon.value}% OFF`
                           : `Flat ${formatInr(coupon.value)} OFF`}
@@ -303,22 +288,25 @@ export function AdminOffersPage() {
                           ? ` · Min ${formatInr(coupon.minOrderInr)}`
                           : ''}
                       </p>
-                      <p className="mt-0.5 text-[11.5px] text-[#4A5C56]">
+                      <p className="mt-0.5 text-[11px] text-[#4A5C56]">
                         {coupon.description}
                       </p>
                       {(coupon.validFrom || coupon.validUntil) && (
-                        <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#71817A]">
-                          <Calendar className="h-3 w-3 text-[#087A55]" />
-                          <span>
-                            {coupon.validFrom ? coupon.validFrom.slice(0, 10) : 'Now'} →{' '}
-                            {coupon.validUntil
-                              ? coupon.validUntil.slice(0, 10)
-                              : 'No expiry'}
+                        <p className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] font-medium text-[#71817A]">
+                          <Calendar className="h-3 w-3 shrink-0 text-[#087A55]" />
+                          <span className="inline-flex items-center gap-1">
+                            <span>{coupon.validFrom ? coupon.validFrom.slice(0, 10) : 'Now'}</span>
+                            <ArrowRight className="h-3 w-3 shrink-0 text-[#71817A]" />
+                            <span>
+                              {coupon.validUntil
+                                ? coupon.validUntil.slice(0, 10)
+                                : 'No expiry'}
+                            </span>
                           </span>
                         </p>
                       )}
                       {linkedBanner && (
-                        <p className="mt-0.5 text-[11px] font-semibold text-[#087A55]">
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#087A55]">
                           Linked Banner: {linkedBanner.titlePrefix}
                         </p>
                       )}
@@ -332,21 +320,21 @@ export function AdminOffersPage() {
                   />
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-[#EDF3F0] pt-2">
+                <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-[#EDF3F0] pt-2">
                   <button
                     type="button"
                     onClick={() => openEditOffer(coupon)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11.5px] font-bold text-[#087A55] hover:bg-[#087A55] hover:text-white"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-[11px] font-bold text-[#087A55] hover:bg-[#087A55] hover:text-white"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Edit3 className="h-3 w-3" />
                     <span>Edit</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(coupon)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11px] font-bold text-[#BA1A1A] hover:bg-[#FEE2E2]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3 w-3" />
                     <span>Delete</span>
                   </button>
                 </div>
@@ -355,16 +343,6 @@ export function AdminOffersPage() {
           })}
         </div>
       )}
-
-      {/* Primary Create Offer Button */}
-      <button
-        type="button"
-        onClick={openNewOffer}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
-      >
-        <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-        <span>Create New Offer</span>
-      </button>
 
       {/* Create / Edit Offer Modal */}
       <AdminSheetModal
@@ -377,7 +355,7 @@ export function AdminOffersPage() {
             <button
               type="button"
               onClick={() => setEditorOpen(false)}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
+              className="h-10 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -385,7 +363,7 @@ export function AdminOffersPage() {
               type="button"
               disabled={saving}
               onClick={() => void handleSaveOffer()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
+              className="flex h-10 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>{saving ? 'Saving...' : 'Save Offer'}</span>

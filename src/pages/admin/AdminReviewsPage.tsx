@@ -239,7 +239,7 @@ export function AdminReviewsPage() {
   }
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-3 pb-4">
       <AdminToast
         message={toast?.message ?? null}
         tone={toast?.tone}
@@ -247,31 +247,31 @@ export function AdminReviewsPage() {
       />
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(8,122,85,0.2)]">
-          <p className="text-[11px] font-bold text-[#71817A]">Total Reviews</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#172B25]">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)]">
+          <p className="text-[10.5px] font-bold text-[#71817A]">Total Reviews</p>
+          <p className="mt-0.5 text-[18px] font-extrabold tabular-nums text-[#172B25]">
             {stats.total}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(8,122,85,0.2)]">
-          <p className="text-[11px] font-bold text-[#71817A]">Average Rating</p>
-          <div className="mt-1 flex items-center gap-1.5">
-            <span className="text-xl font-extrabold tabular-nums text-[#087A55]">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)]">
+          <p className="text-[10.5px] font-bold text-[#71817A]">Avg. Rating</p>
+          <div className="mt-0.5 flex items-center gap-1">
+            <span className="text-[18px] font-extrabold tabular-nums text-[#087A55]">
               {stats.avg > 0 ? stats.avg.toFixed(1) : '—'}
             </span>
-            <Star className="h-4.5 w-4.5 fill-[#10A875] text-[#10A875]" />
+            <Star className="h-4 w-4 fill-[#10A875] text-[#10A875]" />
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(8,122,85,0.2)]">
-          <p className="text-[11px] font-bold text-[#71817A]">Approved Live</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#087A55]">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)]">
+          <p className="text-[10.5px] font-bold text-[#71817A]">Approved Live</p>
+          <p className="mt-0.5 text-[18px] font-extrabold tabular-nums text-[#087A55]">
             {stats.approved}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_18px_-14px_rgba(8,122,85,0.2)]">
-          <p className="text-[11px] font-bold text-[#71817A]">Hidden</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums text-[#B45309]">
+        <div className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)]">
+          <p className="text-[10.5px] font-bold text-[#71817A]">Hidden</p>
+          <p className="mt-0.5 text-[18px] font-extrabold tabular-nums text-[#B45309]">
             {stats.hidden}
           </p>
         </div>
@@ -280,13 +280,13 @@ export function AdminReviewsPage() {
       {/* Search & Product Filter Row */}
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by product, customer name, order ID, or comment..."
-            className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
+            placeholder="Search product, customer, order ID, or comment..."
+            className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white pl-9 pr-3 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
           />
         </div>
         {productFilterOptions.length > 0 && (
@@ -294,7 +294,7 @@ export function AdminReviewsPage() {
             aria-label="Filter reviews by product"
             value={productFilter}
             onChange={(e) => setProductFilter(e.target.value)}
-            className="h-11 shrink-0 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 text-xs font-bold text-[#172B25] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none sm:max-w-[230px]"
+            className="h-10 w-full shrink-0 rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-bold text-[#172B25] shadow-[0_4px_14px_-12px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none sm:w-auto sm:max-w-[220px]"
           >
             <option value="ALL">All Products ({productFilterOptions.length})</option>
             {productFilterOptions.map(([id, name]) => (
@@ -307,7 +307,7 @@ export function AdminReviewsPage() {
       </div>
 
       {/* Rating, Photo & Visibility Filter Strips */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {(['ALL', 5, 4, 3, 2, 1] as RatingFilter[]).map((val) => {
             const active = ratingFilter === val;
@@ -316,7 +316,7 @@ export function AdminReviewsPage() {
                 key={String(val)}
                 type="button"
                 onClick={() => setRatingFilter(val)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
                   active
                     ? 'bg-[#087A55] text-white shadow-xs'
                     : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
@@ -345,18 +345,18 @@ export function AdminReviewsPage() {
             onClick={() =>
               setPhotoFilter((prev) => (prev === 'ALL' ? 'WITH_PHOTOS' : 'ALL'))
             }
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
               photoFilter === 'WITH_PHOTOS'
                 ? 'bg-[#10A875] text-white shadow-xs'
                 : 'border border-[#E1EAE5] bg-white text-[#4A5C56] hover:border-[#087A55]/45'
             }`}
           >
-            <Camera className="h-3.5 w-3.5" />
+            <Camera className="h-3 w-3" />
             <span>With Photos</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(['ALL', 'APPROVED', 'HIDDEN'] as VisibilityFilter[]).map((vis) => {
             const active = visibilityFilter === vis;
             const label =
@@ -370,7 +370,7 @@ export function AdminReviewsPage() {
                 key={vis}
                 type="button"
                 onClick={() => setVisibilityFilter(vis)}
-                className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors ${
                   active
                     ? 'bg-[#E8F7F0] text-[#075B43] ring-1 ring-[#087A55]/30'
                     : 'bg-[#F0F6F3] text-[#4A5C56] hover:bg-[#E8F7F0]/70'
@@ -408,7 +408,7 @@ export function AdminReviewsPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredReviews.map((review) => {
             const thumb = productImageMap.get(review.productId);
             const edited = isReviewEdited(review);
@@ -418,12 +418,12 @@ export function AdminReviewsPage() {
             return (
               <article
                 key={review.id}
-                className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)] transition-colors hover:border-[#087A55]/30"
+                className="rounded-2xl border border-[#E1EAE5] bg-white p-3 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] transition-colors hover:border-[#087A55]/30"
               >
                 {/* Top Row: Product Thumb + Name + Status Badge */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                       {thumb ? (
                         <img
                           src={thumb}
@@ -432,15 +432,15 @@ export function AdminReviewsPage() {
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[#087A55]">
-                          <Star className="h-5 w-5" />
+                          <Star className="h-4 w-4" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                      <h3 className="truncate text-[13px] font-extrabold text-[#172B25]">
                         {review.productName}
                       </h3>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#4A5C56]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-semibold text-[#4A5C56]">
                         <span className="font-bold text-[#172B25]">{review.authorName}</span>
                         {review.orderNumber && (
                           <span className="font-mono text-[#087A55]">
@@ -455,7 +455,7 @@ export function AdminReviewsPage() {
                   </div>
 
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                       review.isApproved
                         ? 'bg-[#E8F7F0] text-[#075B43]'
                         : 'bg-[#FEF3C7] text-[#78350F]'
@@ -466,19 +466,19 @@ export function AdminReviewsPage() {
                 </div>
 
                 {/* Rating + Badges */}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <GreenStars rating={review.rating} size="sm" />
-                  <span className="text-xs font-extrabold text-[#087A55]">
+                  <span className="text-[11.5px] font-extrabold text-[#087A55]">
                     {review.rating.toFixed(1)}
                   </span>
                   {review.verifiedPurchase !== false && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10px] font-bold text-[#075B43]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[9.5px] font-bold text-[#075B43]">
                       <ShieldCheck className="h-3 w-3" />
-                      Verified Purchase
+                      Verified
                     </span>
                   )}
                   {edited && (
-                    <span className="rounded-full bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-bold text-[#1E3A8A]">
+                    <span className="rounded-full bg-[#DBEAFE] px-2 py-0.5 text-[9.5px] font-bold text-[#1E3A8A]">
                       Edited
                     </span>
                   )}
@@ -486,18 +486,18 @@ export function AdminReviewsPage() {
 
                 {/* Review Comment */}
                 {review.comment ? (
-                  <p className="mt-2.5 text-[13px] leading-relaxed font-medium text-[#172B25]">
+                  <p className="mt-2 text-[12px] leading-relaxed font-medium text-[#172B25]">
                     {review.comment}
                   </p>
                 ) : (
-                  <p className="mt-2.5 text-xs italic text-[#71817A]">
+                  <p className="mt-2 text-[11.5px] italic text-[#71817A]">
                     Customer rated without written comment.
                   </p>
                 )}
 
                 {/* Customer Uploaded Photos */}
                 {photos.length > 0 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {photos.map((url, idx) => (
                       <button
                         key={`${review.id}-photo-${idx}`}
@@ -509,7 +509,7 @@ export function AdminReviewsPage() {
                             caption: `${review.authorName} · ${review.productName}`,
                           })
                         }
-                        className="group relative h-14 w-14 cursor-pointer overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] focus:outline-none focus:ring-2 focus:ring-[#087A55]"
+                        className="group relative h-12 w-12 cursor-pointer overflow-hidden rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] focus:outline-none focus:ring-2 focus:ring-[#087A55]"
                         aria-label={`Open review photo ${idx + 1}`}
                       >
                         <img
@@ -523,12 +523,12 @@ export function AdminReviewsPage() {
                 )}
 
                 {/* Moderation Actions */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 border-t border-[#EDF3F0] pt-3">
+                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EDF3F0] pt-2.5">
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleToggleVisibility(review)}
-                    className={`inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-bold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
                       review.isApproved
                         ? 'border border-[#E1EAE5] bg-[#F5F8F7] text-[#4A5C56] hover:bg-[#FEF3C7] hover:text-[#78350F]'
                         : 'bg-[#087A55] text-white hover:bg-[#075B43]'
@@ -550,7 +550,7 @@ export function AdminReviewsPage() {
                   <button
                     type="button"
                     onClick={() => openEditModal(review)}
-                    className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F0F6F3] px-3 text-[11.5px] font-bold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E1EAE5] bg-[#F0F6F3] px-2.5 text-[11px] font-bold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     <span>Edit</span>
@@ -559,7 +559,7 @@ export function AdminReviewsPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(review)}
-                    className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-[11.5px] font-bold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-[11px] font-bold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Delete</span>
@@ -580,12 +580,12 @@ export function AdminReviewsPage() {
         }
         onClose={() => !savingEdit && setEditTarget(null)}
         footer={
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={savingEdit}
               onClick={() => setEditTarget(null)}
-              className="h-11 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
+              className="h-10 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -593,7 +593,7 @@ export function AdminReviewsPage() {
               type="button"
               disabled={savingEdit}
               onClick={() => void handleSaveEdit()}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white hover:bg-[#075B43] disabled:opacity-60"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white hover:bg-[#075B43] disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>{savingEdit ? 'Saving...' : 'Save Review'}</span>

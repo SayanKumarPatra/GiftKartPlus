@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronRight,
   Layers,
   Plus,
   Save,
@@ -318,14 +317,14 @@ export function AdminCategoriesPage() {
           return (
             <div
               key={cat.id}
-              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-3 py-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-white px-2.5 py-2 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
             >
               <button
                 type="button"
                 onClick={() => openCategoryEditor(cat)}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
                   {cat.imageUrl ? (
                     <img
                       src={cat.imageUrl}
@@ -333,21 +332,21 @@ export function AdminCategoriesPage() {
                       className="h-full w-full object-contain p-0.5"
                     />
                   ) : (
-                    <Layers className="h-4.5 w-4.5 text-[#087A55]" />
+                    <Layers className="h-4 w-4 text-[#087A55]" />
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                    <span className="truncate text-[13px] font-extrabold text-[#172B25]">
                       {cat.name}
                     </span>
                     {!cat.isActive && (
-                      <span className="rounded-full bg-[#F0F6F3] px-1.5 py-0.5 text-[9.5px] font-bold text-[#71817A]">
+                      <span className="shrink-0 rounded-full bg-[#F0F6F3] px-1.5 py-0.5 text-[9px] font-bold text-[#71817A]">
                         Hidden
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] font-medium text-[#71817A]">
+                  <p className="text-[10.5px] font-medium text-[#71817A]">
                     #{cat.sortOrder} · {count} {count === 1 ? 'product' : 'products'}
                   </p>
                 </div>
@@ -391,29 +390,11 @@ export function AdminCategoriesPage() {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => openCategoryEditor(cat)}
-                  aria-label={`Edit ${cat.name}`}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#087A55] hover:bg-[#E8F7F0]"
-                >
-                  <ChevronRight className="h-4.5 w-4.5" />
-                </button>
               </div>
             </div>
           );
         })}
       </div>
-
-      {/* Bottom Add New Category CTA */}
-      <button
-        type="button"
-        onClick={openNewCategory}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-5 text-[13.5px] font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(8,122,85,0.6)] transition-all hover:bg-[#075B43] active:scale-[0.98]"
-      >
-        <Plus className="h-4.5 w-4.5 stroke-[2.5]" />
-        <span>Add New Category</span>
-      </button>
 
       {/* Add / Edit Category Sheet */}
       <AdminSheetModal
@@ -436,7 +417,7 @@ export function AdminCategoriesPage() {
                 setEditorOpen(false);
                 setEditing(null);
               }}
-              className="h-11 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
+              className="h-10 flex-1 cursor-pointer rounded-xl border border-[#E1EAE5] bg-white text-xs font-bold text-[#4A5C56] hover:bg-[#F5F8F7]"
             >
               Cancel
             </button>
@@ -444,7 +425,7 @@ export function AdminCategoriesPage() {
               type="button"
               disabled={saving || uploading}
               onClick={() => void handleSaveCategory()}
-              className="flex h-11 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
+              className="flex h-10 flex-[1.5] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white shadow-sm hover:bg-[#075B43] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               <span>
