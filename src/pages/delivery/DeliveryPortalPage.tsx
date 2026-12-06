@@ -177,10 +177,42 @@ export function DeliveryPortalPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep document title synchronized with selected language
+  const deliveryLangClass =
+    language === 'bn'
+      ? 'delivery-portal-root delivery-lang-bn'
+      : 'delivery-portal-root delivery-lang-en';
+
+  // Keep document title, html lang attribute, and Tiro Bangla font state synchronized
   useEffect(() => {
     document.title = copy.pageTitle;
   }, [copy.pageTitle]);
+
+  useEffect(() => {
+    const htmlEl = document.documentElement;
+    const prevLang = htmlEl.lang;
+    const hadLangBn = htmlEl.classList.contains('lang-bn');
+
+    htmlEl.lang = language;
+    if (language === 'bn') {
+      htmlEl.classList.add('lang-bn');
+      if (typeof document !== 'undefined' && 'fonts' in document) {
+        void document.fonts.load('400 16px "Tiro Bangla"').catch(() => {
+          // Fallback silently if Font Loading API is unavailable
+        });
+      }
+    } else {
+      htmlEl.classList.remove('lang-bn');
+    }
+
+    return () => {
+      htmlEl.lang = prevLang || 'en';
+      if (hadLangBn) {
+        htmlEl.classList.add('lang-bn');
+      } else {
+        htmlEl.classList.remove('lang-bn');
+      }
+    };
+  }, [language]);
 
   // Fetch initial Delivery Portal availability
   useEffect(() => {
@@ -722,7 +754,11 @@ export function DeliveryPortalPage() {
   // =========================================================================
   if (view === 'settings') {
     return (
-      <div className="min-h-screen bg-[#FAF8FC] text-[#24133D]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-[#FAF8FC] text-[#24133D]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-[460px] px-4 py-6 sm:py-8">
@@ -778,10 +814,18 @@ export function DeliveryPortalPage() {
                       }`}
                     >
                       <div>
-                        <p className="text-sm font-extrabold text-[#24133D]">
+                        <p
+                          className={`text-sm font-extrabold text-[#24133D] ${
+                            opt.code === 'bn' ? 'font-tiro-bangla' : ''
+                          }`}
+                        >
                           {opt.title}
                         </p>
-                        <p className="mt-0.5 text-[11.5px] font-medium text-[#6B5F7D]">
+                        <p
+                          className={`mt-0.5 text-[11.5px] font-medium text-[#6B5F7D] ${
+                            opt.code === 'bn' ? 'font-tiro-bangla' : ''
+                          }`}
+                        >
                           {opt.sub}
                         </p>
                       </div>
@@ -923,7 +967,11 @@ export function DeliveryPortalPage() {
   // =========================================================================
   if (session && activeOrder && completedResult && view === 'completed') {
     return (
-      <div className="min-h-screen bg-[#FAF8FC] text-[#24133D]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-[#FAF8FC] text-[#24133D]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-[460px] px-4 py-6 sm:py-8">
@@ -1042,7 +1090,11 @@ export function DeliveryPortalPage() {
     const dueFormatted = formatInr(activeOrder.dueAmountInr);
 
     return (
-      <div className="min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6">
@@ -1309,7 +1361,11 @@ export function DeliveryPortalPage() {
     const totalFormatted = formatInr(activeOrder.grandTotalInr);
 
     return (
-      <div className="min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6">
@@ -1462,7 +1518,11 @@ export function DeliveryPortalPage() {
     const cannotProceedDelivery = isOrderAlreadyDelivered || isOrderNotDeliverable;
 
     return (
-      <div className="min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-3xl px-4 pt-4 sm:pt-6">
@@ -1655,7 +1715,11 @@ export function DeliveryPortalPage() {
   // =========================================================================
   if (session && view === 'search') {
     return (
-      <div className="min-h-screen bg-white text-[#24133D] sm:bg-[#FAF8FC]">
+      <div
+        lang={language}
+        data-delivery-lang={language}
+        className={`${deliveryLangClass} min-h-screen bg-white text-[#24133D] sm:bg-[#FAF8FC]`}
+      >
         {renderDeliveryHeader()}
 
         <main className="mx-auto w-full max-w-[440px] px-4 pt-7 pb-10 sm:mt-8 sm:rounded-3xl sm:border sm:border-[#EFE7F8] sm:bg-white sm:p-7">
@@ -1782,7 +1846,11 @@ export function DeliveryPortalPage() {
   // PAGE 1: DELIVERY PIN LOGIN PAGE (Exact PIN Login Reference Match)
   // =========================================================================
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FAF5FF] to-white text-[#24133D]">
+    <div
+      lang={language}
+      data-delivery-lang={language}
+      className={`${deliveryLangClass} min-h-screen bg-gradient-to-b from-[#FAF5FF] to-white text-[#24133D]`}
+    >
       {renderDeliveryHeader()}
 
       <main className="mx-auto w-full max-w-[440px] px-4 pt-5 pb-10 sm:pt-8">

@@ -32,20 +32,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      rel="preload"
-      as="style"
+      rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Tiro+Bangla:ital@0;1&display=swap"
-      onload="this.onload=null;this.rel='stylesheet'"
     />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Tiro+Bangla:ital@0;1&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
     <script>
       (function () {
         try {
+          var isDelivery = /^\/delivery(\/|$)/i.test(window.location.pathname || '');
+          if (isDelivery) {
+            var dLang = localStorage.getItem('giftkart_delivery_portal_lang_v1');
+            if (dLang === 'bn') {
+              document.documentElement.lang = 'bn';
+              document.documentElement.classList.add('lang-bn');
+            } else {
+              document.documentElement.lang = 'en';
+              document.documentElement.classList.remove('lang-bn');
+            }
+            return;
+          }
           var raw = localStorage.getItem('giftkart:v5:language');
           var lang = raw ? JSON.parse(raw) : 'en';
           if (lang === 'bn' || lang === 'hi' || lang === 'en') {

@@ -193,6 +193,120 @@ html[lang="bn"] .tabular-nums {
   }
 }
 
+/* ============================================================================
+   Delivery Portal Scoped Typography
+   - .delivery-lang-bn: Forces Tiro Bangla across EVERY Delivery Portal element
+     (headers, headings, paragraphs, buttons, inputs, placeholders, labels,
+     navigation, settings, order details, scanner modal, alerts & errors)
+     with intact matras, conjunct ligatures (যুক্তাক্ষর), generous line-height,
+     zero clipping, and crisp mobile + desktop readability.
+   - .delivery-lang-en: Strictly preserves crisp Inter English typography even
+     if the main Customer Storefront was set to Bengali.
+   ============================================================================ */
+.delivery-lang-en {
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-editorial: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.delivery-lang-en *:not(.font-mono):not(.font-tiro-bangla):not(code):not(pre) {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.delivery-lang-bn {
+  --font-display: "Tiro Bangla", Georgia, serif;
+  --font-editorial: "Tiro Bangla", Georgia, serif;
+  --font-sans: "Tiro Bangla", Georgia, serif;
+  --font-mono: "Tiro Bangla", Georgia, serif;
+  font-family: "Tiro Bangla", Georgia, serif !important;
+  font-feature-settings: normal;
+  font-variant-ligatures: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.56;
+}
+
+.delivery-lang-bn *,
+.delivery-lang-bn *::before,
+.delivery-lang-bn *::after,
+.delivery-lang-bn input::placeholder,
+.delivery-lang-bn textarea::placeholder {
+  font-family: "Tiro Bangla", Georgia, serif !important;
+  font-feature-settings: normal;
+  font-variant-ligatures: normal;
+}
+
+/* Neutralize letter-spacing so Bengali matras (মাত্রা) and conjuncts (যুক্তাক্ষর) never disconnect */
+.delivery-lang-bn *:not(input[type="password"]),
+.delivery-lang-bn input::placeholder,
+.delivery-lang-bn textarea::placeholder {
+  letter-spacing: 0 !important;
+}
+
+/* Balanced weight mapping so Tiro Bangla stays sharp without muddy faux-bold smudging */
+.delivery-lang-bn .font-black,
+.delivery-lang-bn .font-extrabold,
+.delivery-lang-bn .font-bold {
+  font-weight: 600;
+}
+
+.delivery-lang-bn .font-semibold {
+  font-weight: 500;
+}
+
+.delivery-lang-bn h1,
+.delivery-lang-bn h2,
+.delivery-lang-bn h3,
+.delivery-lang-bn h4 {
+  line-height: 1.42;
+  font-weight: 600;
+}
+
+.delivery-lang-bn p,
+.delivery-lang-bn label,
+.delivery-lang-bn [role="alert"],
+.delivery-lang-bn dt,
+.delivery-lang-bn dd {
+  line-height: 1.62;
+}
+
+.delivery-lang-bn button,
+.delivery-lang-bn a {
+  line-height: 1.38;
+}
+
+.delivery-lang-bn input,
+.delivery-lang-bn textarea,
+.delivery-lang-bn select {
+  line-height: 1.5;
+}
+
+/* Prevent vertical clipping of tall Bengali matras/kar-phalas (ী, ৈ, ু, ূ) on truncated labels */
+.delivery-lang-bn .truncate {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  line-height: 1.45;
+}
+
+/* Slight optical size boost for small Bengali captions & badges (Tiro Bangla has compact x-height) */
+.delivery-lang-bn .text-xs {
+  font-size: 0.8125rem; /* 13px */
+}
+
+.delivery-lang-bn .text-\[11px\] {
+  font-size: 0.75rem; /* 12px */
+}
+
+.delivery-lang-bn .text-\[11\.5px\] {
+  font-size: 0.78125rem; /* 12.5px */
+}
+
+.delivery-lang-bn .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
