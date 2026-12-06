@@ -31,12 +31,18 @@ export type BarcodeScanParseResult =
  * Extracts and validates a GiftKart Order Reference from raw Barcode / QR scan text.
  * Rejects unrelated barcodes (e.g. grocery EAN/UPC, random URLs, malformed text).
  */
-export function extractOrderReferenceFromScan(rawScanned: string): BarcodeScanParseResult {
+export function extractOrderReferenceFromScan(
+  rawScanned: string,
+  lang: 'en' | 'bn' = 'en'
+): BarcodeScanParseResult {
+  const isBn = lang === 'bn';
   const raw = String(rawScanned || '').trim();
   if (!raw) {
     return {
       ok: false,
-      error: 'বারকোড সঠিকভাবে পড়া যায়নি। অনুগ্রহ করে আবার স্ক্যান করুন।',
+      error: isBn
+        ? 'বারকোড সঠিকভাবে পড়া যায়নি। অনুগ্রহ করে আবার স্ক্যান করুন।'
+        : 'Could not read the barcode clearly. Please scan again.',
     };
   }
 
@@ -52,14 +58,17 @@ export function extractOrderReferenceFromScan(rawScanned: string): BarcodeScanPa
       } else {
         return {
           ok: false,
-          error:
-            'অবৈধ কিউআর কোড! এটি সঠিক GiftKart অর্ডার বারকোড নয়। অনুগ্রহ করে সঠিক অর্ডার বারকোড স্ক্যান করুন।',
+          error: isBn
+            ? 'অবৈধ কিউআর কোড! এটি সঠিক GiftKart অর্ডার বারকোড নয়। অনুগ্রহ করে সঠিক অর্ডার বারকোড স্ক্যান করুন।'
+            : 'Invalid QR code. This is not a valid GiftKart Order barcode.',
         };
       }
     } catch {
       return {
         ok: false,
-        error: 'অবৈধ বারকোড বা কিউআর কোড। অনুগ্রহ করে সঠিক GiftKart অর্ডার বারকোড স্ক্যান করুন।',
+        error: isBn
+          ? 'অবৈধ বারকোড বা কিউআর কোড। অনুগ্রহ করে সঠিক GiftKart অর্ডার বারকোড স্ক্যান করুন।'
+          : 'Invalid barcode or QR code. Please scan a valid GiftKart Order barcode.',
       };
     }
   } else if (/^GIFTKART:/i.test(raw)) {
@@ -78,8 +87,9 @@ export function extractOrderReferenceFromScan(rawScanned: string): BarcodeScanPa
   ) {
     return {
       ok: false,
-      error:
-        'অবৈধ বারকোড স্ক্যান করা হয়েছে! এটি সঠিক GiftKart অর্ডার আইডি নয়। অনুগ্রহ করে সঠিক বারকোড স্ক্যান করুন অথবা অর্ডার আইডি লিখুন।',
+      error: isBn
+        ? 'অবৈধ বারকোড স্ক্যান করা হয়েছে! এটি সঠিক GiftKart অর্ডার আইডি নয়। অনুগ্রহ করে সঠিক বারকোড স্ক্যান করুন অথবা অর্ডার আইডি লিখুন।'
+        : 'Invalid barcode scanned. This is not a valid GiftKart Order ID. Please scan the order barcode or enter the Order ID manually.',
     };
   }
 

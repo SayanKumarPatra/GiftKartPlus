@@ -5,6 +5,7 @@ import {
   isSupabaseConfigured,
   uploadImageToSupabaseStorage,
 } from '../../lib/supabase';
+import { useHistoryOverlay } from '../../hooks/useHistoryOverlay';
 
 function dataUrlToWebpFile(dataUrl: string, originalName: string): File | null {
   try {
@@ -138,6 +139,8 @@ export function AdminSheetModal({
     height: number;
     offsetTop: number;
   } | null>(null);
+
+  useHistoryOverlay(open, onClose, 'admin-sheet');
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
@@ -336,6 +339,14 @@ export function AdminConfirmDialog({
   onCancel: () => void;
   children?: React.ReactNode;
 }) {
+  useHistoryOverlay(
+    open,
+    () => {
+      if (!loading) onCancel();
+    },
+    'admin-confirm'
+  );
+
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div

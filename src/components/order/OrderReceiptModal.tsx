@@ -19,6 +19,7 @@ import {
 import { normalizeOfficialContactFields } from '../../utils/storefrontHelpers';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { useHistoryOverlay } from '../../hooks/useHistoryOverlay';
 
 interface OrderReceiptModalProps {
   order: DemoOrder | null;
@@ -82,6 +83,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     canAdminAccessOrderInvoice(order, Boolean(adminSession));
   const isAccessPermitted =
     isAuthorizedAdminAccess || isOrderReceiptAvailable(order);
+
+  useHistoryOverlay(Boolean(order && isAccessPermitted), onClose, 'order-receipt');
 
   if (!order || !isAccessPermitted) return null;
 

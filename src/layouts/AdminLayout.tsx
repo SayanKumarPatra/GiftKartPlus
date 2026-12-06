@@ -26,6 +26,12 @@ import { useAuth } from '../context/AuthContext';
 import { useOrders, useProductReviews } from '../hooks/useStoreData';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { AdminMobileBottomNav } from '../components/admin/AdminMobileBottomNav';
+import { AdminToast } from '../components/admin/AdminSharedUI';
+import {
+  AdminNavigationProvider,
+  useAdminNavigation,
+} from '../context/AdminNavigationContext';
+import { useHistoryOverlay } from '../hooks/useHistoryOverlay';
 
 const SIDEBAR_ITEMS = [
   { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
@@ -203,12 +209,25 @@ function getAdminPageMeta(pathname: string, search: string, firstName: string): 
 }
 
 export function AdminLayout() {
+  return (
+    <AdminNavigationProvider>
+      <AdminLayoutShell />
+    </AdminNavigationProvider>
+  );
+}
+
+function AdminLayoutShell() {
   const { adminSession, signOutAdmin } = useAuth();
   const { data: orders } = useOrders();
   const { data: reviews } = useProductReviews();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const { goBack, exitAdminPanel, boundaryNotice, dismissBoundaryNotice } =
+    useAdminNavigation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // First Mobile/Browser Back closes the mobile slide-over drawer cleanly
+  useHistoryOverlay(drawerOpen, () => setDrawerOpen(false), 'admin-drawer');
 
   const isDashboard = pathname === '/admin' || pathname === '/admin/';
   const firstName = adminSession?.displayName?.trim().split(' ')[0] || 'Admin';
@@ -238,10 +257,16 @@ export function AdminLayout() {
     setDrawerOpen(false);
   }, [pathname]);
 
+  function handleNavigateFromDrawer(to: string) {
+    // Replace the drawer's sentinel entry with the target Admin route so history stays 100% clean (no duplicate entries)
+    setDrawerOpen(false);
+    navigate(to, { replace: true });
+  }
+
   async function handleSignOut() {
     setDrawerOpen(false);
     await signOutAdmin();
-    navigate('/admin/login', { replace: true });
+    exitAdminPanel('/admin/login', { replace: true });
   }
 
   return (
@@ -313,13 +338,14 @@ export function AdminLayout() {
 
         {/* Bottom Storefront & Sign Out Actions */}
         <div className="space-y-1.5 border-t border-white/10 p-3">
-          <Link
-            to="/"
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20"
+          <button
+            type="button"
+            onClick={() => exitAdminPanel('/')}
+            className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>View Live Store</span>
-          </Link>
+          </button>
           <button
             type="button"
             onClick={() => void handleSignOut()}
@@ -355,7 +381,7 @@ export function AdminLayout() {
                 <>
                   <button
                     type="button"
-                    onClick={() => navigate(pageMeta.backTo || '/admin')}
+                    onClick={() => goBack(pageMeta.backTo || '/admin')}
                     aria-label="Go back"
                     className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
                   >
@@ -400,7 +426,7 @@ export function AdminLayout() {
                 {pageMeta.showDesktopBack && (
                   <button
                     type="button"
-                    onClick={() => navigate(pageMeta.backTo || '/admin')}
+                    onClick={() => goBack(pageMeta.backTo || '/admin')}
                     aria-label="Go back"
                     className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E1EAE5] bg-white text-[#172B25] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] hover:text-[#087A55]"
                   >
@@ -504,11 +530,11 @@ export function AdminLayout() {
               {MORE_DRAWER_ITEMS.map(({ to, label, subtitle, Icon }) => {
                 const active = pathname.startsWith(to);
                 return (
-                  <Link
+                  <button
                     key={to}
-                    to={to}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors ${
+                    type="button"
+                    onClick={() => handleNavigateFromDrawer(to)}
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
                       active
                         ? 'bg-[#E8F7F0] text-[#087A55]'
                         : 'text-[#172B25] hover:bg-[#F5F8F7]'
@@ -527,20 +553,23 @@ export function AdminLayout() {
                       <p className="truncate text-[12.5px] font-bold">{label}</p>
                       <p className="truncate text-[10.5px] text-[#4A5C56]">{subtitle}</p>
                     </div>
-                  </Link>
+                  </button>
                 );
               })}
             </div>
 
             <div className="space-y-1.5 border-t border-[#EDF3F0] p-2.5">
-              <Link
-                to="/"
-                onClick={() => setDrawerOpen(false)}
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] text-[11.5px] font-bold text-[#087A55]"
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  exitAdminPanel('/');
+                }}
+                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] text-[11.5px] font-bold text-[#087A55]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>View Customer Storefront</span>
-              </Link>
+              </button>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
@@ -553,6 +582,12 @@ export function AdminLayout() {
           </div>
         </div>
       )}
+
+      <AdminToast
+        message={boundaryNotice}
+        tone="success"
+        onClose={dismissBoundaryNotice}
+      />
     </div>
   );
 }

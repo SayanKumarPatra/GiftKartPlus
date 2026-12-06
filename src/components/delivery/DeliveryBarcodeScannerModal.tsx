@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
-import { AlertCircle, Camera, Keyboard, RefreshCw, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Flashlight,
+  FlashlightOff,
+  Keyboard,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import type { DeliveryCopy } from '../../utils/deliveryI18n';
 
 interface DeliveryBarcodeScannerModalProps {
   open: boolean;
+  copy: DeliveryCopy;
   onClose: () => void;
   onScanned: (rawValue: string) => void;
   onFallbackManual: () => void;
@@ -21,7 +30,7 @@ const SUPPORTED_FORMATS: Html5QrcodeSupportedFormats[] = [
   Html5QrcodeSupportedFormats.ITF,
 ];
 
-function classifyCameraError(err: unknown): string {
+function classifyCameraError(err: unknown, copy: DeliveryCopy): string {
   const msg = String(
     err instanceof Error ? `${err.name}: ${err.message}` : err || ''
   ).toLowerCase();
@@ -31,22 +40,35 @@ function classifyCameraError(err: unknown): string {
     msg.includes('permission') ||
     msg.includes('denied')
   ) {
-    return 'ক্যামেরার অনুমতি (Camera Permission) পাওয়া যায়নি। ব্রাউজার সেটিংস থেকে ক্যামেরা চালু করুন অথবা নিচে ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন।';
+    return copy.cameraDeniedError;
   }
-  if (msg.includes('notfounderror') || msg.includes('no camera') || msg.includes('device not found')) {
-    return 'এই ডিভাইসে কোনো ক্যামেরা পাওয়া যায়নি। অনুগ্রহ করে ম্যানুয়াল অর্ডার আইডি লিখে অর্ডার খুঁজুন।';
+  if (
+    msg.includes('notfounderror') ||
+    msg.includes('no camera') ||
+    msg.includes('device not found')
+  ) {
+    return copy.cameraNotFoundError;
   }
-  if (msg.includes('notreadableerror') || msg.includes('in use') || msg.includes('trackstart')) {
-    return 'ক্যামেরা অন্য কোনো অ্যাপে ব্যবহৃত হচ্ছে। অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন অথবা ম্যানুয়াল অর্ডার আইডি লিখুন।';
+  if (
+    msg.includes('notreadableerror') ||
+    msg.includes('in use') ||
+    msg.includes('trackstart')
+  ) {
+    return copy.cameraInUseError;
   }
   if (msg.includes('secure') || msg.includes('https')) {
-    return 'ক্যামেরা স্ক্যানার চালু করতে HTTPS সংযোগ প্রয়োজন। অনুগ্রহ করে ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন।';
+    return copy.cameraHttpsError;
   }
-  return 'ক্যামেরা চালু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন অথবা ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন।';
+  return copy.cameraGenericError;
 }
 
+/**
+ * Compact Bottom-Sheet Barcode & QR Scanner with flat horizontal scan window,
+ * real Flashlight (Torch) toggle, Close button, and Manual Order ID fallback.
+ */
 export function DeliveryBarcodeScannerModal({
   open,
+  copy,
   onClose,
   onScanned,
   onFallbackManual,
@@ -54,12 +76,17 @@ export function DeliveryBarcodeScannerModal({
   const [starting, setStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchBusy, setTorchBusy] = useState(false);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const decodedOnceRef = useRef(false);
   const mountedRef = useRef(true);
   const onScannedRef = useRef(onScanned);
+  const copyRef = useRef(copy);
   onScannedRef.current = onScanned;
+  copyRef.current = copy;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -74,6 +101,8 @@ export function DeliveryBarcodeScannerModal({
     decodedOnceRef.current = false;
     setCameraError(null);
     setStarting(true);
+    setTorchSupported(false);
+    setTorchOn(false);
 
     let active = true;
     let instance: Html5Qrcode | null = null;
@@ -82,6 +111,15 @@ export function DeliveryBarcodeScannerModal({
       if (!target) return;
       try {
         if (target.isScanning) {
+          try {
+            const caps = target.getRunningTrackCameraCapabilities();
+            const torchFeat = caps?.torchFeature?.();
+            if (torchFeat?.isSupported() && torchFeat.value()) {
+              await torchFeat.apply(false);
+            }
+          } catch {
+            // Ignore torch reset errors
+          }
           await target.stop();
         }
       } catch {
@@ -94,6 +132,23 @@ export function DeliveryBarcodeScannerModal({
       }
     }
 
+    function detectTorchSupport(target: Html5Qrcode) {
+      try {
+        const caps = target.getRunningTrackCameraCapabilities();
+        const torchFeat = caps?.torchFeature?.();
+        if (torchFeat && typeof torchFeat.isSupported === 'function' && torchFeat.isSupported()) {
+          setTorchSupported(true);
+          return;
+        }
+        const rawCaps = target.getRunningTrackCapabilities() as { torch?: boolean } | null;
+        if (rawCaps && Boolean(rawCaps.torch)) {
+          setTorchSupported(true);
+        }
+      } catch {
+        setTorchSupported(false);
+      }
+    }
+
     async function startCamera() {
       if (
         typeof navigator === 'undefined' ||
@@ -101,15 +156,12 @@ export function DeliveryBarcodeScannerModal({
         typeof navigator.mediaDevices.getUserMedia !== 'function'
       ) {
         if (active && mountedRef.current) {
-          setCameraError(
-            'এই ব্রাউজারে ক্যামেরা স্ক্যানার সাপোর্ট করছে না। অনুগ্রহ করে ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন।'
-          );
+          setCameraError(copyRef.current.cameraUnsupportedError);
           setStarting(false);
         }
         return;
       }
 
-      // Wait one paint frame so the container div is definitely in the DOM
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       if (!active || !mountedRef.current) return;
 
@@ -123,14 +175,15 @@ export function DeliveryBarcodeScannerModal({
       });
       scannerRef.current = instance;
 
+      // Flat horizontal scan box optimized for linear Code 128 barcodes & QR codes
       const scanConfig = {
         fps: 12,
         qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-          const width = Math.max(200, Math.min(310, Math.floor(viewfinderWidth * 0.86)));
-          const height = Math.max(115, Math.min(165, Math.floor(viewfinderHeight * 0.42)));
+          const width = Math.max(210, Math.min(340, Math.floor(viewfinderWidth * 0.88)));
+          const height = Math.max(92, Math.min(130, Math.floor(viewfinderHeight * 0.62)));
           return { width, height };
         },
-        aspectRatio: 1.333,
+        aspectRatio: 1.777,
         disableFlip: false,
       };
 
@@ -152,11 +205,10 @@ export function DeliveryBarcodeScannerModal({
       };
 
       const handleFrameError = () => {
-        // Normal when a frame does not yet contain a barcode
+        // Expected while scanning frames without a barcode
       };
 
       try {
-        // Primary: rear camera (environment) for mobile delivery devices
         await instance.start(
           { facingMode: 'environment' },
           scanConfig,
@@ -165,6 +217,7 @@ export function DeliveryBarcodeScannerModal({
         );
         if (active && mountedRef.current) {
           setStarting(false);
+          detectTorchSupport(instance);
         } else {
           await stopSafe(instance);
         }
@@ -173,7 +226,6 @@ export function DeliveryBarcodeScannerModal({
           await stopSafe(instance);
           return;
         }
-        // Secondary fallback: enumerate available cameras (e.g. desktop webcam)
         try {
           const cameras = await Html5Qrcode.getCameras();
           if (!active || !mountedRef.current) {
@@ -192,6 +244,7 @@ export function DeliveryBarcodeScannerModal({
             );
             if (active && mountedRef.current) {
               setStarting(false);
+              detectTorchSupport(instance);
               return;
             }
           }
@@ -201,7 +254,7 @@ export function DeliveryBarcodeScannerModal({
 
         await stopSafe(instance);
         if (active && mountedRef.current) {
-          setCameraError(classifyCameraError(primaryErr));
+          setCameraError(classifyCameraError(primaryErr, copyRef.current));
           setStarting(false);
         }
       }
@@ -217,107 +270,178 @@ export function DeliveryBarcodeScannerModal({
     };
   }, [open, retryTick]);
 
+  async function handleToggleFlashlight() {
+    const target = scannerRef.current;
+    if (!target || !target.isScanning || !torchSupported || torchBusy) return;
+    const nextState = !torchOn;
+    setTorchBusy(true);
+    try {
+      const caps = target.getRunningTrackCameraCapabilities();
+      const torchFeat = caps?.torchFeature?.();
+      if (torchFeat?.isSupported()) {
+        await torchFeat.apply(nextState);
+        setTorchOn(nextState);
+      } else {
+        await target.applyVideoConstraints({
+          advanced: [{ torch: nextState } as MediaTrackConstraintSet],
+        });
+        setTorchOn(nextState);
+      }
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    } finally {
+      setTorchBusy(false);
+    }
+  }
+
   if (!open) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Barcode and QR Scanner"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-[2px] sm:items-center sm:p-4"
+      aria-label={copy.scannerTitle}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        {/* Scanner Header */}
-        <div className="flex items-center justify-between border-b border-[#EFE7F8] px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#7B1FA2]">
-              <Camera className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h2 className="text-[15px] font-extrabold text-[#24133D]">
-                বারকোড / কিউআর স্ক্যানার
-              </h2>
-              <p className="text-[11px] font-medium text-[#6B5F7D]">
-                অর্ডার বারকোডটি ফ্রেমের ভেতর ধরুন
-              </p>
-            </div>
-          </div>
+      {/* Backdrop tap to close */}
+      <button
+        type="button"
+        aria-label={copy.closeScanner}
+        onClick={onClose}
+        className="absolute inset-0 cursor-default"
+      />
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="স্ক্যানার বন্ধ করুন"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#F5F0FA] text-[#4A148C] transition-colors hover:bg-[#EAE0F6]"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      {/* Compact Bottom Sheet */}
+      <div className="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        {/* Bottom-Sheet Grab Handle */}
+        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-[#DDD4E8]" />
         </div>
 
-        {/* Camera Viewport */}
+        {/* Compact Header with Flashlight & Close Controls */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#EFE7F8] px-4 py-3">
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-extrabold text-[#24133D]">
+              {copy.scannerTitle}
+            </h2>
+            <p className="truncate text-[11.5px] font-medium text-[#6B5F7D]">
+              {copy.scannerSubtitle}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!torchSupported || starting || Boolean(cameraError) || torchBusy}
+              onClick={() => void handleToggleFlashlight()}
+              title={
+                torchSupported
+                  ? torchOn
+                    ? copy.flashlightOn
+                    : copy.flashlightOff
+                  : copy.flashlightUnavailable
+              }
+              aria-label={torchOn ? copy.flashlightOn : copy.flashlightOff}
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition-colors ${
+                torchOn
+                  ? 'border-[#9C1B86] bg-[#9C1B86] text-white'
+                  : 'border-[#E5D9F2] bg-[#FAF6FE] text-[#6A1B9A] hover:bg-[#F3E8FF]'
+              } disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              {torchOn ? (
+                <Flashlight className="h-4 w-4" />
+              ) : (
+                <FlashlightOff className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={copy.closeScanner}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E5D9F2] bg-[#FAF6FE] text-[#4A148C] transition-colors hover:bg-[#F3E8FF]"
+            >
+              <X className="h-4.5 w-4.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Flat Horizontal Scan Viewport */}
         <div className="p-4">
           {cameraError ? (
             <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-center">
-              <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#B91C1C] shadow-xs">
+              <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#B91C1C]">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <p className="text-xs font-bold leading-relaxed text-[#991B1B]">
                 {cameraError}
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setRetryTick((t) => t + 1)}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D8C2F4] bg-white px-3 text-xs font-extrabold text-[#6A1B9A] hover:bg-[#FAF5FF]"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.75px] border-[#9C1B86] bg-white px-3 text-xs font-bold text-[#9C1B86] transition-colors hover:bg-[#FDF2FA]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  <span>আবার চেষ্টা</span>
+                  <span>{copy.retryCamera}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onFallbackManual}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#7B1FA2] px-3 text-xs font-extrabold text-white hover:bg-[#6A1B9A]"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#9C1B86] px-3 text-xs font-bold text-white transition-colors hover:bg-[#841471]"
                 >
                   <Keyboard className="h-3.5 w-3.5" />
-                  <span>আইডি লিখুন</span>
+                  <span>{copy.enterManually}</span>
                 </button>
               </div>
             </div>
           ) : (
-            <div className="relative overflow-hidden rounded-2xl bg-[#140A24]">
+            <div className="relative h-[196px] w-full overflow-hidden rounded-2xl bg-[#130A21] sm:h-[212px]">
+              {/* Live camera stream */}
               <div
                 id={SCANNER_ELEMENT_ID}
-                className="min-h-[260px] w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
+                className="h-full w-full [&_#qr-shaded-region]:!border-black/45 [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
               />
 
-              {starting && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#140A24]/90 text-white">
-                  <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-[#C084FC]" />
-                  <p className="mt-2.5 text-xs font-bold text-white/90">
-                    ক্যামেরা চালু হচ্ছে...
-                  </p>
+              {/* Crisp Flat Horizontal Barcode Guide Frame */}
+              {!starting && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
+                  <div className="relative h-[108px] w-full max-w-[320px]">
+                    <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-lg border-t-[3px] border-l-[3px] border-white" />
+                    <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-lg border-t-[3px] border-r-[3px] border-white" />
+                    <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-lg border-b-[3px] border-l-[3px] border-white" />
+                    <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-lg border-r-[3px] border-b-[3px] border-white" />
+                    <span className="absolute inset-x-3 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#FF4D8D]/85" />
+                  </div>
                 </div>
               )}
 
-              {!starting && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center px-3">
-                  <span className="rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
-                    Code 128 বারকোড বা QR কোড ক্যামেরার সামনে ধরুন
-                  </span>
+              {starting && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#130A21]/92 text-white">
+                  <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-[#E040FB]" />
+                  <p className="mt-2.5 text-xs font-bold text-white/90">
+                    {copy.scannerStarting}
+                  </p>
                 </div>
               )}
             </div>
           )}
 
-          {/* Quick Fallback Action */}
           {!cameraError && (
-            <button
-              type="button"
-              onClick={onFallbackManual}
-              className="mt-3.5 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#DFC9F7] bg-[#FAF5FF] text-xs font-extrabold text-[#5B13B0] transition-colors hover:bg-[#F3E8FF]"
-            >
-              <Keyboard className="h-4 w-4" />
-              <span>ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন</span>
-            </button>
+            <div className="mt-3 space-y-2.5">
+              <p className="text-center text-[11.5px] font-semibold text-[#6B5F7D]">
+                {copy.scannerGuide}
+              </p>
+              <button
+                type="button"
+                onClick={onFallbackManual}
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.75px] border-[#9C1B86] bg-white text-xs font-bold text-[#9C1B86] transition-colors hover:bg-[#FDF2FA] active:scale-[0.99]"
+              >
+                <Keyboard className="h-4 w-4" />
+                <span>{copy.enterManually}</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
