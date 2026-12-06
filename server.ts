@@ -22,6 +22,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_FILE = path.join(DATA_DIR, 'giftkart-store.json');
 const AUTH_FILE = path.join(DATA_DIR, 'giftkart-auth.json');
 const PUSH_FILE = path.join(DATA_DIR, 'giftkart-push.json');
+const DELIVERY_FILE = path.join(DATA_DIR, 'giftkart-delivery.json');
 
 // Session signing key: uses env secret if set, otherwise a fresh in-memory random 32-byte key
 const SESSION_SIGNING_KEY =
@@ -29,7 +30,14 @@ const SESSION_SIGNING_KEY =
     ? process.env.SESSION_SECRET.trim()
     : crypto.randomBytes(32).toString('hex');
 
+// Distinct signing key for Delivery Portal tokens (strictly isolated from Admin tokens)
+const DELIVERY_SIGNING_KEY = crypto
+  .createHash('sha256')
+  .update(`${SESSION_SIGNING_KEY}:giftkart-delivery-portal-v1`)
+  .digest('hex');
+
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+const DELIVERY_TOKEN_TTL_MS = 1000 * 60 * 60 * 8; // 8 hours
 const revokedTokenIds = new Set<string>();
 
 interface AdminAuthRecord {
@@ -2436,6 +2444,730 @@ async function startServer(): Promise<void> {
     res.json({
       ok: true,
       ...result,
+    });
+  });
+
+  // =========================================================================
+  // 5C. GIFTKART DELIVERY PORTAL (/Delivery) — ISOLATED SECURE API
+  //     • Strictly separate from Admin Panel privileges (DELIVERY_SIGNING_KEY)
+  //     • Zero customer PII returned without valid Delivery PIN token
+  //     • Atomic duplicate-completion protection & separate payment/delivery status
+  // =========================================================================
+  interface DeliveryPortalConfigRecord {
+    isEnabled: boolean;
+    pinSalt: string;
+    pinHash: string;
+    upiId: string;
+    upiPayeeName: string;
+    updatedAt: string;
+  }
+
+  interface DeliverySessionPayload {
+    scope: 'DELIVERY_PORTAL';
+    jti: string;
+    issuedAt: string;
+    exp: number;
+  }
+
+  function getEnvDeliveryPin(): string | null {
+    const val = (process.env.DELIVERY_PORTAL_PIN || '').trim();
+    return /^[0-9]{4,8}$/.test(val) ? val : null;
+  }
+
+  function loadDeliveryPortalConfig(): DeliveryPortalConfigRecord {
+    const fallback: DeliveryPortalConfigRecord = {
+      isEnabled: true,
+      pinSalt: '',
+      pinHash: '',
+      upiId: '',
+      upiPayeeName: 'GiftKart',
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      if (!fs.existsSync(DELIVERY_FILE)) return fallback;
+      const raw = fs.readFileSync(DELIVERY_FILE, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<DeliveryPortalConfigRecord>;
+      return {
+        isEnabled: parsed?.isEnabled !== false,
+        pinSalt: typeof parsed?.pinSalt === 'string' ? parsed.pinSalt : '',
+        pinHash: typeof parsed?.pinHash === 'string' ? parsed.pinHash : '',
+        upiId: typeof parsed?.upiId === 'string' ? parsed.upiId.trim() : '',
+        upiPayeeName:
+          typeof parsed?.upiPayeeName === 'string' && parsed.upiPayeeName.trim()
+            ? parsed.upiPayeeName.trim()
+            : 'GiftKart',
+        updatedAt:
+          typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveDeliveryPortalConfig(record: DeliveryPortalConfigRecord): void {
+    atomicWriteJson(DELIVERY_FILE, record);
+  }
+
+  function signDeliveryToken(payload: DeliverySessionPayload): string {
+    const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto
+      .createHmac('sha256', DELIVERY_SIGNING_KEY)
+      .update(encoded)
+      .digest('base64url');
+    return `del.${encoded}.${sig}`;
+  }
+
+  function verifyDeliveryToken(token: string): DeliverySessionPayload | null {
+    if (!token || !token.startsWith('del.')) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [, encoded, sig] = parts;
+    const expectedSig = crypto
+      .createHmac('sha256', DELIVERY_SIGNING_KEY)
+      .update(encoded)
+      .digest('base64url');
+    if (!timingSafeStringEqual(sig, expectedSig)) return null;
+    try {
+      const payload = JSON.parse(
+        Buffer.from(encoded, 'base64url').toString('utf8')
+      ) as DeliverySessionPayload;
+      if (
+        payload?.scope !== 'DELIVERY_PORTAL' ||
+        typeof payload.exp !== 'number' ||
+        payload.exp < Date.now()
+      ) {
+        return null;
+      }
+      return payload;
+    } catch {
+      return null;
+    }
+  }
+
+  const DELIVERY_PIN_WINDOW_MS = 5 * 60_000;
+  const DELIVERY_PIN_MAX_FAILS = 10;
+  const deliveryPinFailMap = new Map<string, { count: number; resetAt: number }>();
+
+  function getClientIp(req: Request): string {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0]?.trim();
+    return fwd || req.ip || 'unknown';
+  }
+
+  function isDeliveryRateLimited(ip: string): boolean {
+    const now = Date.now();
+    const rec = deliveryPinFailMap.get(ip);
+    if (!rec || rec.resetAt <= now) {
+      if (rec) deliveryPinFailMap.delete(ip);
+      return false;
+    }
+    return rec.count >= DELIVERY_PIN_MAX_FAILS;
+  }
+
+  function recordDeliveryPinFailure(ip: string): void {
+    const now = Date.now();
+    const rec = deliveryPinFailMap.get(ip);
+    if (!rec || rec.resetAt <= now) {
+      deliveryPinFailMap.set(ip, { count: 1, resetAt: now + DELIVERY_PIN_WINDOW_MS });
+    } else {
+      rec.count += 1;
+    }
+  }
+
+  function requireDeliveryAuth(req: Request, res: Response, next: NextFunction): void {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyDeliveryToken(token) : null;
+    if (!payload) {
+      res.status(401).json({
+        code: 'UNAUTHORIZED',
+        error: 'Delivery Portal session expired or locked. Please verify your PIN again.',
+      });
+      return;
+    }
+    const cfg = loadDeliveryPortalConfig();
+    if (!cfg.isEnabled) {
+      res.status(403).json({
+        code: 'PORTAL_DISABLED',
+        error: 'Delivery Portal is currently paused by the store administrator.',
+      });
+      return;
+    }
+    next();
+  }
+
+  // Admin: Read & Update Delivery Portal PIN and Merchant UPI Settings
+  app.get('/api/admin/delivery-config', requireAdminAuth, (_req, res) => {
+    const cfg = loadDeliveryPortalConfig();
+    const envPin = getEnvDeliveryPin();
+    res.json({
+      isEnabled: cfg.isEnabled,
+      pinConfigured: Boolean(envPin || cfg.pinHash),
+      hasEnvPinOverride: Boolean(envPin),
+      upiId: cfg.upiId,
+      upiPayeeName: cfg.upiPayeeName || 'GiftKart',
+      updatedAt: cfg.updatedAt,
+    });
+  });
+
+  app.put('/api/admin/delivery-config', requireAdminAuth, (req: AuthedRequest, res) => {
+    const body = sanitizeDeepStrings(req.body) as Record<string, unknown>;
+    const existing = loadDeliveryPortalConfig();
+    const isEnabled =
+      typeof body?.isEnabled === 'boolean' ? body.isEnabled : existing.isEnabled;
+    const newPin = typeof body?.newPin === 'string' ? body.newPin.trim() : '';
+    const upiId =
+      typeof body?.upiId === 'string' ? body.upiId.trim().slice(0, 120) : existing.upiId;
+    const upiPayeeName =
+      typeof body?.upiPayeeName === 'string' && body.upiPayeeName.trim()
+        ? body.upiPayeeName.trim().slice(0, 80)
+        : existing.upiPayeeName || 'GiftKart';
+
+    if (newPin && !/^[0-9]{4,8}$/.test(newPin)) {
+      res.status(400).json({ error: 'Delivery Portal PIN must be 4 to 8 digits.' });
+      return;
+    }
+    if (upiId && !/^[a-zA-Z0-9._-]{2,80}@[a-zA-Z0-9.-]{2,40}$/.test(upiId)) {
+      res.status(400).json({
+        error: 'Please enter a valid Merchant UPI ID (example: storename@upi).',
+      });
+      return;
+    }
+
+    let pinSalt = existing.pinSalt;
+    let pinHash = existing.pinHash;
+    if (newPin) {
+      pinSalt = crypto.randomBytes(16).toString('hex');
+      pinHash = hashPasswordScrypt(newPin, pinSalt);
+    }
+
+    const updated: DeliveryPortalConfigRecord = {
+      isEnabled,
+      pinSalt,
+      pinHash,
+      upiId,
+      upiPayeeName,
+      updatedAt: new Date().toISOString(),
+    };
+    saveDeliveryPortalConfig(updated);
+    appendAdminLog('Updated Delivery Portal & UPI Settings', 'Delivery Portal');
+
+    const envPin = getEnvDeliveryPin();
+    res.json({
+      isEnabled: updated.isEnabled,
+      pinConfigured: Boolean(envPin || updated.pinHash),
+      hasEnvPinOverride: Boolean(envPin),
+      upiId: updated.upiId,
+      upiPayeeName: updated.upiPayeeName,
+      updatedAt: updated.updatedAt,
+    });
+  });
+
+  // Public Delivery Portal Status (Zero secrets, zero PII)
+  app.get('/api/delivery/status', (_req, res) => {
+    const cfg = loadDeliveryPortalConfig();
+    const envPin = getEnvDeliveryPin();
+    res.json({
+      enabled: cfg.isEnabled,
+      pinConfigured: Boolean(envPin || cfg.pinHash),
+      upiConfigured: Boolean(cfg.upiId),
+    });
+  });
+
+  // Delivery Portal PIN Unlock -> Returns short-lived isolated Delivery Bearer token
+  app.post('/api/delivery/auth', (req, res) => {
+    const ip = getClientIp(req);
+    if (isDeliveryRateLimited(ip)) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        error: 'Too many failed PIN attempts. Please wait 5 minutes and try again.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const pin = String(body.pin || '').trim();
+    const cfg = loadDeliveryPortalConfig();
+    const envPin = getEnvDeliveryPin();
+
+    if (!envPin && !cfg.pinHash) {
+      res.status(503).json({
+        code: 'PIN_NOT_CONFIGURED',
+        error:
+          'Delivery Portal PIN is not configured yet. Please set it in Admin Panel → Settings → Delivery Portal & UPI.',
+      });
+      return;
+    }
+
+    if (!cfg.isEnabled) {
+      res.status(403).json({
+        code: 'PORTAL_DISABLED',
+        error: 'Delivery Portal is currently paused by the store administrator.',
+      });
+      return;
+    }
+
+    let valid = false;
+    if (envPin) {
+      valid = timingSafeStringEqual(pin, envPin);
+    } else if (cfg.pinSalt && cfg.pinHash) {
+      const candidateHash = hashPasswordScrypt(pin, cfg.pinSalt);
+      valid = timingSafeStringEqual(candidateHash, cfg.pinHash);
+    }
+
+    if (!valid) {
+      recordDeliveryPinFailure(ip);
+      res.status(401).json({
+        code: 'INVALID_PIN',
+        error: 'Incorrect Delivery Portal PIN. Please try again.',
+      });
+      return;
+    }
+
+    deliveryPinFailMap.delete(ip);
+    const now = new Date().toISOString();
+    const token = signDeliveryToken({
+      scope: 'DELIVERY_PORTAL',
+      jti: crypto.randomBytes(16).toString('hex'),
+      issuedAt: now,
+      exp: Date.now() + DELIVERY_TOKEN_TTL_MS,
+    });
+
+    res.json({
+      ok: true,
+      token,
+      upiConfigured: Boolean(cfg.upiId),
+      upiId: cfg.upiId,
+      upiPayeeName: cfg.upiPayeeName || 'GiftKart',
+    });
+  });
+
+  // Delivery Portal Order Lookup (Minimal Required Info Only, Active Orders Only)
+  app.post('/api/delivery/orders/lookup', requireDeliveryAuth, (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const cleanOrderNumber = String(body.orderNumber || '')
+      .trim()
+      .replace(/^#/, '')
+      .toUpperCase()
+      .slice(0, 60);
+
+    if (!cleanOrderNumber) {
+      res.status(400).json({
+        code: 'INVALID_ORDER_ID',
+        error: 'Please enter a valid Order ID.',
+      });
+      return;
+    }
+
+    const order = storeDb.orders.find(
+      (o) => String(o.orderNumber || '').trim().toUpperCase() === cleanOrderNumber
+    );
+
+    if (!order) {
+      res.status(404).json({
+        code: 'ORDER_NOT_FOUND',
+        error: `No GiftKart order found with Order ID ${cleanOrderNumber}.`,
+      });
+      return;
+    }
+
+    const fulfillmentStatus = String(order.fulfillmentStatus || 'New Order');
+    const statusLower = fulfillmentStatus.trim().toLowerCase();
+    if (statusLower === 'delivered' || statusLower === 'completed') {
+      res.status(409).json({
+        code: 'ALREADY_DELIVERED',
+        error: `Order ${String(order.orderNumber)} has already been delivered and completed.`,
+      });
+      return;
+    }
+    if (
+      statusLower === 'cancelled' ||
+      statusLower === 'canceled' ||
+      statusLower === 'returned' ||
+      statusLower === 'refunded'
+    ) {
+      res.status(409).json({
+        code: 'ORDER_NOT_DELIVERABLE',
+        error: `Order ${String(order.orderNumber)} is ${fulfillmentStatus} and cannot be delivered.`,
+      });
+      return;
+    }
+
+    const payDetails =
+      order.paymentDetails && typeof order.paymentDetails === 'object'
+        ? (order.paymentDetails as Record<string, unknown>)
+        : {};
+    const rawPayStatus = String(payDetails.status || order.paymentStatus || 'UNPAID')
+      .trim()
+      .toUpperCase();
+    const isPaid = rawPayStatus === 'PAID' || rawPayStatus === 'SUCCESS';
+    const grandTotalInr = Math.max(0, Number(order.grandTotalInr || 0));
+    const paidAmountInr = isPaid
+      ? Math.max(Number(payDetails.collectedAmountInr || grandTotalInr), grandTotalInr)
+      : Math.max(0, Number(payDetails.collectedAmountInr || 0));
+    const dueAmountInr = isPaid ? 0 : Math.max(0, grandTotalInr - paidAmountInr);
+
+    const customer =
+      order.customer && typeof order.customer === 'object'
+        ? (order.customer as Record<string, unknown>)
+        : {};
+    const rawItems = Array.isArray(order.items)
+      ? (order.items as Record<string, unknown>[])
+      : [];
+
+    const cfg = loadDeliveryPortalConfig();
+
+    res.json({
+      ok: true,
+      upiConfig: {
+        upiConfigured: Boolean(cfg.upiId),
+        upiId: cfg.upiId,
+        upiPayeeName: cfg.upiPayeeName || 'GiftKart',
+      },
+      order: {
+        id: String(order.id || ''),
+        orderNumber: String(order.orderNumber || cleanOrderNumber),
+        fulfillmentStatus,
+        paymentMethod: String(order.paymentMethod || 'Cash on Delivery (COD)'),
+        paymentStatus: isPaid ? 'Paid' : 'Unpaid',
+        grandTotalInr,
+        paidAmountInr,
+        dueAmountInr,
+        createdAt: String(order.createdAt || ''),
+        customer: {
+          fullName: String(customer.fullName || ''),
+          phone: String(customer.phone || ''),
+          addressLine1: String(customer.addressLine1 || ''),
+          area: String(customer.area || ''),
+          landmark: String(customer.landmark || ''),
+          city: String(customer.city || ''),
+          state: String(customer.state || ''),
+          pincode: String(customer.pincode || ''),
+        },
+        items: rawItems.map((item, idx) => ({
+          id: String(item.id || `item-${idx}`),
+          productName: String(item.productNameSnapshot || item.productName || 'Gift Item'),
+          quantity: Math.max(1, Number(item.quantity || 1)),
+          unitPriceInr: Math.max(0, Number(item.unitPriceInrSnapshot || item.unitPriceInr || 0)),
+          lineTotalInr: Math.max(0, Number(item.lineTotalInr || 0)),
+          imageUrl:
+            typeof item.imageSnapshot === 'string'
+              ? item.imageSnapshot
+              : typeof item.imageUrl === 'string'
+                ? item.imageUrl
+                : null,
+        })),
+      },
+    });
+  });
+
+  // Delivery Portal Atomic Order & Payment Completion
+  app.post('/api/delivery/orders/complete', requireDeliveryAuth, (req, res) => {
+    const body = sanitizeDeepStrings(req.body) as Record<string, unknown>;
+    const cleanOrderNumber = String(body.orderNumber || '')
+      .trim()
+      .replace(/^#/, '')
+      .toUpperCase()
+      .slice(0, 60);
+    const paymentMode = String(body.paymentMode || '').trim().toUpperCase();
+    const paymentCollected = Boolean(body.paymentCollected);
+    const upiUtr = String(body.upiUtr || '').trim().toUpperCase().slice(0, 36);
+    const deliveryConfirmed = Boolean(body.deliveryConfirmed);
+    const note = String(body.note || '').trim().slice(0, 220);
+
+    if (!deliveryConfirmed) {
+      res.status(400).json({
+        code: 'DELIVERY_CONFIRMATION_REQUIRED',
+        error: 'Please confirm that the product has been handed over to the customer.',
+      });
+      return;
+    }
+
+    const idx = storeDb.orders.findIndex(
+      (o) => String(o.orderNumber || '').trim().toUpperCase() === cleanOrderNumber
+    );
+    if (idx === -1) {
+      res.status(404).json({
+        code: 'ORDER_NOT_FOUND',
+        error: `Order ${cleanOrderNumber} not found.`,
+      });
+      return;
+    }
+
+    const target = storeDb.orders[idx];
+    const currentStatusLower = String(target.fulfillmentStatus || '').trim().toLowerCase();
+    if (currentStatusLower === 'delivered' || currentStatusLower === 'completed') {
+      res.status(409).json({
+        code: 'ALREADY_DELIVERED',
+        error: 'This order has already been marked Delivered. Duplicate completion is blocked.',
+      });
+      return;
+    }
+    if (
+      currentStatusLower === 'cancelled' ||
+      currentStatusLower === 'canceled' ||
+      currentStatusLower === 'returned' ||
+      currentStatusLower === 'refunded'
+    ) {
+      res.status(409).json({
+        code: 'ORDER_NOT_DELIVERABLE',
+        error: 'Cancelled or returned orders cannot be marked delivered.',
+      });
+      return;
+    }
+
+    const cfg = loadDeliveryPortalConfig();
+    const existingPayDetails =
+      target.paymentDetails && typeof target.paymentDetails === 'object'
+        ? (target.paymentDetails as Record<string, unknown>)
+        : {};
+    const rawPayStatus = String(existingPayDetails.status || target.paymentStatus || 'UNPAID')
+      .trim()
+      .toUpperCase();
+    const alreadyPaid = rawPayStatus === 'PAID' || rawPayStatus === 'SUCCESS';
+
+    const orderTotal = Math.max(0, Number(target.grandTotalInr || 0));
+    const orderId = String(target.id || '');
+    const orderNumber = String(target.orderNumber || cleanOrderNumber);
+    const now = new Date().toISOString();
+
+    let nextPayCanonical: 'Paid' | 'Unpaid' = alreadyPaid ? 'Paid' : 'Unpaid';
+    let nextPayLegacy: 'PAID' | 'UNPAID' = alreadyPaid ? 'PAID' : 'UNPAID';
+    let nextPayMethod = String(target.paymentMethod || 'Cash on Delivery (COD)');
+    let nextPayRef = String(target.paymentReference || '');
+    let collectedAmount = alreadyPaid ? orderTotal : 0;
+    let payNote = '';
+    let nextPayDetails: Record<string, unknown> = { ...existingPayDetails };
+
+    if (!alreadyPaid) {
+      if (paymentCollected) {
+        if (paymentMode === 'CASH') {
+          nextPayCanonical = 'Paid';
+          nextPayLegacy = 'PAID';
+          nextPayMethod = 'Cash (Paid at Delivery)';
+          nextPayRef = nextPayRef || `CASH-${orderNumber.replace(/[^A-Z0-9]/g, '')}`;
+          collectedAmount = orderTotal;
+          payNote = `Cash payment of ₹${Math.round(orderTotal).toLocaleString('en-IN')} collected at delivery via GiftKart Delivery Portal.`;
+        } else if (paymentMode === 'UPI') {
+          if (!cfg.upiId) {
+            res.status(400).json({
+              code: 'UPI_NOT_CONFIGURED',
+              error: 'Merchant UPI ID is not configured in Admin Settings.',
+            });
+            return;
+          }
+          if (!/^[A-Z0-9_-]{6,36}$/.test(upiUtr)) {
+            res.status(400).json({
+              code: 'UPI_UTR_REQUIRED',
+              error:
+                'Enter the verified UPI Transaction / UTR Reference ID (6–36 characters) before marking UPI payment as Paid.',
+            });
+            return;
+          }
+          nextPayCanonical = 'Paid';
+          nextPayLegacy = 'PAID';
+          nextPayMethod = 'UPI (Paid at Delivery)';
+          nextPayRef = upiUtr;
+          collectedAmount = orderTotal;
+          payNote = `UPI payment of ₹${Math.round(orderTotal).toLocaleString('en-IN')} verified at delivery (UTR: ${upiUtr}).`;
+        } else {
+          res.status(400).json({
+            code: 'INVALID_PAYMENT_MODE',
+            error: 'Select Cash or UPI to confirm payment collection.',
+          });
+          return;
+        }
+
+        nextPayDetails = {
+          status: 'Paid',
+          collectedAmountInr: collectedAmount,
+          collectionDate: now,
+          confirmedByAdminName: 'GiftKart Delivery Partner',
+          confirmedByAdminEmail: 'delivery@giftkart',
+          confirmedAt: now,
+          note: note ? `${payNote} Note: ${note}` : payNote,
+        };
+      } else {
+        nextPayCanonical = 'Unpaid';
+        nextPayLegacy = 'UNPAID';
+        collectedAmount = 0;
+        nextPayDetails = {
+          ...existingPayDetails,
+          status: 'Unpaid',
+          collectedAmountInr: 0,
+        };
+      }
+    }
+
+    const existingShipping =
+      target.shippingDetails && typeof target.shippingDetails === 'object'
+        ? (target.shippingDetails as Record<string, unknown>)
+        : {};
+    const nextShipping = {
+      ...existingShipping,
+      deliveredAt: now,
+      deliveryNote: note || 'Delivered via GiftKart Delivery Portal',
+    };
+
+    const existingReceipt =
+      target.receipt && typeof target.receipt === 'object'
+        ? (target.receipt as Record<string, unknown>)
+        : null;
+    const syncedReceipt = {
+      receiptNumber:
+        String(existingReceipt?.receiptNumber || '').trim() ||
+        `RCP-${orderNumber.toUpperCase()}`,
+      orderId,
+      orderNumber,
+      issuedAt: String(existingReceipt?.issuedAt || '').trim() || now,
+      deliveredAt: now,
+      deliveryStatus: 'Delivered',
+      paymentMethod: nextPayMethod,
+      paymentStatus: nextPayCanonical,
+      grandTotalInr: orderTotal,
+      paidAmountInr: nextPayCanonical === 'Paid' ? collectedAmount : 0,
+    };
+
+    const existingHistory = Array.isArray(target.statusHistory) ? target.statusHistory : [];
+    const existingPaymentHistory = Array.isArray(target.paymentHistory)
+      ? target.paymentHistory
+      : [];
+    const existingNotifications = Array.isArray(target.notifications)
+      ? target.notifications
+      : [];
+
+    const customerObj =
+      target.customer && typeof target.customer === 'object'
+        ? (target.customer as Record<string, unknown>)
+        : {};
+    const customerEmail = String(customerObj.email || '').trim().toLowerCase();
+    const customerAccountId =
+      typeof target.customerAccountId === 'string' ? target.customerAccountId : undefined;
+
+    const newNotifications: Record<string, unknown>[] = [];
+    const newHistory: Record<string, unknown>[] = [];
+    const nextPaymentHistory = [...existingPaymentHistory];
+
+    if (!alreadyPaid && nextPayCanonical === 'Paid') {
+      nextPaymentHistory.unshift({
+        id: `pay-${Date.now()}-del`,
+        status: 'Paid',
+        amountInr: collectedAmount,
+        collectionDate: now,
+        adminName: 'GiftKart Delivery Partner',
+        adminEmail: 'delivery@giftkart',
+        note: payNote,
+        timestamp: now,
+      });
+
+      newHistory.push({
+        id: `hist-${Date.now()}-delpay`,
+        type: 'PAYMENT_UPDATE',
+        status: 'Delivered',
+        timestamp: now,
+        note: payNote,
+        updatedBy: 'Delivery Partner',
+        adminName: 'GiftKart Delivery Portal',
+        metadataSummary: `Payment: Paid (${paymentMode}) • Collected ₹${Math.round(collectedAmount).toLocaleString('en-IN')}`,
+      });
+
+      const hasPaidNotif = existingNotifications.some(
+        (n) => (n as Record<string, unknown>)?.eventKey === 'PAYMENT:Paid'
+      );
+      if (!hasPaidNotif) {
+        newNotifications.push({
+          id: `notif-${Date.now()}-delpay`,
+          orderId,
+          orderNumber,
+          customerAccountId,
+          customerEmail,
+          eventKey: 'PAYMENT:Paid',
+          status: 'Payment Confirmed',
+          title: `Order ${orderNumber} • Payment Successful`,
+          message: `Thank you! Payment of ₹${Math.round(collectedAmount).toLocaleString('en-IN')} for order ${orderNumber} has been confirmed at delivery.`,
+          sentAt: now,
+          deliveryStatus: 'DELIVERED_TO_APP',
+          triggeredBy: 'Delivery Partner',
+          adminName: 'GiftKart Delivery Portal',
+        });
+      }
+    }
+
+    newHistory.push({
+      id: `hist-${Date.now()}-del`,
+      type: 'STATUS_UPDATE',
+      status: 'Delivered',
+      timestamp: now,
+      note: note
+        ? `Delivered to customer. ${note}`
+        : 'Order delivered to customer via GiftKart Delivery Portal.',
+      updatedBy: 'Delivery Partner',
+      adminName: 'GiftKart Delivery Portal',
+      metadataSummary: `Delivered • Payment: ${nextPayCanonical}`,
+    });
+
+    const hasDeliveredNotif = existingNotifications.some(
+      (n) => (n as Record<string, unknown>)?.eventKey === 'STATUS:Delivered'
+    );
+    if (!hasDeliveredNotif) {
+      newNotifications.push({
+        id: `notif-${Date.now()}-del`,
+        orderId,
+        orderNumber,
+        customerAccountId,
+        customerEmail,
+        eventKey: 'STATUS:Delivered',
+        status: 'Delivered',
+        title: `Order ${orderNumber} • Delivered`,
+        message: `Your GiftKart order ${orderNumber} has been delivered! We hope you love your gift.`,
+        sentAt: now,
+        deliveryStatus: 'DELIVERED_TO_APP',
+        triggeredBy: 'Delivery Partner',
+        adminName: 'GiftKart Delivery Portal',
+      });
+    }
+
+    const updatedOrder = {
+      ...target,
+      fulfillmentStatus: 'Delivered',
+      paymentStatus: nextPayLegacy,
+      paymentMethod: nextPayMethod,
+      paymentReference: nextPayRef,
+      shippingDetails: nextShipping,
+      paymentDetails: nextPayDetails,
+      receipt: syncedReceipt,
+      paymentHistory: nextPaymentHistory,
+      notifications: [...newNotifications, ...existingNotifications],
+      statusHistory: [...existingHistory, ...newHistory],
+      updatedAt: now,
+    };
+
+    storeDb.orders[idx] = updatedOrder;
+    commitStoreChange(['orders']);
+
+    if (newNotifications.length > 0) {
+      const topNotif = newNotifications[newNotifications.length - 1];
+      void dispatchWebPushAlert(
+        {
+          id: String(topNotif.id || `del-${Date.now()}`),
+          title: String(topNotif.title || `Order ${orderNumber} • Delivered`),
+          body: String(topNotif.message || ''),
+          url: `/order/${encodeURIComponent(orderNumber)}`,
+          tag: `order-delivered-${orderNumber}`,
+          customerAccountId,
+          customerEmail,
+        },
+        true
+      );
+    }
+
+    res.json({
+      ok: true,
+      orderNumber,
+      fulfillmentStatus: 'Delivered',
+      paymentStatus: nextPayCanonical,
+      paymentMethod: nextPayMethod,
+      paymentReference: nextPayRef,
+      collectedAmountInr: nextPayCanonical === 'Paid' ? collectedAmount : 0,
+      deliveredAt: now,
     });
   });
 

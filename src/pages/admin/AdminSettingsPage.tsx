@@ -1,17 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  CheckCircle2,
   ChevronRight,
+  Copy,
   FileText,
   Info,
+  KeyRound,
   Phone,
+  QrCode,
   Save,
   Search,
   Settings,
   Share2,
   Shield,
+  Truck,
   Upload,
 } from 'lucide-react';
+import {
+  getAdminDeliveryPortalConfig,
+  saveAdminDeliveryPortalConfig,
+  type DeliveryPortalAdminConfig,
+} from '../../services/deliveryPortalService';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import { BRAND_ASSETS } from '../../config/appConfig';
 import { services } from '../../services/registry';
@@ -33,6 +43,7 @@ import {
 
 type SettingsSectionId =
   | 'general'
+  | 'deliveryPortal'
   | 'contact'
   | 'social'
   | 'seo'
@@ -51,6 +62,12 @@ const SETTINGS_GROUPS: {
     title: 'General Settings',
     subtitle: 'Website name, logo & maintenance mode',
     Icon: Settings,
+  },
+  {
+    id: 'deliveryPortal',
+    title: 'Delivery Portal & UPI QR',
+    subtitle: 'Delivery partner access PIN, Merchant UPI ID & /Delivery status',
+    Icon: Truck,
   },
   {
     id: 'contact',
@@ -106,6 +123,16 @@ export function AdminSettingsPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
+  const [deliveryConfig, setDeliveryConfig] = useState<DeliveryPortalAdminConfig | null>(null);
+  const [deliveryConfigLoading, setDeliveryConfigLoading] = useState(false);
+  const [deliveryConfigError, setDeliveryConfigError] = useState<string | null>(null);
+  const [deliveryDraft, setDeliveryDraft] = useState({
+    isEnabled: true,
+    newPin: '',
+    upiId: '',
+    upiPayeeName: 'GiftKart',
+  });
+  const [copiedPortalUrl, setCopiedPortalUrl] = useState(false);
 
   useEffect(() => {
     if (settings && !draft) {
@@ -145,6 +172,29 @@ export function AdminSettingsPage() {
       },
     });
     setActiveSection(id);
+
+    if (id === 'deliveryPortal') {
+      setDeliveryConfigLoading(true);
+      setDeliveryConfigError(null);
+      try {
+        const cfg = await getAdminDeliveryPortalConfig();
+        setDeliveryConfig(cfg);
+        setDeliveryDraft({
+          isEnabled: cfg.isEnabled,
+          newPin: '',
+          upiId: cfg.upiId,
+          upiPayeeName: cfg.upiPayeeName || 'GiftKart',
+        });
+      } catch (err) {
+        setDeliveryConfigError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load Delivery Portal settings.'
+        );
+      } finally {
+        setDeliveryConfigLoading(false);
+      }
+    }
   }
 
   function showNotice(message: string, tone: 'success' | 'error' = 'success') {
@@ -173,6 +223,45 @@ export function AdminSettingsPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (activeSection === 'deliveryPortal') {
+      setSaving(true);
+      setDeliveryConfigError(null);
+      try {
+        const cleanPin = deliveryDraft.newPin.trim();
+        if (cleanPin && !/^[0-9]{4,8}$/.test(cleanPin)) {
+          throw new Error('Delivery Portal PIN must be 4 to 8 digits.');
+        }
+        const savedCfg = await saveAdminDeliveryPortalConfig({
+          isEnabled: deliveryDraft.isEnabled,
+          newPin: cleanPin || undefined,
+          upiId: deliveryDraft.upiId.trim(),
+          upiPayeeName: deliveryDraft.upiPayeeName.trim() || 'GiftKart',
+        });
+        setDeliveryConfig(savedCfg);
+        setDeliveryDraft({
+          isEnabled: savedCfg.isEnabled,
+          newPin: '',
+          upiId: savedCfg.upiId,
+          upiPayeeName: savedCfg.upiPayeeName || 'GiftKart',
+        });
+        await services.adminAuth.logActivity(
+          'Updated Delivery Portal & UPI Settings',
+          'Delivery Portal'
+        );
+        showNotice('Delivery Portal & Merchant UPI settings saved!');
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Could not save Delivery Portal settings.';
+        setDeliveryConfigError(msg);
+        showNotice(msg, 'error');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!draft) return;
     setSaving(true);
     try {
@@ -359,6 +448,174 @@ export function AdminSettingsPage() {
                 />
               </div>
             </>
+          )}
+
+          {activeSection === 'deliveryPortal' && (
+            <div className="space-y-3">
+              {deliveryConfigLoading ? (
+                <div className="rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-4 text-center text-xs font-semibold text-[#4A5C56]">
+                  Loading Delivery Portal settings...
+                </div>
+              ) : (
+                <>
+                  {deliveryConfigError && (
+                    <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-xs font-semibold text-[#B91C1C]">
+                      {deliveryConfigError}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#172B25]">
+                        Delivery Portal URL
+                      </p>
+                      <p className="truncate text-[11px] font-semibold text-[#087A55]">
+                        {typeof window !== 'undefined'
+                          ? `${window.location.origin}/Delivery`
+                          : '/Delivery'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url =
+                          typeof window !== 'undefined'
+                            ? `${window.location.origin}/Delivery`
+                            : '/Delivery';
+                        if (navigator.clipboard) {
+                          void navigator.clipboard.writeText(url);
+                        }
+                        setCopiedPortalUrl(true);
+                        window.setTimeout(() => setCopiedPortalUrl(false), 2000);
+                      }}
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#CBE4D8] bg-white px-2.5 text-[11px] font-bold text-[#087A55] hover:bg-[#E8F7F0]"
+                    >
+                      {copiedPortalUrl ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3">
+                    <div>
+                      <p className="text-xs font-extrabold text-[#172B25]">
+                        Enable Delivery Portal
+                      </p>
+                      <p className="text-[11px] text-[#71817A]">
+                        Allow authorized delivery boys to verify orders and complete deliveries at /Delivery
+                      </p>
+                    </div>
+                    <AdminToggleSwitch
+                      checked={deliveryDraft.isEnabled}
+                      onChange={(next) =>
+                        setDeliveryDraft({ ...deliveryDraft, isEnabled: next })
+                      }
+                      label="Toggle delivery portal"
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-[#E1EAE5] bg-white p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#172B25]">
+                        <KeyRound className="h-3.5 w-3.5 text-[#087A55]" />
+                        Delivery Partner Access PIN
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                          deliveryConfig?.pinConfigured
+                            ? 'bg-[#E8F7F0] text-[#087A55]'
+                            : 'bg-[#FEF3C7] text-[#B45309]'
+                        }`}
+                      >
+                        {deliveryConfig?.pinConfigured ? 'PIN Active' : 'Not Configured'}
+                      </span>
+                    </div>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="new-password"
+                      maxLength={8}
+                      placeholder={
+                        deliveryConfig?.pinConfigured
+                          ? 'Enter new 4–8 digit PIN to rotate (leave blank to keep current)'
+                          : 'Set a 4–8 digit Delivery Access PIN'
+                      }
+                      value={deliveryDraft.newPin}
+                      onChange={(e) =>
+                        setDeliveryDraft({
+                          ...deliveryDraft,
+                          newPin: e.target.value.replace(/\D/g, '').slice(0, 8),
+                        })
+                      }
+                      className={inputClass}
+                    />
+                    <p className="text-[11px] leading-relaxed text-[#71817A]">
+                      Stored securely as a one-way cryptographic hash. Never grants Admin Panel access.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E1EAE5] bg-white p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#172B25]">
+                        <QrCode className="h-3.5 w-3.5 text-[#087A55]" />
+                        Merchant UPI QR Configuration
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                          deliveryDraft.upiId.trim()
+                            ? 'bg-[#E8F7F0] text-[#087A55]'
+                            : 'bg-[#F3F4F6] text-[#6B7280]'
+                        }`}
+                      >
+                        {deliveryDraft.upiId.trim() ? 'UPI Ready' : 'Not Set'}
+                      </span>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-[#4A5C56]">
+                        Merchant UPI ID (VPA)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="example: giftkart@okaxis"
+                        value={deliveryDraft.upiId}
+                        onChange={(e) =>
+                          setDeliveryDraft({ ...deliveryDraft, upiId: e.target.value })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-[#4A5C56]">
+                        UPI Payee / Business Name
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="GiftKart"
+                        value={deliveryDraft.upiPayeeName}
+                        onChange={(e) =>
+                          setDeliveryDraft({
+                            ...deliveryDraft,
+                            upiPayeeName: e.target.value,
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[#71817A]">
+                      Used to generate dynamic order-amount UPI QR codes on /Delivery. Generating a QR never marks an order Paid — the delivery partner must verify payment and enter the UTR/Transaction Ref ID.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
           )}
 
           {activeSection === 'contact' && (

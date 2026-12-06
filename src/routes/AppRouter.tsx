@@ -210,6 +210,13 @@ const AdminRecentlyDeletedPage = lazyWithRetry(() =>
   }))
 );
 
+// Lazy-loaded standalone GiftKart Delivery Portal (/Delivery and /delivery)
+const DeliveryPortalPage = lazyWithRetry(() =>
+  import('../pages/delivery/DeliveryPortalPage').then((m) => ({
+    default: m.DeliveryPortalPage,
+  }))
+);
+
 function RouteLoadingFallback() {
   return (
     <div
@@ -333,6 +340,9 @@ export function AppRouter() {
             <Route path="security" element={<AdminSecurityPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
+
+          {/* Standalone Isolated GiftKart Delivery Portal (/Delivery & /delivery) */}
+          <Route path="/delivery" element={<DeliveryPortalPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
