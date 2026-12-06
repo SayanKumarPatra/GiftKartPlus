@@ -1008,19 +1008,19 @@ export function DeliveryPortalPage() {
                 </div>
               </div>
             ) : portalStatus?.migrationMissing ? (
-              <div className="rounded-3xl border border-[#FDE68A] bg-white p-5 shadow-sm">
-                <div className="flex items-start gap-2.5 text-[#92400E]">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-[0_14px_30px_-20px_rgba(106,17,203,0.3)]">
+                <div className="flex items-start gap-2.5 text-[#5B13B0]">
+                  <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#6A11CB]" />
                   <div>
-                    <h2 className="text-sm font-extrabold">
-                      ডাটাবেস সেটআপ বাকি রয়েছে
+                    <h2 className="text-sm font-extrabold text-[#2D115B]">
+                      ডেলিভারি পোর্টাল এখনো সক্রিয় করা হয়নি
                     </h2>
-                    <p className="mt-1 text-xs font-medium leading-relaxed">
-                      Supabase SQL Editor-এ{' '}
-                      <code className="rounded bg-[#FEF3C7] px-1 py-0.5 font-mono text-[11px]">
-                        supabase/migrations/006_delivery_portal_rpc.sql
-                      </code>{' '}
-                      ফাইলটি রান করুন এবং তারপর Admin Panel → Settings → Delivery Portal &amp; UPI QR থেকে PIN সেট করুন।
+                    <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
+                      স্টোর অ্যাডমিনকে{' '}
+                      <span className="font-bold text-[#6A11CB]">
+                        Admin Panel → Settings → Delivery Portal &amp; UPI QR
+                      </span>{' '}
+                      থেকে একবার সেটআপ ও ডেলিভারি PIN চালু করতে হবে। চালু হলেই এই পেজ থেকে অর্ডার যাচাই ও ডেলিভারি সম্পন্ন করা যাবে।
                     </p>
                   </div>
                 </div>

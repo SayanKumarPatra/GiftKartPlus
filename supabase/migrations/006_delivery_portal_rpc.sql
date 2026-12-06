@@ -84,7 +84,7 @@ CREATE OR REPLACE FUNCTION public.admin_save_delivery_portal_config(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_clean_pin TEXT := TRIM(COALESCE(p_new_pin, ''));
@@ -164,7 +164,7 @@ CREATE OR REPLACE FUNCTION public.delivery_verify_pin(p_pin TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_cfg public.delivery_portal_config%ROWTYPE;

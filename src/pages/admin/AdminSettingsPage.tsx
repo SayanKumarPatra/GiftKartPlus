@@ -9,6 +9,7 @@ import {
   KeyRound,
   Phone,
   QrCode,
+  RefreshCw,
   Save,
   Search,
   Settings,
@@ -18,10 +19,12 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  DeliveryPortalError,
   getAdminDeliveryPortalConfig,
   saveAdminDeliveryPortalConfig,
   type DeliveryPortalAdminConfig,
 } from '../../services/deliveryPortalService';
+import deliveryPortalMigrationSql from '../../../supabase/migrations/006_delivery_portal_rpc.sql?raw';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import { BRAND_ASSETS } from '../../config/appConfig';
 import { services } from '../../services/registry';
@@ -126,6 +129,8 @@ export function AdminSettingsPage() {
   const [deliveryConfig, setDeliveryConfig] = useState<DeliveryPortalAdminConfig | null>(null);
   const [deliveryConfigLoading, setDeliveryConfigLoading] = useState(false);
   const [deliveryConfigError, setDeliveryConfigError] = useState<string | null>(null);
+  const [deliveryMigrationMissing, setDeliveryMigrationMissing] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
   const [deliveryDraft, setDeliveryDraft] = useState({
     isEnabled: true,
     newPin: '',
@@ -133,6 +138,34 @@ export function AdminSettingsPage() {
     upiPayeeName: 'GiftKart',
   });
   const [copiedPortalUrl, setCopiedPortalUrl] = useState(false);
+
+  async function loadDeliveryPortalAdminConfig() {
+    setDeliveryConfigLoading(true);
+    setDeliveryConfigError(null);
+    setDeliveryMigrationMissing(false);
+    try {
+      const cfg = await getAdminDeliveryPortalConfig();
+      setDeliveryConfig(cfg);
+      setDeliveryDraft({
+        isEnabled: cfg.isEnabled,
+        newPin: '',
+        upiId: cfg.upiId,
+        upiPayeeName: cfg.upiPayeeName || 'GiftKart',
+      });
+    } catch (err) {
+      if (err instanceof DeliveryPortalError && err.code === 'MIGRATION_MISSING') {
+        setDeliveryMigrationMissing(true);
+      } else {
+        setDeliveryConfigError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load Delivery Portal settings.'
+        );
+      }
+    } finally {
+      setDeliveryConfigLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (settings && !draft) {
@@ -174,26 +207,7 @@ export function AdminSettingsPage() {
     setActiveSection(id);
 
     if (id === 'deliveryPortal') {
-      setDeliveryConfigLoading(true);
-      setDeliveryConfigError(null);
-      try {
-        const cfg = await getAdminDeliveryPortalConfig();
-        setDeliveryConfig(cfg);
-        setDeliveryDraft({
-          isEnabled: cfg.isEnabled,
-          newPin: '',
-          upiId: cfg.upiId,
-          upiPayeeName: cfg.upiPayeeName || 'GiftKart',
-        });
-      } catch (err) {
-        setDeliveryConfigError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load Delivery Portal settings.'
-        );
-      } finally {
-        setDeliveryConfigLoading(false);
-      }
+      await loadDeliveryPortalAdminConfig();
     }
   }
 
@@ -458,6 +472,57 @@ export function AdminSettingsPage() {
                 </div>
               ) : (
                 <>
+                  {deliveryMigrationMissing && (
+                    <div className="space-y-2.5 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] p-3.5 text-[#92400E]">
+                      <div>
+                        <p className="text-xs font-extrabold">
+                          One-Time Supabase SQL Setup Required
+                        </p>
+                        <p className="mt-1 text-[11px] leading-relaxed font-medium">
+                          1. Tap <strong>Copy SQL</strong> below, open your{' '}
+                          <strong>Supabase Dashboard → SQL Editor</strong>, paste, and click{' '}
+                          <strong>Run</strong> (100% additive — does not change existing tables or orders).
+                          <br />
+                          2. Return here, tap <strong>Check Again</strong>, then set your Delivery PIN &amp; Merchant UPI ID.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (navigator.clipboard) {
+                              void navigator.clipboard.writeText(deliveryPortalMigrationSql);
+                            }
+                            setCopiedSql(true);
+                            showNotice('Supabase Delivery Portal SQL copied to clipboard!');
+                            window.setTimeout(() => setCopiedSql(false), 3000);
+                          }}
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#087A55] px-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#075B43]"
+                        >
+                          {copiedSql ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>SQL Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy Setup SQL</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void loadDeliveryPortalAdminConfig()}
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#D97706]/40 bg-white px-3 text-xs font-extrabold text-[#92400E] hover:bg-[#FEF3C7]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>Check Again</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {deliveryConfigError && (
                     <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-xs font-semibold text-[#B91C1C]">
                       {deliveryConfigError}
