@@ -310,8 +310,125 @@ export function AdminCategoriesPage() {
         </button>
       </div>
 
-      {/* Categories List */}
-      <div className="space-y-2">
+      {/* Desktop Categories Table (>= 768px) */}
+      <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)] md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-[#EDF3F0] bg-[#F8FBFA] text-[12px] font-bold text-[#4A5C56]">
+                <th className="px-5 py-3.5">Category</th>
+                <th className="px-4 py-3.5">Order</th>
+                <th className="px-4 py-3.5">Products</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EDF3F0]">
+              {sortedCategories.map((cat, idx) => {
+                const count = getCategoryProductCount(cat.id);
+                return (
+                  <tr key={cat.id} className="transition-colors hover:bg-[#F8FBFA]">
+                    <td className="px-5 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => openCategoryEditor(cat)}
+                        className="flex cursor-pointer items-center gap-3 text-left"
+                      >
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                          {cat.imageUrl ? (
+                            <img
+                              src={cat.imageUrl}
+                              alt={cat.name}
+                              className="h-full w-full object-contain p-1"
+                            />
+                          ) : (
+                            <Layers className="h-4.5 w-4.5 text-[#087A55]" />
+                          )}
+                        </div>
+                        <span className="font-extrabold text-[#172B25] hover:text-[#087A55]">
+                          {cat.name}
+                        </span>
+                      </button>
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#4A5C56]">
+                      #{cat.sortOrder}
+                    </td>
+                    <td className="px-4 py-3.5 font-bold tabular-nums text-[#172B25]">
+                      {count} {count === 1 ? 'product' : 'products'}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {cat.id !== ALL_GIFTS_CATEGORY_ID ? (
+                        <div className="flex items-center gap-2.5">
+                          <AdminToggleSwitch
+                            checked={cat.isActive}
+                            onChange={(next) => void handleToggleCategoryActive(cat, next)}
+                            label={`Toggle ${cat.name} active status`}
+                          />
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              cat.isActive
+                                ? 'bg-[#E8F7F0] text-[#075B43]'
+                                : 'bg-[#F0F6F3] text-[#71817A]'
+                            }`}
+                          >
+                            {cat.isActive ? 'Visible' : 'Hidden'}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="rounded-full bg-[#E8F7F0] px-2.5 py-0.5 text-[11px] font-bold text-[#075B43]">
+                          Always Visible
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleQuickReorder(idx, -1)}
+                          aria-label={`Move ${cat.name} up`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:bg-[#E8F7F0] disabled:opacity-35"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === sortedCategories.length - 1}
+                          onClick={() => void handleQuickReorder(idx, 1)}
+                          aria-label={`Move ${cat.name} down`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:bg-[#E8F7F0] disabled:opacity-35"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openCategoryEditor(cat)}
+                          className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-xs font-bold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white"
+                        >
+                          Edit
+                        </button>
+                        {cat.id !== ALL_GIFTS_CATEGORY_ID && (
+                          <button
+                            type="button"
+                            onClick={() => openDeletePrompt(cat)}
+                            aria-label={`Delete ${cat.name}`}
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Mobile Categories List (< 768px — Preserved) */}
+      <div className="space-y-2 md:hidden">
         {sortedCategories.map((cat, idx) => {
           const count = getCategoryProductCount(cat.id);
           return (

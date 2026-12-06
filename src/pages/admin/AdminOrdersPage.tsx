@@ -707,16 +707,104 @@ export function AdminOrdersPage() {
         : null;
 
     return (
-      <div className="mx-auto max-w-4xl pb-6">
+      <div className="mx-auto max-w-4xl pb-6 lg:max-w-none">
         <AdminToast
           message={toast?.message ?? null}
           tone={toast?.tone}
           onClose={() => setToast(null)}
         />
 
-        <div className="overflow-hidden rounded-[20px] border border-[#E1EAE5] bg-[#F5F8F7] shadow-[0_12px_32px_-20px_rgba(8,122,85,0.28)]">
-          {/* Top Deep Green Navigation Bar */}
-          <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#075B43] via-[#087A55] to-[#10A875] px-3 py-2.5 text-white sm:px-4">
+        {/* Desktop Clean Header Bar (Reference Screen 3 — >= 1024px) */}
+        <div className="mb-5 hidden items-center justify-between gap-4 border-b border-[#E1EAE5] pb-4 lg:flex">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <button
+              type="button"
+              onClick={closeOrderDetail}
+              aria-label="Back to Orders"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E1EAE5] bg-white text-[#172B25] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] hover:text-[#087A55]"
+            >
+              <ArrowLeft className="h-4.5 w-4.5 stroke-[2.2]" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="truncate text-[22px] font-extrabold tracking-tight text-[#172B25]">
+                  Order Details #{selectedOrder.orderNumber}
+                </h1>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-extrabold ${getOrderBadgeClasses(
+                    canonicalStatus
+                  )}`}
+                >
+                  {canonicalStatus === 'Delivered' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  <span>{getStatusDisplayLabel(canonicalStatus)}</span>
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[12.5px] font-medium text-[#71817A]">
+                Placed: <span className="font-semibold text-[#4A5C56]">{formatDateTime(selectedOrder.createdAt)}</span>
+                {' · '}Total:{' '}
+                <span className="font-bold tabular-nums text-[#172B25]">
+                  {formatInr(selectedOrder.grandTotalInr)}
+                </span>
+                {' · '}Payment:{' '}
+                <span className="font-semibold text-[#4A5C56]">
+                  {canonicalPayment} ({selectedOrder.paymentMethod || 'COD'})
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={!receiptAvailable || generatingPdf}
+              onClick={() => void handleDownloadReceivedCopy()}
+              title={
+                receiptAvailable
+                  ? 'Download Official Invoice PDF'
+                  : 'Unlocks once order is Delivered'
+              }
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#087A55]/40 bg-white px-4 text-[12.5px] font-bold text-[#087A55] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#71817A]"
+            >
+              {receiptAvailable ? (
+                <FileDown className="h-4 w-4" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              <span>
+                {generatingPdf ? 'Preparing PDF...' : 'Download Invoice'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!receiptAvailable}
+              onClick={handlePrintReceivedCopy}
+              title={
+                receiptAvailable
+                  ? 'Print Official Order Receipt'
+                  : 'Print unlocks once order is Delivered'
+              }
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E1EAE5] bg-white px-4 text-[12.5px] font-bold text-[#087A55] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:bg-[#F5F8F7] disabled:text-[#71817A]"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDeleteOrderTarget(selectedOrder)}
+              title="Delete Order"
+              aria-label={`Delete order ${selectedOrder.orderNumber}`}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-[20px] border border-[#E1EAE5] bg-[#F5F8F7] shadow-[0_12px_32px_-20px_rgba(8,122,85,0.28)] lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none">
+          {/* Mobile Top Deep Green Navigation Bar (< 1024px — Preserved) */}
+          <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#075B43] via-[#087A55] to-[#10A875] px-3 py-2.5 text-white sm:px-4 lg:hidden">
             <button
               type="button"
               onClick={closeOrderDetail}
@@ -763,9 +851,9 @@ export function AdminOrdersPage() {
             </div>
           </div>
 
-          <div className="space-y-2.5 p-2.5 sm:p-3.5">
-            {/* 1. ORDER OVERVIEW SUMMARY CARD */}
-            <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.22)]">
+          <div className="space-y-2.5 p-2.5 sm:p-3.5 lg:space-y-4 lg:p-0">
+            {/* 1. MOBILE ORDER OVERVIEW SUMMARY CARD (Desktop already shows full details in top header) */}
+            <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.22)] lg:hidden">
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] text-[#087A55]">
@@ -814,7 +902,7 @@ export function AdminOrdersPage() {
                 </div>
               </div>
 
-              {/* Cancellation Reason Banner (when Cancelled) */}
+              {/* Mobile Cancellation Reason Banner */}
               {canonicalStatus === 'Cancelled' && (
                 <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-2.5 text-xs">
                   <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BA1A1A]" />
@@ -837,1037 +925,971 @@ export function AdminOrdersPage() {
               )}
             </section>
 
-            {/* 2. ORDER PROGRESS TRACKER */}
-            <DeliveryVanTracker order={selectedOrder} />
+            {/* ROW 1 (Desktop 12-Col Split): Status Stepper & Update (Left 8) + Cancellation / Payment / Receipt (Right 4) */}
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start lg:gap-4">
+              <div className="space-y-3 lg:col-span-8 lg:space-y-4">
+                {/* 2. ORDER PROGRESS TRACKER */}
+                <DeliveryVanTracker order={selectedOrder} />
 
-            {/* 2B. OFFICIAL ORDER RECEIPT RECORD (SCREEN 05 — Strictly Delivered Only) */}
-            {receiptAvailable ? (
-              (() => {
-                const savedReceipt = resolveOrderReceipt(selectedOrder);
-                return (
-                  <section className="rounded-2xl border border-[#CBE4D8] bg-gradient-to-r from-[#E8F7F0] via-white to-[#F0F6F3] p-3.5 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.22)]">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex min-w-0 items-start gap-2.5">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#087A55] text-white shadow-sm">
-                          <FileText className="h-4.5 w-4.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <h3 className="text-[13.5px] font-extrabold text-[#172B25]">
-                              Official Order Receipt
-                            </h3>
-                            <span className="rounded-full bg-[#087A55] px-2 py-0.5 text-[9.5px] font-extrabold text-white">
-                              Ready
+                {/* 3. UPDATE ORDER STATUS CARD */}
+                <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.2)] lg:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                        <RefreshCw className="h-4 w-4" />
+                      </span>
+                      <h3 className="text-[14px] font-extrabold text-[#172B25] lg:text-[15.5px]">
+                        Order Status <span className="text-[#087A55]">(Update)</span>
+                      </h3>
+                    </div>
+                  </div>
+
+                  {/* 7-Stage Visual Status Tiles */}
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-7">
+                    {CORE_ORDER_STAGES.map((st) => {
+                      const selected = nextStatus === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setNextStatus(st)}
+                          className={`relative flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition-all active:scale-[0.97] ${
+                            selected
+                              ? 'border-[#087A55] bg-[#087A55] text-white shadow-[0_8px_16px_-10px_rgba(8,122,85,0.6)]'
+                              : 'border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:border-[#087A55]/45 hover:bg-[#E8F7F0]'
+                          }`}
+                        >
+                          {selected && (
+                            <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[#087A55] shadow-xs">
+                              <Check className="h-2.5 w-2.5 stroke-[3.2]" />
                             </span>
-                          </div>
-                          <p className="mt-0.5 break-all font-mono text-[11.5px] font-extrabold text-[#087A55]">
-                            {savedReceipt.receiptNumber}
-                          </p>
-                          <p className="mt-0.5 text-[10.5px] font-medium text-[#4A5C56]">
-                            Issued: {formatDateTime(savedReceipt.issuedAt)} ·{' '}
-                            <strong className="text-[#172B25]">
-                              {savedReceipt.paymentStatus}
-                            </strong>{' '}
-                            ·{' '}
-                            <strong className="text-[#172B25]">
-                              {formatInr(savedReceipt.paidAmountInr)}
-                            </strong>
-                          </p>
-                        </div>
-                      </div>
+                          )}
+                          <StatusTileIcon status={st} />
+                          <span
+                            className={`text-[10px] leading-tight ${
+                              selected ? 'font-extrabold text-white' : 'font-bold text-[#172B25]'
+                            }`}
+                          >
+                            {getTileShortLabel(st)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {/* Exception Status Selector Row */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-[10px] font-bold uppercase tracking-wider text-[#71817A]">
+                      Other:
+                    </span>
+                    {EXCEPTION_ORDER_STATUSES.map((st) => {
+                      const selected = nextStatus === st;
+                      return (
                         <button
+                          key={st}
                           type="button"
-                          onClick={() => setReceiptPreviewOpen(true)}
-                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-[#CBE4D8] bg-white px-3 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                          onClick={() => setNextStatus(st)}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold transition-all ${
+                            selected
+                              ? 'border-[#BA1A1A] bg-[#BA1A1A] text-white shadow-xs'
+                              : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] hover:border-[#BA1A1A]'
+                          }`}
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>Preview</span>
+                          <StatusTileIcon status={st} />
+                          <span>{st}</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={handlePrintReceivedCopy}
-                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-[#CBE4D8] bg-white px-3 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>Print</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={generatingPdf}
-                          onClick={() => void handleDownloadReceivedCopy()}
-                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full bg-[#087A55] px-3.5 text-[11.5px] font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
-                        >
-                          <FileDown className="h-3.5 w-3.5" />
-                          <span>{generatingPdf ? 'Preparing...' : 'PDF'}</span>
-                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Storefront Customer Feature Sync Indicators */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 py-2 text-[10.5px] font-bold">
+                    <span className="mr-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#71817A]">
+                      Customer View ({getStatusDisplayLabel(nextStatus)}):
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                        nextStatus === 'New Order'
+                          ? 'bg-[#FEF3C7] text-[#78350F]'
+                          : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                      }`}
+                    >
+                      {nextStatus === 'New Order' ? 'Cancel Order: Active' : 'Cancel Order: Locked'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                        nextStatus === 'Delivered'
+                          ? 'bg-[#E8F7F0] text-[#075B43]'
+                          : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                      }`}
+                    >
+                      {nextStatus === 'Delivered' ? 'Invoice PDF: Unlocked' : 'Invoice PDF: Locked'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                        nextStatus === 'Delivered'
+                          ? 'bg-[#E8F7F0] text-[#075B43]'
+                          : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                      }`}
+                    >
+                      {nextStatus === 'Delivered' ? 'Reviews: Unlocked' : 'Reviews: Locked'}
+                    </span>
+                  </div>
+
+                  {/* Dynamic Status-Specific Shipping Fields */}
+                  {nextStatus === 'Packed' && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Packing Completed Date
+                        </label>
+                        <input
+                          type="date"
+                          value={shippingForm.packingCompletedAt || ''}
+                          onChange={(e) =>
+                            updateShippingField('packingCompletedAt', e.target.value)
+                          }
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Packing Note
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.packingNote || ''}
+                          onChange={(e) => updateShippingField('packingNote', e.target.value)}
+                          placeholder="e.g. Packed safely with protective box"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {nextStatus === 'Shipped' && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Courier Name
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.courierName || ''}
+                          onChange={(e) => updateShippingField('courierName', e.target.value)}
+                          placeholder="e.g. GiftKart Express / Delhivery"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Tracking ID
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.trackingId || ''}
+                          onChange={(e) => updateShippingField('trackingId', e.target.value)}
+                          placeholder="e.g. GKEXP784563"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 font-mono text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Shipping Date
+                        </label>
+                        <input
+                          type="date"
+                          value={shippingForm.shippedDate || ''}
+                          onChange={(e) => updateShippingField('shippedDate', e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {nextStatus === 'In Transit' && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Current Shipping Update
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.currentShippingUpdate || ''}
+                          onChange={(e) =>
+                            updateShippingField('currentShippingUpdate', e.target.value)
+                          }
+                          placeholder="e.g. Arrived at regional hub"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
+                          Expected Delivery Date
+                        </label>
+                        <input
+                          type="date"
+                          value={shippingForm.expectedDeliveryDate || ''}
+                          onChange={(e) =>
+                            updateShippingField('expectedDeliveryDate', e.target.value)
+                          }
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {nextStatus === 'Out for Delivery' && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/60 p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
+                          Delivery Date
+                        </label>
+                        <input
+                          type="date"
+                          value={shippingForm.outForDeliveryDate || ''}
+                          onChange={(e) =>
+                            updateShippingField('outForDeliveryDate', e.target.value)
+                          }
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
+                          Delivery Remarks
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.deliveryRemarks || ''}
+                          onChange={(e) =>
+                            updateShippingField('deliveryRemarks', e.target.value)
+                          }
+                          placeholder="e.g. Delivery partner will call before reaching"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {nextStatus === 'Delivered' && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/65 p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
+                          Delivered Date &amp; Time
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={shippingForm.deliveredAt || ''}
+                          onChange={(e) => updateShippingField('deliveredAt', e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
+                          Delivery Confirmation
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.deliveryConfirmation || ''}
+                          onChange={(e) =>
+                            updateShippingField('deliveryConfirmation', e.target.value)
+                          }
+                          placeholder="e.g. Handed directly to customer"
+                          className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {(nextStatus === 'Cancelled' ||
+                    nextStatus === 'Delivery Failed' ||
+                    nextStatus === 'Returned') && (
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#991B1B]">
+                          {nextStatus} Reason
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.exceptionReason || ''}
+                          onChange={(e) =>
+                            updateShippingField('exceptionReason', e.target.value)
+                          }
+                          placeholder={`Enter reason for ${nextStatus.toLowerCase()}`}
+                          className="h-10 w-full rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#BA1A1A] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-extrabold text-[#991B1B]">
+                          Remarks
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingForm.deliveryRemarks || ''}
+                          onChange={(e) =>
+                            updateShippingField('deliveryRemarks', e.target.value)
+                          }
+                          placeholder="Additional delivery or return note"
+                          className="h-10 w-full rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#BA1A1A] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Update Date & Time + Customer Note Inputs */}
+                  <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="flex items-center gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2">
+                      <Calendar className="h-4.5 w-4.5 shrink-0 text-[#087A55]" />
+                      <div className="min-w-0 flex-1">
+                        <label className="block text-[10px] font-bold text-[#4A5C56]">
+                          Update Date &amp; Time
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={updateDateTime}
+                          onChange={(e) => setUpdateDateTime(e.target.value)}
+                          className="mt-0.5 w-full bg-transparent text-xs font-extrabold text-[#172B25] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2">
+                      <FileText className="h-4.5 w-4.5 shrink-0 text-[#087A55]" />
+                      <div className="min-w-0 flex-1">
+                        <label className="block text-[10px] font-bold text-[#4A5C56]">
+                          Customer Note (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={customerNote}
+                          onChange={(e) => setCustomerNote(e.target.value)}
+                          placeholder="Add note (e.g. Shipped via GiftKart Express...)"
+                          className="mt-0.5 w-full bg-transparent text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Automatic Notify Customer Banner */}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0]/75 px-3.5 py-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#087A55] shadow-xs">
+                        <Bell className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-[#172B25]">Notify Customer</p>
+                        <p className="truncate text-[11px] font-medium text-[#4A5C56]">
+                          &ldquo;{getAutoNotificationMessage(nextStatus)}&rdquo;
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBE4D8] bg-white px-3 py-1 text-[11px] font-extrabold text-[#075B43] shadow-xs">
+                      <span>{willSkipDuplicateNotification ? 'Already Sent' : 'Auto Notify'}</span>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#10A875]" />
+                    </span>
+                  </div>
+
+                  {/* Dual Primary Action Buttons Row */}
+                  <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={savingStatus}
+                      onClick={() => void handleSaveOrderStatus()}
+                      className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087A55] px-5 text-xs font-extrabold text-white shadow-[0_10px_20px_-10px_rgba(8,122,85,0.65)] transition-all hover:bg-[#075B43] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{savingStatus ? 'Saving Status...' : 'Save & Update Status'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!receiptAvailable || generatingPdf}
+                      onClick={() => void handleDownloadReceivedCopy()}
+                      className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#087A55]/60 bg-white px-5 text-xs font-extrabold text-[#087A55] shadow-xs transition-all hover:bg-[#E8F7F0] active:scale-[0.99] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#71817A]"
+                    >
+                      {receiptAvailable ? (
+                        <FileDown className="h-4 w-4" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )}
+                      <span>
+                        {!receiptAvailable
+                          ? 'Receipt Locked Until Delivered'
+                          : generatingPdf
+                          ? 'Generating PDF...'
+                          : 'Download Receipt'}
+                      </span>
+                      {receiptAvailable && (
+                        <span className="rounded bg-[#E8F7F0] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#075B43]">
+                          PDF
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              {/* Right Column (4 cols on Desktop): Cancellation Info + Payment Update + Receipt Card */}
+              <div className="space-y-3 lg:col-span-4 lg:space-y-4">
+                {/* Cancellation Info Card (Reference Screen 3 — prominently shown when Cancelled) */}
+                {canonicalStatus === 'Cancelled' && (
+                  <section className="hidden rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 shadow-[0_6px_18px_-14px_rgba(186,26,26,0.2)] lg:block">
+                    <h3 className="text-[14px] font-extrabold text-[#991B1B]">
+                      Cancellation Info
+                    </h3>
+                    <div className="mt-3 flex items-start gap-3 rounded-xl border border-[#FECACA] bg-white p-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#BA1A1A]">
+                        <AlertTriangle className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 text-xs">
+                        <p className="font-extrabold text-[#BA1A1A]">Order Cancelled</p>
+                        <p className="mt-1 font-semibold text-[#172B25]">
+                          Reason:{' '}
+                          <span className="font-medium text-[#4A5C56]">
+                            {selectedOrder.shippingDetails?.exceptionReason ||
+                              cancelHistoryEntry?.note ||
+                              'Cancelled by customer / admin'}
+                          </span>
+                        </p>
+                        {cancelHistoryEntry?.timestamp && (
+                          <p className="mt-0.5 text-[11px] font-medium text-[#71817A]">
+                            Time: {formatDateTime(cancelHistoryEntry.timestamp)}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </section>
-                );
-              })()
-            ) : (
-              <section className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F0F6F3] text-[#71817A]">
-                    <Lock className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-[12px] font-extrabold text-[#172B25]">
-                      Official Order Receipt Locked
-                    </h3>
-                    <p className="text-[10.5px] font-medium text-[#4A5C56]">
-                      Unlocks automatically once status is marked <strong>Delivered</strong>.
-                    </p>
-                  </div>
-                </div>
-                <span className="hidden shrink-0 rounded-full bg-[#F0F6F3] px-2.5 py-0.5 text-[10px] font-bold text-[#71817A] sm:inline-block">
-                  Delivered Only
-                </span>
-              </section>
-            )}
+                )}
 
-            {/* 3. UPDATE ORDER STATUS CARD */}
-            <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.2)]">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </span>
-                <h3 className="text-[14px] font-extrabold text-[#172B25]">
-                  Update Order Status
-                </h3>
-              </div>
-
-              {/* 7-Stage Visual Status Tiles */}
-              <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-7">
-                {CORE_ORDER_STAGES.map((st) => {
-                  const selected = nextStatus === st;
-                  return (
+                {/* 4. PAYMENT UPDATE CARD (Strictly Decoupled from Delivery Status) */}
+                <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] lg:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                        <CreditCard className="h-4 w-4" />
+                      </span>
+                      <h3 className="text-[14.5px] font-extrabold text-[#172B25]">
+                        Payment Update
+                      </h3>
+                    </div>
                     <button
-                      key={st}
                       type="button"
-                      onClick={() => setNextStatus(st)}
-                      className={`relative flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition-all active:scale-[0.97] ${
-                        selected
-                          ? 'border-[#087A55] bg-[#087A55] text-white shadow-[0_8px_16px_-10px_rgba(8,122,85,0.6)]'
-                          : 'border-[#E1EAE5] bg-[#F5F8F7] text-[#087A55] hover:border-[#087A55]/45 hover:bg-[#E8F7F0]'
-                      }`}
+                      onClick={() => setPaymentEditorOpen((v) => !v)}
+                      className="cursor-pointer rounded-full border border-[#E1EAE5] bg-[#F0F6F3] px-2.5 py-1 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
                     >
-                      {selected && (
-                        <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[#087A55] shadow-xs">
-                          <Check className="h-2.5 w-2.5 stroke-[3.2]" />
-                        </span>
-                      )}
-                      <StatusTileIcon status={st} />
+                      {paymentEditorOpen ? 'Hide' : 'Edit'}
+                    </button>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5">
+                    <div className="flex items-center gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                        <Wallet className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold text-[#71817A]">Payment Method</p>
+                        <p className="truncate text-xs font-extrabold text-[#172B25]">
+                          {selectedOrder.paymentMethod || 'Cash on Delivery (COD)'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
                       <span
-                        className={`text-[10px] leading-tight ${
-                          selected ? 'font-extrabold text-white' : 'font-bold text-[#172B25]'
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          isAlreadyPaid
+                            ? 'bg-[#E8F7F0] text-[#087A55]'
+                            : 'bg-[#FEF3C7] text-[#B45309]'
                         }`}
                       >
-                        {getTileShortLabel(st)}
+                        {isAlreadyPaid ? (
+                          <CheckCircle2 className="h-4.5 w-4.5" />
+                        ) : (
+                          <Clock className="h-4 w-4" />
+                        )}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold text-[#71817A]">Collection Status</p>
+                        <p
+                          className={`truncate text-xs font-extrabold tabular-nums ${
+                            isAlreadyPaid ? 'text-[#087A55]' : 'text-[#B45309]'
+                          }`}
+                        >
+                          {canonicalPayment} (
+                          {formatInr(
+                            isAlreadyPaid ? collectedDisplay : selectedOrder.grandTotalInr
+                          )}
+                          )
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Exception Status Selector Row */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="mr-0.5 text-[10px] font-bold uppercase tracking-wider text-[#71817A]">
-                  Other:
-                </span>
-                {EXCEPTION_ORDER_STATUSES.map((st) => {
-                  const selected = nextStatus === st;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setNextStatus(st)}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold transition-all ${
-                        selected
-                          ? 'border-[#BA1A1A] bg-[#BA1A1A] text-white shadow-xs'
-                          : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] hover:border-[#BA1A1A]'
-                      }`}
-                    >
-                      <StatusTileIcon status={st} />
-                      <span>{st}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Storefront Customer Feature Sync Indicators */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 py-2 text-[10.5px] font-bold">
-                <span className="mr-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#71817A]">
-                  Customer View ({getStatusDisplayLabel(nextStatus)}):
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                    nextStatus === 'New Order'
-                      ? 'bg-[#FEF3C7] text-[#78350F]'
-                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
-                  }`}
-                >
-                  {nextStatus === 'New Order' ? 'Cancel Order: Active' : 'Cancel Order: Locked'}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                    nextStatus === 'Delivered'
-                      ? 'bg-[#E8F7F0] text-[#075B43]'
-                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
-                  }`}
-                >
-                  {nextStatus === 'Delivered' ? 'Invoice PDF: Unlocked' : 'Invoice PDF: Locked'}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                    nextStatus === 'Delivered'
-                      ? 'bg-[#E8F7F0] text-[#075B43]'
-                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
-                  }`}
-                >
-                  {nextStatus === 'Delivered' ? 'Reviews: Unlocked' : 'Reviews: Locked'}
-                </span>
-              </div>
-
-              {/* Dynamic Status-Specific Shipping Fields */}
-              {nextStatus === 'Packed' && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Packing Completed Date
-                    </label>
-                    <input
-                      type="date"
-                      value={shippingForm.packingCompletedAt || ''}
-                      onChange={(e) =>
-                        updateShippingField('packingCompletedAt', e.target.value)
-                      }
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Packing Note
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.packingNote || ''}
-                      onChange={(e) => updateShippingField('packingNote', e.target.value)}
-                      placeholder="e.g. Packed safely with protective box"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {nextStatus === 'Shipped' && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Courier Name
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.courierName || ''}
-                      onChange={(e) => updateShippingField('courierName', e.target.value)}
-                      placeholder="e.g. GiftKart Express / Delhivery"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Tracking ID
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.trackingId || ''}
-                      onChange={(e) => updateShippingField('trackingId', e.target.value)}
-                      placeholder="e.g. GKEXP784563"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 font-mono text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Shipping Date
-                    </label>
-                    <input
-                      type="date"
-                      value={shippingForm.shippedDate || ''}
-                      onChange={(e) => updateShippingField('shippedDate', e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {nextStatus === 'In Transit' && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Current Shipping Update
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.currentShippingUpdate || ''}
-                      onChange={(e) =>
-                        updateShippingField('currentShippingUpdate', e.target.value)
-                      }
-                      placeholder="e.g. Arrived at regional hub"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#087A55]">
-                      Expected Delivery Date
-                    </label>
-                    <input
-                      type="date"
-                      value={shippingForm.expectedDeliveryDate || ''}
-                      onChange={(e) =>
-                        updateShippingField('expectedDeliveryDate', e.target.value)
-                      }
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {nextStatus === 'Out for Delivery' && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/60 p-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
-                      Delivery Date
-                    </label>
-                    <input
-                      type="date"
-                      value={shippingForm.outForDeliveryDate || ''}
-                      onChange={(e) =>
-                        updateShippingField('outForDeliveryDate', e.target.value)
-                      }
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
-                      Delivery Remarks
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.deliveryRemarks || ''}
-                      onChange={(e) =>
-                        updateShippingField('deliveryRemarks', e.target.value)
-                      }
-                      placeholder="e.g. Delivery partner will call before reaching"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {nextStatus === 'Delivered' && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/65 p-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
-                      Delivered Date &amp; Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={shippingForm.deliveredAt || ''}
-                      onChange={(e) => updateShippingField('deliveredAt', e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#075B43]">
-                      Delivery Confirmation
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.deliveryConfirmation || ''}
-                      onChange={(e) =>
-                        updateShippingField('deliveryConfirmation', e.target.value)
-                      }
-                      placeholder="e.g. Handed directly to customer"
-                      className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {(nextStatus === 'Cancelled' ||
-                nextStatus === 'Delivery Failed' ||
-                nextStatus === 'Returned') && (
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#991B1B]">
-                      {nextStatus} Reason
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.exceptionReason || ''}
-                      onChange={(e) =>
-                        updateShippingField('exceptionReason', e.target.value)
-                      }
-                      placeholder={`Enter reason for ${nextStatus.toLowerCase()}`}
-                      className="h-10 w-full rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#BA1A1A] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-extrabold text-[#991B1B]">
-                      Remarks
-                    </label>
-                    <input
-                      type="text"
-                      value={shippingForm.deliveryRemarks || ''}
-                      onChange={(e) =>
-                        updateShippingField('deliveryRemarks', e.target.value)
-                      }
-                      placeholder="Additional delivery or return note"
-                      className="h-10 w-full rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-medium text-[#172B25] focus:border-[#BA1A1A] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Update Date & Time + Customer Note Inputs */}
-              <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2">
-                  <Calendar className="h-4.5 w-4.5 shrink-0 text-[#087A55]" />
-                  <div className="min-w-0 flex-1">
-                    <label className="block text-[10px] font-bold text-[#4A5C56]">
-                      Update Date &amp; Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={updateDateTime}
-                      onChange={(e) => setUpdateDateTime(e.target.value)}
-                      className="mt-0.5 w-full bg-transparent text-xs font-extrabold text-[#172B25] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2">
-                  <FileText className="h-4.5 w-4.5 shrink-0 text-[#087A55]" />
-                  <div className="min-w-0 flex-1">
-                    <label className="block text-[10px] font-bold text-[#4A5C56]">
-                      Customer Note (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={customerNote}
-                      onChange={(e) => setCustomerNote(e.target.value)}
-                      placeholder="Add note (e.g. Shipped via GiftKart Express...)"
-                      className="mt-0.5 w-full bg-transparent text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Automatic Notify Customer Banner */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/75 px-3.5 py-2.5">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#087A55] shadow-xs">
-                    <Bell className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-[#172B25]">Notify Customer</p>
-                    <p className="truncate text-[11px] font-medium text-[#4A5C56]">
-                      &ldquo;{getAutoNotificationMessage(nextStatus)}&rdquo;
-                    </p>
-                  </div>
-                </div>
-
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBE4D8] bg-white px-3 py-1 text-[11px] font-extrabold text-[#075B43] shadow-xs">
-                  <span>{willSkipDuplicateNotification ? 'Already Sent' : 'Auto Notify'}</span>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#10A875]" />
-                </span>
-              </div>
-
-              {/* Dual Primary Action Buttons Row */}
-              <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={savingStatus}
-                  onClick={() => void handleSaveOrderStatus()}
-                  className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#087A55] px-5 text-xs font-extrabold text-white shadow-[0_10px_20px_-10px_rgba(8,122,85,0.65)] transition-all hover:bg-[#075B43] active:scale-[0.99] disabled:opacity-60"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>{savingStatus ? 'Saving Status...' : 'Save & Update Status'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!receiptAvailable || generatingPdf}
-                  onClick={() => void handleDownloadReceivedCopy()}
-                  className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#087A55]/75 bg-white px-5 text-xs font-extrabold text-[#087A55] shadow-xs transition-all hover:bg-[#E8F7F0] active:scale-[0.99] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#71817A]"
-                >
-                  {receiptAvailable ? (
-                    <FileDown className="h-4 w-4" />
-                  ) : (
-                    <Lock className="h-4 w-4" />
-                  )}
-                  <span>
-                    {!receiptAvailable
-                      ? 'Receipt Locked Until Delivered'
-                      : generatingPdf
-                      ? 'Generating PDF...'
-                      : 'Download Receipt'}
-                  </span>
-                  {receiptAvailable && (
-                    <span className="rounded bg-[#E8F7F0] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#075B43]">
-                      PDF
-                    </span>
-                  )}
-                </button>
-              </div>
-            </section>
-
-            {/* 4. PAYMENT UPDATE CARD (Strictly Decoupled from Delivery Status) */}
-            <section className="rounded-[22px] border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                    <CreditCard className="h-4 w-4" />
-                  </span>
-                  <h3 className="text-[15px] font-extrabold text-[#172B25]">
-                    Payment Update
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPaymentEditorOpen((v) => !v)}
-                  className="cursor-pointer rounded-full border border-[#E1EAE5] bg-[#F0F6F3] px-3 py-1 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
-                >
-                  {paymentEditorOpen ? 'Hide Details' : 'Edit Payment Info'}
-                </button>
-              </div>
-
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:items-center">
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                    <Wallet className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold text-[#71817A]">Payment Method</p>
-                    <p className="truncate text-xs font-extrabold text-[#172B25]">
-                      {selectedOrder.paymentMethod || 'Cash on Delivery (COD)'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2.5">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                      isAlreadyPaid
-                        ? 'bg-[#E8F7F0] text-[#087A55]'
-                        : 'bg-[#FEF3C7] text-[#B45309]'
-                    }`}
-                  >
-                    {isAlreadyPaid ? (
-                      <CheckCircle2 className="h-4.5 w-4.5" />
+                    {!isAlreadyPaid ? (
+                      <button
+                        type="button"
+                        disabled={savingPayment}
+                        onClick={() => setConfirmPaidOpen(true)}
+                        className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#10A875] px-4 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#087A55] active:scale-[0.98] disabled:opacity-60"
+                      >
+                        <Check className="h-4 w-4 stroke-[2.8]" />
+                        <span>Mark as Paid</span>
+                      </button>
                     ) : (
-                      <Clock className="h-4 w-4" />
+                      <div className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0] px-4 text-xs font-extrabold text-[#075B43]">
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Paid Confirmed</span>
+                      </div>
                     )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold text-[#71817A]">Collection Status</p>
-                    <p
-                      className={`truncate text-xs font-extrabold tabular-nums ${
-                        isAlreadyPaid ? 'text-[#087A55]' : 'text-[#B45309]'
-                      }`}
-                    >
-                      {canonicalPayment} (
-                      {formatInr(
-                        isAlreadyPaid ? collectedDisplay : selectedOrder.grandTotalInr
-                      )}
-                      )
-                    </p>
                   </div>
-                </div>
 
-                {!isAlreadyPaid ? (
-                  <button
-                    type="button"
-                    disabled={savingPayment}
-                    onClick={() => setConfirmPaidOpen(true)}
-                    className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#10A875] px-4 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#087A55] active:scale-[0.98] disabled:opacity-60"
-                  >
-                    <Check className="h-4 w-4 stroke-[2.8]" />
-                    <span>Mark as Paid</span>
-                  </button>
+                  {isAlreadyPaid ? (
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0]/75 px-3 py-2.5 text-xs">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#087A55]" />
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-[#075B43]">Payment Successful</p>
+                        <p className="text-[11px] font-medium text-[#4A5C56]">
+                          Confirmed by{' '}
+                          {selectedOrder.paymentDetails?.confirmedByAdminName || 'Admin'}
+                          {selectedOrder.paymentDetails?.collectionDate
+                            ? ` • ${formatDateTime(
+                                selectedOrder.paymentDetails.collectionDate
+                              )}`
+                            : ''}
+                          .
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-[11px] text-[#4A5C56]">
+                      Confirm COD payment only after collecting{' '}
+                      <strong className="text-[#172B25]">
+                        {formatInr(selectedOrder.grandTotalInr)}
+                      </strong>
+                      .
+                    </p>
+                  )}
+
+                  {paymentEditorOpen && (
+                    <div className="mt-3.5 space-y-2.5 border-t border-[#EDF3F0] pt-3.5">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
+                          Payment Status
+                        </label>
+                        <select
+                          value={paymentStatusDraft}
+                          onChange={(e) =>
+                            setPaymentStatusDraft(e.target.value as CanonicalPaymentStatus)
+                          }
+                          className="h-9 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-bold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                        >
+                          {CANONICAL_PAYMENT_STATUSES.map((st) => (
+                            <option
+                              key={st}
+                              value={st}
+                              disabled={isAlreadyPaid && st === 'Paid'}
+                            >
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
+                            Collected (₹)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={collectedAmountDraft}
+                            onChange={(e) => setCollectedAmountDraft(e.target.value)}
+                            className="h-9 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-bold tabular-nums text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
+                            Date
+                          </label>
+                          <input
+                            type="datetime-local"
+                            value={collectionDateDraft}
+                            onChange={(e) => setCollectionDateDraft(e.target.value)}
+                            className="h-9 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2 text-[11px] font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <input
+                        type="text"
+                        value={paymentNoteDraft}
+                        onChange={(e) => setPaymentNoteDraft(e.target.value)}
+                        placeholder="Payment note (e.g. Cash collected on doorstep)"
+                        className="h-9 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          savingPayment || (isAlreadyPaid && paymentStatusDraft === 'Paid')
+                        }
+                        onClick={() =>
+                          paymentStatusDraft === 'Paid'
+                            ? setConfirmPaidOpen(true)
+                            : void executePaymentUpdate(paymentStatusDraft)
+                        }
+                        className="h-9 w-full cursor-pointer rounded-xl bg-[#087A55] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#075B43] disabled:opacity-50"
+                      >
+                        Save as {paymentStatusDraft}
+                      </button>
+
+                      {paymentHistory.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#71817A]">
+                            Payment History
+                          </p>
+                          {paymentHistory.map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="flex items-start justify-between gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-extrabold text-[#172B25]">
+                                  {entry.status} · {formatInr(entry.amountInr)}
+                                </span>
+                                {entry.note && (
+                                  <p className="text-[11px] text-[#4A5C56]">{entry.note}</p>
+                                )}
+                              </div>
+                              <span className="shrink-0 text-[10px] font-semibold text-[#71817A]">
+                                {formatDateTime(entry.timestamp)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* 2B. OFFICIAL ORDER RECEIPT RECORD (Strictly Delivered Only) */}
+                {receiptAvailable ? (
+                  (() => {
+                    const savedReceipt = resolveOrderReceipt(selectedOrder);
+                    return (
+                      <section className="rounded-2xl border border-[#CBE4D8] bg-gradient-to-br from-[#E8F7F0] via-white to-[#F0F6F3] p-4 shadow-[0_8px_20px_-16px_rgba(8,122,85,0.22)]">
+                        <div className="flex items-start gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#087A55] text-white shadow-sm">
+                            <FileText className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h3 className="text-[13.5px] font-extrabold text-[#172B25]">
+                                Official Receipt
+                              </h3>
+                              <span className="rounded-full bg-[#087A55] px-2 py-0.5 text-[9.5px] font-extrabold text-white">
+                                Ready
+                              </span>
+                            </div>
+                            <p className="mt-0.5 break-all font-mono text-[11px] font-extrabold text-[#087A55]">
+                              {savedReceipt.receiptNumber}
+                            </p>
+                            <p className="mt-0.5 text-[10.5px] font-medium text-[#4A5C56]">
+                              {formatDateTime(savedReceipt.issuedAt)} ·{' '}
+                              <strong className="text-[#172B25]">
+                                {formatInr(savedReceipt.paidAmountInr)}
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-3 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setReceiptPreviewOpen(true)}
+                            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#CBE4D8] bg-white text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Preview</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handlePrintReceivedCopy}
+                            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#CBE4D8] bg-white text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>Print</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={generatingPdf}
+                            onClick={() => void handleDownloadReceivedCopy()}
+                            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#087A55] text-[11px] font-extrabold text-white shadow-sm transition-colors hover:bg-[#075B43] disabled:opacity-60"
+                          >
+                            <FileDown className="h-3.5 w-3.5" />
+                            <span>{generatingPdf ? '...' : 'PDF'}</span>
+                          </button>
+                        </div>
+                      </section>
+                    );
+                  })()
                 ) : (
-                  <div className="flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#CBE4D8] bg-[#E8F7F0] px-4 text-xs font-extrabold text-[#075B43]">
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>Paid Confirmed</span>
-                  </div>
+                  <section className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E1EAE5] bg-white px-4 py-3.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F0F6F3] text-[#71817A]">
+                        <Lock className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-[12.5px] font-extrabold text-[#172B25]">
+                          Official Order Receipt Locked
+                        </h3>
+                        <p className="text-[11px] font-medium text-[#4A5C56]">
+                          Unlocks automatically once marked <strong>Delivered</strong>.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
                 )}
               </div>
+            </div>
 
-              {isAlreadyPaid ? (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/75 px-3.5 py-2.5 text-xs">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-[#087A55]" />
-                    <div className="min-w-0">
-                      <p className="font-extrabold text-[#075B43]">Payment Successful!</p>
-                      <p className="text-[11px] font-medium text-[#4A5C56]">
-                        Confirmed by{' '}
-                        {selectedOrder.paymentDetails?.confirmedByAdminName || 'Admin'}
-                        {selectedOrder.paymentDetails?.collectionDate
-                          ? ` • ${formatDateTime(
-                              selectedOrder.paymentDetails.collectionDate
-                            )}`
-                          : ''}
-                        . Customer has been notified.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3.5 py-2 text-[11.5px] text-[#4A5C56]">
-                  <span>
-                    COD payment is managed separately from delivery status. Confirm only after
-                    collecting{' '}
-                    <strong className="text-[#172B25]">
-                      {formatInr(selectedOrder.grandTotalInr)}
-                    </strong>
-                    .
-                  </span>
-                </div>
-              )}
-
-              {paymentEditorOpen && (
-                <div className="mt-3.5 space-y-3 border-t border-[#EDF3F0] pt-3.5">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
-                        Payment Status
-                      </label>
-                      <select
-                        value={paymentStatusDraft}
-                        onChange={(e) =>
-                          setPaymentStatusDraft(e.target.value as CanonicalPaymentStatus)
-                        }
-                        className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-bold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                      >
-                        {CANONICAL_PAYMENT_STATUSES.map((st) => (
-                          <option
-                            key={st}
-                            value={st}
-                            disabled={isAlreadyPaid && st === 'Paid'}
-                          >
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
-                        Collected Amount (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={collectedAmountDraft}
-                        onChange={(e) => setCollectedAmountDraft(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-bold tabular-nums text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
-                        Collection Date
-                      </label>
-                      <input
-                        type="datetime-local"
-                        value={collectionDateDraft}
-                        onChange={(e) => setCollectionDateDraft(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      value={paymentNoteDraft}
-                      onChange={(e) => setPaymentNoteDraft(e.target.value)}
-                      placeholder="Payment note (e.g. Cash collected on doorstep)"
-                      className="h-10 flex-1 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={
-                        savingPayment || (isAlreadyPaid && paymentStatusDraft === 'Paid')
-                      }
-                      onClick={() =>
-                        paymentStatusDraft === 'Paid'
-                          ? setConfirmPaidOpen(true)
-                          : void executePaymentUpdate(paymentStatusDraft)
-                      }
-                      className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#087A55] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#075B43] disabled:opacity-50"
-                    >
-                      Save as {paymentStatusDraft}
-                    </button>
-                  </div>
-
-                  {paymentHistory.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#71817A]">
-                        Payment History
-                      </p>
-                      {paymentHistory.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="flex items-start justify-between gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-extrabold text-[#172B25]">
-                              {entry.status} · {formatInr(entry.amountInr)}
-                            </span>
-                            {entry.note && (
-                              <p className="text-[11px] text-[#4A5C56]">{entry.note}</p>
-                            )}
-                          </div>
-                          <span className="shrink-0 text-[10.5px] font-semibold text-[#71817A]">
-                            {formatDateTime(entry.timestamp)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {/* 5. CUSTOMER & DELIVERY CARD (with Admin Direct Address Edit) */}
-            <section className="rounded-[22px] border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
-                    <User className="h-4 w-4" />
-                  </span>
-                  <h3 className="text-[15px] font-extrabold text-[#172B25]">
-                    Customer &amp; Delivery
-                  </h3>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {canEditAddress ? (
-                    <button
-                      type="button"
-                      onClick={() => openEditAddressModal(selectedOrder)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#087A55] px-3 py-1 text-[11px] font-extrabold text-white transition-colors hover:bg-[#075B43]"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit Address</span>
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F0F6F3] px-2.5 py-1 text-[10.5px] font-bold text-[#71817A]">
-                      <Lock className="h-3 w-3" />
-                      Address Locked
+            {/* ROW 2 (Reference Screen 3 Middle Split): Delivery Address (Left) + Customer Review (Right) */}
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+              {/* 5. DELIVERY ADDRESS & CUSTOMER CARD */}
+              <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] lg:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDF3F0] pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                      <MapPin className="h-4 w-4" />
                     </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleOpenCustomerProfile}
-                    className="cursor-pointer rounded-full border border-[#E1EAE5] bg-[#F0F6F3] px-3 py-1 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
-                  >
-                    Customer Profile
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviousOrdersOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#CBE4D8] bg-[#E8F7F0] px-3 py-1 text-[11px] font-extrabold text-[#075B43] transition-colors hover:bg-[#D5F0E3]"
-                  >
-                    <History className="h-3 w-3" />
-                    <span>Orders ({customerPreviousOrders.length})</span>
-                  </button>
-                </div>
-              </div>
+                    <h3 className="text-[15px] font-extrabold text-[#172B25]">
+                      Delivery Address
+                    </h3>
+                  </div>
 
-              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
-                <div className="space-y-2 text-xs">
-                  <p className="flex items-center gap-2 text-[13.5px] font-extrabold text-[#172B25]">
-                    <User className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
-                    <span>{selectedOrder.customer.fullName}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {canEditAddress ? (
+                      <button
+                        type="button"
+                        onClick={() => openEditAddressModal(selectedOrder)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#087A55] bg-[#E8F7F0]/70 px-3 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit Address</span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F0F6F3] px-2.5 py-1 text-[10.5px] font-bold text-[#71817A]">
+                        <Lock className="h-3 w-3" />
+                        Address Locked
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenCustomerProfile}
+                      className="h-8 cursor-pointer rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 text-[11px] font-bold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                    >
+                      Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviousOrdersOpen(true)}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-2.5 text-[11px] font-bold text-[#4A5C56] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
+                    >
+                      <History className="h-3 w-3" />
+                      <span>{customerPreviousOrders.length}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 space-y-2 text-[13px]">
+                  <p className="text-[14.5px] font-extrabold text-[#172B25]">
+                    {selectedOrder.customer.fullName}
                   </p>
-                  <div className="flex items-center gap-2.5">
-                    <p className="flex items-center gap-2 font-bold text-[#172B25]">
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
-                      <span>{selectedOrder.customer.phone}</span>
-                    </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#172B25]">
+                      <Phone className="h-3.5 w-3.5 text-[#087A55]" />
+                      {selectedOrder.customer.phone}
+                    </span>
                     {cleanPhone && (
                       <a
                         href={`tel:${cleanPhone}`}
                         aria-label="Call Customer"
-                        className="inline-flex h-7 items-center gap-1 rounded-full bg-[#E8F7F0] px-2.5 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white"
+                        className="inline-flex h-6.5 items-center gap-1 rounded-full bg-[#E8F7F0] px-2.5 text-[10.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white"
                       >
                         <Phone className="h-3 w-3" />
                         <span>Call</span>
                       </a>
                     )}
+                    {selectedOrder.customer.email && (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#4A5C56]">
+                        <Mail className="h-3.5 w-3.5 text-[#087A55]" />
+                        <span className="truncate">{selectedOrder.customer.email}</span>
+                      </span>
+                    )}
                   </div>
-                  {selectedOrder.customer.email && (
-                    <p className="flex items-center gap-2 font-medium text-[#4A5C56]">
-                      <Mail className="h-3.5 w-3.5 shrink-0 text-[#087A55]" />
-                      <span className="truncate">{selectedOrder.customer.email}</span>
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-start gap-2.5 text-xs text-[#4A5C56] sm:border-l sm:border-[#EDF3F0] sm:pl-4">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#087A55]" />
-                  <p className="font-semibold leading-relaxed">
+                  <p className="pt-1 text-[12.5px] font-medium leading-relaxed text-[#4A5C56]">
                     {selectedOrder.customer.addressLine1}
                     {selectedOrder.customer.addressLine2
                       ? `, ${selectedOrder.customer.addressLine2}`
                       : ''}
-                    , {selectedOrder.customer.city}, {selectedOrder.customer.state} —{' '}
+                    <br />
+                    {selectedOrder.customer.city}, {selectedOrder.customer.state} —{' '}
                     <span className="font-extrabold text-[#172B25]">
                       {selectedOrder.customer.pincode}
                     </span>
-                    <span className="mt-1 block text-[11px] font-bold text-[#087A55]">
-                      Zone: {selectedOrder.customer.deliveryZoneNameSnapshot}
-                    </span>
                   </p>
+                  {selectedOrder.customer.deliveryZoneNameSnapshot && (
+                    <p className="text-[11px] font-bold text-[#087A55]">
+                      Zone: {selectedOrder.customer.deliveryZoneNameSnapshot}
+                    </p>
+                  )}
                 </div>
-              </div>
 
-              {/* Customer Delivery Address Change Request (Admin Approval Gate) */}
-              {selectedOrder.shippingDetails?.addressChangeRequest &&
-                (() => {
-                  const req = selectedOrder.shippingDetails.addressChangeRequest;
-                  const reqAddr = req.requestedAddress;
-                  if (req.status === 'PENDING') {
-                    return (
-                      <div className="mt-3.5 rounded-2xl border border-[#FCD34D] bg-[#FEF3C7]/70 p-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
-                              <AlertTriangle className="h-4 w-4" />
+                {/* Customer Delivery Address Change Request (Admin Approval Gate) */}
+                {selectedOrder.shippingDetails?.addressChangeRequest &&
+                  (() => {
+                    const req = selectedOrder.shippingDetails.addressChangeRequest;
+                    const reqAddr = req.requestedAddress;
+                    if (req.status === 'PENDING') {
+                      return (
+                        <div className="mt-3.5 rounded-2xl border border-[#FCD34D] bg-[#FEF3C7]/70 p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
+                                <AlertTriangle className="h-4 w-4" />
+                              </span>
+                              <div>
+                                <h4 className="text-xs font-extrabold text-[#78350F]">
+                                  Pending Address Change Request
+                                </h4>
+                                <p className="text-[11px] font-medium text-[#92400E]">
+                                  Requested {formatDateTime(req.requestedAt)}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="rounded-full bg-[#FDE68A] px-2.5 py-0.5 text-[10px] font-extrabold text-[#78350F]">
+                              Action Required
                             </span>
-                            <div>
-                              <h4 className="text-xs font-extrabold text-[#78350F]">
-                                Pending Address Change Request
-                              </h4>
-                              <p className="text-[11px] font-medium text-[#92400E]">
-                                Requested {formatDateTime(req.requestedAt)} · Review before
-                                approving
+                          </div>
+
+                          <div className="mt-2.5 rounded-xl border border-[#FDE68A] bg-white px-3 py-2.5 text-xs text-[#172B25]">
+                            <p className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#B45309]">
+                              Requested New Delivery Address
+                            </p>
+                            <p className="mt-1 font-extrabold">
+                              {reqAddr.fullName} · {reqAddr.phone}
+                            </p>
+                            <p className="mt-0.5 font-semibold text-[#4A5C56]">
+                              {reqAddr.addressLine1}
+                              {reqAddr.addressLine2 ? `, ${reqAddr.addressLine2}` : ''},{' '}
+                              {reqAddr.city}, {reqAddr.state} —{' '}
+                              <span className="font-extrabold text-[#172B25]">
+                                {reqAddr.pincode}
+                              </span>
+                            </p>
+                            {req.reason && (
+                              <p className="mt-1 text-[11px] font-medium text-[#71817A]">
+                                Customer Note: &ldquo;{req.reason}&rdquo;
                               </p>
+                            )}
+                          </div>
+
+                          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <input
+                              type="text"
+                              value={addressRejectNote}
+                              onChange={(e) => setAddressRejectNote(e.target.value)}
+                              placeholder="Optional decline reason"
+                              className="h-9 flex-1 rounded-xl border border-[#FDE68A] bg-white px-3 text-xs font-medium text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:outline-none"
+                            />
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={resolvingAddressChange}
+                                onClick={() => void handleResolveAddressChange('REJECT')}
+                                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#FECACA] bg-white px-3 text-[11.5px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>Reject</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={resolvingAddressChange}
+                                onClick={() => void handleResolveAddressChange('APPROVE')}
+                                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] px-3.5 text-[11.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#075B43] disabled:opacity-50"
+                              >
+                                <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                                <span>
+                                  {resolvingAddressChange ? 'Updating...' : 'Approve'}
+                                </span>
+                              </button>
                             </div>
                           </div>
-                          <span className="rounded-full bg-[#FDE68A] px-2.5 py-0.5 text-[10px] font-extrabold text-[#78350F]">
-                            Action Required
+                        </div>
+                      );
+                    }
+
+                    if (req.status === 'APPROVED') {
+                      return (
+                        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#CBE4D8] bg-[#E8F7F0]/80 px-3 py-2 text-[11.5px] font-semibold text-[#075B43]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#087A55]" />
+                          <span>
+                            Address change approved by {req.resolvedBy || 'Admin'}
+                            {req.resolvedAt ? ` on ${formatDateTime(req.resolvedAt)}` : ''}.
                           </span>
                         </div>
+                      );
+                    }
 
-                        <div className="mt-2.5 rounded-xl border border-[#FDE68A] bg-white px-3 py-2.5 text-xs text-[#172B25]">
-                          <p className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#B45309]">
-                            Requested New Delivery Address
-                          </p>
-                          <p className="mt-1 font-extrabold">
-                            {reqAddr.fullName} · {reqAddr.phone}
-                          </p>
-                          <p className="mt-0.5 font-semibold text-[#4A5C56]">
-                            {reqAddr.addressLine1}
-                            {reqAddr.addressLine2 ? `, ${reqAddr.addressLine2}` : ''},{' '}
-                            {reqAddr.city}, {reqAddr.state} —{' '}
-                            <span className="font-extrabold text-[#172B25]">
-                              {reqAddr.pincode}
-                            </span>
-                          </p>
-                          {req.reason && (
-                            <p className="mt-1 text-[11px] font-medium text-[#71817A]">
-                              Customer Note: &ldquo;{req.reason}&rdquo;
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-                          <input
-                            type="text"
-                            value={addressRejectNote}
-                            onChange={(e) => setAddressRejectNote(e.target.value)}
-                            placeholder="Optional decline reason (only used if rejecting)"
-                            className="h-9 flex-1 rounded-xl border border-[#FDE68A] bg-white px-3 text-xs font-medium text-[#172B25] placeholder:text-[#71817A] focus:border-[#087A55] focus:outline-none"
-                          />
-                          <div className="flex shrink-0 items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={resolvingAddressChange}
-                              onClick={() => void handleResolveAddressChange('REJECT')}
-                              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-[#FECACA] bg-white px-3.5 text-[11.5px] font-extrabold text-[#BA1A1A] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              <span>Reject</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={resolvingAddressChange}
-                              onClick={() => void handleResolveAddressChange('APPROVE')}
-                              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#087A55] px-4 text-[11.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#075B43] disabled:opacity-50"
-                            >
-                              <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-                              <span>
-                                {resolvingAddressChange
-                                  ? 'Updating...'
-                                  : 'Approve & Update Address'}
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  if (req.status === 'APPROVED') {
                     return (
-                      <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#CBE4D8] bg-[#E8F7F0]/80 px-3 py-2 text-[11.5px] font-semibold text-[#075B43]">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#087A55]" />
+                      <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-semibold text-[#991B1B]">
+                        <XCircle className="h-4 w-4 shrink-0 text-[#BA1A1A]" />
                         <span>
-                          Address change request approved by {req.resolvedBy || 'Admin'}
-                          {req.resolvedAt ? ` on ${formatDateTime(req.resolvedAt)}` : ''}.
+                          Address change declined by {req.resolvedBy || 'Admin'}
+                          {req.rejectionNote ? ` · ${req.rejectionNote}` : ''}.
                         </span>
                       </div>
                     );
-                  }
+                  })()}
+              </section>
 
-                  return (
-                    <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-semibold text-[#991B1B]">
-                      <XCircle className="h-4 w-4 shrink-0 text-[#BA1A1A]" />
-                      <span>
-                        Address change request declined by {req.resolvedBy || 'Admin'}
-                        {req.rejectionNote ? ` · ${req.rejectionNote}` : ''}.
-                      </span>
-                    </div>
-                  );
-                })()}
-            </section>
-
-            {/* 6. PURCHASED PRODUCTS CARD */}
-            <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.2)]">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
-                  <Package className="h-3.5 w-3.5" />
-                </span>
-                <h3 className="text-[14px] font-extrabold text-[#172B25]">
-                  Purchased Products ({selectedOrder.items.length})
-                </h3>
-              </div>
-
-              <div className="mt-2.5 space-y-2">
-                {selectedOrder.items.map((item, idx) => (
-                  <div
-                    key={`${item.productId}-${idx}`}
-                    className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E1EAE5] bg-white">
-                        {item.imageSnapshot ? (
-                          <img
-                            src={item.imageSnapshot}
-                            alt={item.productNameSnapshot}
-                            className="h-full w-full max-h-full max-w-full object-contain object-center"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-[#087A55]">
-                            <Gift className="h-5 w-5" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
-                          {item.productNameSnapshot}
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-[#4A5C56]">
-                          Qty: {item.quantity}
-                          {item.productSkuSnapshot ? ` · SKU: ${item.productSkuSnapshot}` : ''}
-                        </p>
-                        {Object.keys(item.selectedVariants || {}).length > 0 && (
-                          <p className="mt-0.5 text-[11px] font-semibold text-[#087A55]">
-                            {Object.entries(item.selectedVariants)
-                              .map(([k, v]) => `${k}: ${v}`)
-                              .join(' • ')}
-                          </p>
-                        )}
-                        {item.personalizationDetails && (
-                          <p className="mt-0.5 text-[11px] font-medium text-[#075B43]">
-                            Note: {item.personalizationDetails}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#087A55]">
-                      {formatInr(item.lineTotalInr)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Compact Pricing Breakdown */}
-              <div className="mt-3 space-y-1.5 border-t border-[#EDF3F0] pt-3 text-xs">
-                <div className="flex justify-between text-[#4A5C56]">
-                  <span>Subtotal</span>
-                  <span className="font-bold tabular-nums text-[#172B25]">
-                    {formatInr(selectedOrder.subtotalInr)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-[#4A5C56]">
-                  <span>Delivery Charge</span>
-                  <span className="font-bold tabular-nums text-[#172B25]">
-                    {selectedOrder.deliveryChargeInr > 0
-                      ? formatInr(selectedOrder.deliveryChargeInr)
-                      : 'FREE'}
-                  </span>
-                </div>
-                {selectedOrder.discountInr > 0 && (
-                  <div className="flex justify-between text-[#087A55]">
-                    <span>
-                      Discount {selectedOrder.couponCode ? `(${selectedOrder.couponCode})` : ''}
-                    </span>
-                    <span className="font-extrabold tabular-nums">
-                      -{formatInr(selectedOrder.discountInr)}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-[#EDF3F0] pt-2 text-sm font-extrabold text-[#087A55]">
-                  <span>Grand Total</span>
-                  <span className="tabular-nums">
-                    {formatInr(selectedOrder.grandTotalInr)}
-                  </span>
-                </div>
-              </div>
-            </section>
-
-            {/* 6B. CUSTOMER REVIEWS FOR THIS DELIVERED ORDER */}
-            {canonicalStatus === 'Delivered' && (
-              <section className="rounded-[22px] border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] sm:p-5">
-                <div className="flex items-center justify-between gap-2">
+              {/* 6B. CUSTOMER REVIEW PREVIEW CARD (Paired Beside Delivery Address on Desktop) */}
+              <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(8,122,85,0.2)] lg:p-5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#EDF3F0] pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#10A875]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#10A875]">
                       <Star className="h-4 w-4 fill-[#10A875]" />
                     </span>
                     <h3 className="text-[15px] font-extrabold text-[#172B25]">
-                      Customer Reviews ({selectedOrderReviews.length})
+                      Customer Review{' '}
+                      <span className="text-[13px] font-bold text-[#71817A]">
+                        ({canonicalStatus === 'Delivered' ? 'Delivered' : selectedOrderReviews.length})
+                      </span>
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('/admin/reviews')}
-                    className="cursor-pointer rounded-full border border-[#E1EAE5] bg-[#F0F6F3] px-3 py-1 text-[11px] font-extrabold text-[#087A55] hover:bg-[#E8F7F0]"
+                    className="cursor-pointer rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-1 text-[11px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
                   >
                     Manage Reviews
                   </button>
                 </div>
 
                 {selectedOrderReviews.length === 0 ? (
-                  <p className="mt-2.5 text-xs font-medium text-[#71817A]">
-                    Customer has not submitted a review for this delivered order yet.
-                  </p>
+                  <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBE0D6] bg-[#F8FBFA] px-4 py-6 text-center">
+                    <Star className="h-6 w-6 text-[#9CA9A3]" />
+                    <p className="mt-2 text-xs font-bold text-[#172B25]">
+                      {canonicalStatus === 'Delivered'
+                        ? 'No review submitted yet'
+                        : 'Reviews unlock after delivery'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#71817A]">
+                      {canonicalStatus === 'Delivered'
+                        ? 'Customer ratings, comments and photos for this order will appear here live.'
+                        : 'Once marked Delivered, the customer can submit ratings and photos.'}
+                    </p>
+                  </div>
                 ) : (
-                  <div className="mt-3 space-y-2.5">
+                  <div className="mt-3.5 space-y-3">
                     {selectedOrderReviews.map((rev) => {
                       const edited =
                         Boolean(rev.updatedAt && rev.createdAt) &&
@@ -1876,37 +1898,57 @@ export function AdminOrdersPage() {
                       return (
                         <div
                           key={rev.id}
-                          className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
+                          className="rounded-xl border border-[#E1EAE5] bg-[#F8FBFA] p-3.5 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-extrabold text-[#172B25]">
-                                {rev.productName}
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    className={`h-4 w-4 ${
+                                      s <= Math.round(rev.rating)
+                                        ? 'fill-[#10A875] text-[#10A875]'
+                                        : 'fill-white text-[#CBE4D8]'
+                                    }`}
+                                  />
+                                ))}
                               </span>
+                              <span className="text-xs font-extrabold tabular-nums text-[#172B25]">
+                                ({rev.rating.toFixed(1)})
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
                               {edited && (
-                                <span className="rounded-full bg-[#DBEAFE] px-2 py-0.5 text-[9.5px] font-bold text-[#1E3A8A]">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[10px] font-bold text-[#087A55]">
+                                  <Pencil className="h-2.5 w-2.5" />
                                   Edited
                                 </span>
                               )}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  rev.isApproved
+                                    ? 'bg-[#E8F7F0] text-[#075B43]'
+                                    : 'bg-[#FEF3C7] text-[#B45309]'
+                                }`}
+                              >
+                                {rev.isApproved ? 'Approved' : 'Hidden'}
+                              </span>
                             </div>
-                            <span className="inline-flex items-center gap-0.5">
-                              {[1, 2, 3, 4, 5].map((s) => (
-                                <Star
-                                  key={s}
-                                  className={`h-3.5 w-3.5 ${
-                                    s <= Math.round(rev.rating)
-                                      ? 'fill-[#10A875] text-[#10A875]'
-                                      : 'fill-white text-[#CBE4D8]'
-                                  }`}
-                                />
-                              ))}
-                            </span>
                           </div>
+
+                          <p className="mt-2 font-extrabold text-[#172B25]">
+                            {rev.productName}
+                          </p>
                           {rev.comment && (
-                            <p className="mt-1.5 text-[12px] text-[#4A5C56]">{rev.comment}</p>
+                            <p className="mt-1 text-[12.5px] leading-relaxed text-[#4A5C56]">
+                              &ldquo;{rev.comment}&rdquo;
+                            </p>
                           )}
+
                           {photos.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
+                            <div className="mt-2.5 flex flex-wrap gap-2">
                               {photos.map((photo, idx) => (
                                 <button
                                   key={`${rev.id}-${idx}`}
@@ -1918,7 +1960,7 @@ export function AdminOrdersPage() {
                                       caption: `${rev.authorName} · ${rev.productName}`,
                                     })
                                   }
-                                  className="h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-[#E1EAE5] bg-white focus:outline-none focus:ring-2 focus:ring-[#087A55]"
+                                  className="h-14 w-14 cursor-pointer overflow-hidden rounded-xl border border-[#E1EAE5] bg-white transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#087A55]"
                                   aria-label={`View review photo ${idx + 1}`}
                                 >
                                   <img
@@ -1930,11 +1972,9 @@ export function AdminOrdersPage() {
                               ))}
                             </div>
                           )}
-                          <p className="mt-1.5 text-[10.5px] font-semibold text-[#71817A]">
-                            {rev.authorName} · {formatDateTime(rev.createdAt)} ·{' '}
-                            <span className="text-[#087A55]">
-                              {rev.isApproved ? 'Approved' : 'Hidden'}
-                            </span>
+
+                          <p className="mt-2 text-[10.5px] font-semibold text-[#71817A]">
+                            {rev.authorName} · {formatDateTime(rev.createdAt)}
                           </p>
                         </div>
                       );
@@ -1942,13 +1982,133 @@ export function AdminOrdersPage() {
                   </div>
                 )}
               </section>
-            )}
+            </div>
+
+            {/* ROW 3 (Reference Screen 3 Bottom Split): Order Items (Left 7) + Order Summary (Right 5) */}
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+              {/* 6. ORDER ITEMS CARD */}
+              <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.2)] lg:col-span-7 lg:p-5">
+                <div className="flex items-center gap-2 border-b border-[#EDF3F0] pb-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                    <Package className="h-4 w-4" />
+                  </span>
+                  <h3 className="text-[15px] font-extrabold text-[#172B25]">
+                    Order Items ({selectedOrder.items.length})
+                  </h3>
+                </div>
+
+                <div className="mt-3 space-y-2.5">
+                  {selectedOrder.items.map((item, idx) => (
+                    <div
+                      key={`${item.productId}-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E1EAE5] bg-[#F8FBFA] p-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E1EAE5] bg-white">
+                          {item.imageSnapshot ? (
+                            <img
+                              src={item.imageSnapshot}
+                              alt={item.productNameSnapshot}
+                              className="h-full w-full max-h-full max-w-full object-contain object-center"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[#087A55]">
+                              <Gift className="h-5 w-5" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13.5px] font-extrabold text-[#172B25]">
+                            {item.productNameSnapshot}
+                          </p>
+                          <p className="mt-0.5 text-xs font-semibold text-[#4A5C56]">
+                            Qty: {item.quantity}
+                            {item.productSkuSnapshot ? ` · SKU: ${item.productSkuSnapshot}` : ''}
+                          </p>
+                          {Object.keys(item.selectedVariants || {}).length > 0 && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#087A55]">
+                              {Object.entries(item.selectedVariants)
+                                .map(([k, v]) => `${k}: ${v}`)
+                                .join(' • ')}
+                            </p>
+                          )}
+                          {item.personalizationDetails && (
+                            <p className="mt-0.5 text-[11px] font-medium text-[#075B43]">
+                              Note: {item.personalizationDetails}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#087A55]">
+                        {formatInr(item.lineTotalInr)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {/* ORDER SUMMARY CARD */}
+              <section className="flex flex-col justify-between rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_6px_20px_-16px_rgba(8,122,85,0.2)] lg:col-span-5 lg:p-5">
+                <div>
+                  <div className="flex items-center gap-2 border-b border-[#EDF3F0] pb-3">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
+                      <Coins className="h-4 w-4" />
+                    </span>
+                    <h3 className="text-[15px] font-extrabold text-[#172B25]">
+                      Order Summary
+                    </h3>
+                  </div>
+
+                  <div className="mt-3.5 space-y-2.5 text-[13px]">
+                    <div className="flex justify-between text-[#4A5C56]">
+                      <span>Subtotal</span>
+                      <span className="font-bold tabular-nums text-[#172B25]">
+                        {formatInr(selectedOrder.subtotalInr)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#4A5C56]">
+                      <span>Shipping</span>
+                      <span className="font-bold tabular-nums text-[#172B25]">
+                        {selectedOrder.deliveryChargeInr > 0
+                          ? formatInr(selectedOrder.deliveryChargeInr)
+                          : '₹0'}
+                      </span>
+                    </div>
+                    {selectedOrder.discountInr > 0 && (
+                      <div className="flex justify-between text-[#087A55]">
+                        <span>
+                          Discount{' '}
+                          {selectedOrder.couponCode ? `(${selectedOrder.couponCode})` : ''}
+                        </span>
+                        <span className="font-extrabold tabular-nums">
+                          -{formatInr(selectedOrder.discountInr)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[#EDF3F0] pt-3 text-[16px] font-extrabold text-[#172B25]">
+                      <span>{isAlreadyPaid ? 'Total Paid' : 'Total Payable'}</span>
+                      <span className="tabular-nums text-[#087A55]">
+                        {formatInr(selectedOrder.grandTotalInr)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#EDF3F0] bg-[#F8FBFA] px-3 py-2 text-[11.5px] font-semibold text-[#4A5C56]">
+                  <span>Payment Mode</span>
+                  <span className="font-bold text-[#172B25]">
+                    {selectedOrder.paymentMethod || 'Cash on Delivery (COD)'}
+                  </span>
+                </div>
+              </section>
+            </div>
 
             {/* 7. CUSTOMER NOTIFICATIONS & ORDER ACTIVITY TIMELINE */}
-            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-              <section className="rounded-[22px] border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(8,122,85,0.18)]">
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:gap-4">
+              <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(8,122,85,0.18)] lg:p-5">
                 <div className="flex items-center gap-2 border-b border-[#EDF3F0] pb-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
                     <Bell className="h-4 w-4" />
                   </span>
                   <h3 className="text-sm font-extrabold text-[#172B25]">
@@ -1965,7 +2125,7 @@ export function AdminOrdersPage() {
                     {orderNotifications.map((notif) => (
                       <div
                         key={notif.id}
-                        className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
+                        className="rounded-xl border border-[#E1EAE5] bg-[#F8FBFA] p-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="font-extrabold text-[#172B25]">{notif.title}</span>
@@ -1984,9 +2144,9 @@ export function AdminOrdersPage() {
                 )}
               </section>
 
-              <section className="rounded-[22px] border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(8,122,85,0.18)]">
+              <section className="rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-[0_8px_22px_-18px_rgba(8,122,85,0.18)] lg:p-5">
                 <div className="flex items-center gap-2 border-b border-[#EDF3F0] pb-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E8F7F0] text-[#087A55]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F7F0] text-[#087A55]">
                     <Clock className="h-4 w-4" />
                   </span>
                   <h3 className="text-sm font-extrabold text-[#172B25]">
@@ -2009,7 +2169,7 @@ export function AdminOrdersPage() {
                               : 'bg-[#087A55]'
                           }`}
                         />
-                        <div className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-2.5 text-xs">
+                        <div className="rounded-xl border border-[#E1EAE5] bg-[#F8FBFA] p-2.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-1">
                             <span className="font-extrabold text-[#172B25]">
                               {isPayment
@@ -2063,9 +2223,10 @@ export function AdminOrdersPage() {
                 type="button"
                 disabled={savingAddress}
                 onClick={() => void handleSaveDeliveryAddress()}
-                className="h-11 cursor-pointer rounded-xl bg-[#087A55] text-xs font-extrabold text-white hover:bg-[#075B43] disabled:opacity-60"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#087A55] text-xs font-extrabold text-white hover:bg-[#075B43] disabled:opacity-60"
               >
-                {savingAddress ? 'Saving Address...' : 'Save Delivery Address'}
+                <Check className="h-4 w-4 stroke-[2.5]" />
+                <span>{savingAddress ? 'Updating...' : 'Update Address'}</span>
               </button>
             </div>
           }

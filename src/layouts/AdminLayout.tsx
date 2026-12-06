@@ -8,14 +8,16 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   Package,
-  Percent,
   Settings,
   Shield,
-  ShoppingBag,
+  ShieldCheck,
+  ShoppingCart,
   Star,
+  Tag,
   Trash2,
   Users,
   X,
@@ -27,17 +29,16 @@ import { AdminMobileBottomNav } from '../components/admin/AdminMobileBottomNav';
 
 const SIDEBAR_ITEMS = [
   { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
-  { to: '/admin/orders', label: 'Orders', Icon: ShoppingBag, end: false },
   { to: '/admin/products', label: 'Products', Icon: Package, end: false },
-  { to: '/admin/reviews', label: 'Customer Reviews', Icon: Star, end: false },
+  { to: '/admin/categories', label: 'Categories', Icon: LayoutGrid, end: false },
+  { to: '/admin/orders', label: 'Orders', Icon: ShoppingCart, end: false },
   { to: '/admin/customers', label: 'Customers', Icon: Users, end: false },
-  { to: '/admin/categories', label: 'Categories', Icon: Layers, end: false },
-  { to: '/admin/banners', label: 'Banners & 3D Hero', Icon: ImageIcon, end: false },
-  { to: '/admin/offers', label: 'Offers & Coupons', Icon: Percent, end: false },
+  { to: '/admin/reviews', label: 'Reviews', Icon: Star, end: false },
+  { to: '/admin/banners', label: 'Banners', Icon: ImageIcon, end: false },
+  { to: '/admin/offers', label: 'Offers', Icon: Tag, end: false },
   { to: '/admin/payments', label: 'Payments', Icon: CreditCard, end: false },
-  { to: '/admin/notifications', label: 'Notifications', Icon: Bell, end: false },
-  { to: '/admin/settings', label: 'Website Settings', Icon: Settings, end: false },
-  { to: '/admin/security', label: 'Admin Security', Icon: Shield, end: false },
+  { to: '/admin/settings', label: 'Settings', Icon: Settings, end: false },
+  { to: '/admin/security', label: 'Security', Icon: ShieldCheck, end: false },
   { to: '/admin/recently-deleted', label: 'Recently Deleted', Icon: Trash2, end: false },
 ];
 
@@ -52,62 +53,166 @@ const MORE_DRAWER_ITEMS = [
   { to: '/admin/recently-deleted', label: 'Recently Deleted', subtitle: 'Restore or permanently remove', Icon: Trash2 },
 ];
 
-function getAdminPageTitle(pathname: string): { title: string; backTo?: string } {
+interface AdminPageMeta {
+  title: string;
+  desktopTitle: string;
+  subtitle: string;
+  backTo?: string;
+  showDesktopBack?: boolean;
+}
+
+function getAdminPageMeta(pathname: string, search: string, firstName: string): AdminPageMeta {
+  const params = new URLSearchParams(search);
+  const hasOrderId = Boolean(params.get('orderId'));
+  const hasCustomerId = Boolean(params.get('customerId'));
+
   if (pathname === '/admin' || pathname === '/admin/') {
-    return { title: 'Dashboard' };
+    return {
+      title: 'Dashboard',
+      desktopTitle: 'Dashboard',
+      subtitle: `Welcome back, ${firstName}! Here's your store overview.`,
+    };
   }
   if (pathname.startsWith('/admin/products')) {
-    return { title: 'Products', backTo: '/admin' };
+    return {
+      title: 'Products',
+      desktopTitle: 'Products',
+      subtitle: 'Manage your GiftKart catalog, pricing, images and stock availability.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/orders')) {
-    return { title: 'All Orders', backTo: '/admin' };
+    if (hasOrderId) {
+      return {
+        title: 'Order Details',
+        desktopTitle: 'Order Details',
+        subtitle: 'Manage fulfillment status, delivery address, payment and customer review.',
+        backTo: '/admin/orders',
+        showDesktopBack: true,
+      };
+    }
+    return {
+      title: 'All Orders',
+      desktopTitle: 'Orders',
+      subtitle: 'Track orders, update delivery stages, edit addresses and issue invoices.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/reviews')) {
-    return { title: 'Reviews Management', backTo: '/admin' };
+    return {
+      title: 'Reviews Management',
+      desktopTitle: 'Customer Reviews',
+      subtitle: 'Manage, approve, hide or delete customer reviews.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/customers')) {
-    return { title: 'Customers', backTo: '/admin' };
+    if (hasCustomerId) {
+      return {
+        title: 'Customer Details',
+        desktopTitle: 'Customer Details',
+        subtitle: 'View customer summary, order history, saved addresses and reviews.',
+        backTo: '/admin/customers',
+        showDesktopBack: true,
+      };
+    }
+    return {
+      title: 'Customers',
+      desktopTitle: 'Customers',
+      subtitle: 'Browse customer profiles, spending totals, order history and reviews.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/categories')) {
-    return { title: 'Categories', backTo: '/admin' };
+    return {
+      title: 'Categories',
+      desktopTitle: 'Categories',
+      subtitle: 'Organize storefront gift categories, imagery and display ordering.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/banners')) {
-    return { title: 'Banners & Offers', backTo: '/admin' };
+    return {
+      title: 'Banners & Offers',
+      desktopTitle: 'Banners & Hero',
+      subtitle: 'Update homepage sliding banners, promotional visuals and hero highlights.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/offers')) {
-    return { title: 'Banners & Offers', backTo: '/admin' };
+    return {
+      title: 'Banners & Offers',
+      desktopTitle: 'Offers & Coupons',
+      subtitle: 'Create and manage promotional coupon codes and store discounts.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/payments')) {
-    return { title: 'Payments & Settings', backTo: '/admin' };
+    return {
+      title: 'Payments & Settings',
+      desktopTitle: 'Payments',
+      subtitle: 'Review COD settlements, payment collections and transaction records.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/notifications')) {
-    return { title: 'Notifications', backTo: '/admin' };
+    return {
+      title: 'Notifications',
+      desktopTitle: 'Notifications',
+      subtitle: 'Monitor order alerts, address change requests and storefront notices.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/settings')) {
-    return { title: 'Payments & Settings', backTo: '/admin' };
+    return {
+      title: 'Payments & Settings',
+      desktopTitle: 'Settings',
+      subtitle: 'Configure store identity, contact links, delivery zones and policies.',
+      backTo: '/admin',
+    };
   }
   if (pathname.startsWith('/admin/security')) {
-    return { title: 'Admin Security', backTo: '/admin/settings' };
+    return {
+      title: 'Admin Security',
+      desktopTitle: 'Security',
+      subtitle: 'Manage administrator credentials, password and audit activity logs.',
+      backTo: '/admin/settings',
+    };
   }
   if (pathname.startsWith('/admin/recently-deleted')) {
-    return { title: 'Recently Deleted', backTo: '/admin/settings' };
+    return {
+      title: 'Recently Deleted',
+      desktopTitle: 'Recently Deleted',
+      subtitle: 'Restore recently removed records or clear items permanently.',
+      backTo: '/admin/settings',
+    };
   }
   if (pathname.startsWith('/admin/more')) {
-    return { title: 'More Options', backTo: '/admin' };
+    return {
+      title: 'More Options',
+      desktopTitle: 'More Options',
+      subtitle: 'Quick access to store administration tools.',
+      backTo: '/admin',
+    };
   }
-  return { title: 'Dashboard' };
+  return {
+    title: 'Dashboard',
+    desktopTitle: 'Dashboard',
+    subtitle: `Welcome back, ${firstName}! Here's your store overview.`,
+  };
 }
 
 export function AdminLayout() {
   const { adminSession, signOutAdmin } = useAuth();
   const { data: orders } = useOrders();
   const { data: reviews } = useProductReviews();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const isDashboard = pathname === '/admin' || pathname === '/admin/';
-  const { title, backTo } = getAdminPageTitle(pathname);
+  const firstName = adminSession?.displayName?.trim().split(' ')[0] || 'Admin';
+  const pageMeta = getAdminPageMeta(pathname, search, firstName);
 
   const pendingOrdersCount = orders.filter(
     (o) =>
@@ -123,6 +228,11 @@ export function AdminLayout() {
   const realReviewsCount = reviews.filter((r) => !r.isSampleData).length;
   const totalAlerts = pendingOrdersCount + pendingAddressReqs;
   const adminInitial = (adminSession?.displayName?.trim()?.[0] || 'A').toUpperCase();
+  const adminDisplayName = adminSession?.displayName?.trim() || 'Admin';
+
+  // When viewing Order Details on desktop, the page itself renders the detailed header with status/invoice actions
+  const isDesktopOrderDetail =
+    pathname.startsWith('/admin/orders') && new URLSearchParams(search).has('orderId');
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -136,50 +246,76 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-[#F5F8F7] text-[#172B25] lg:flex">
-      {/* Desktop Left Sidebar (>= 1024px) */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E1EAE5] lg:bg-white">
-        <div className="flex items-center justify-between border-b border-[#EDF3F0] px-4 py-4">
-          <Link to="/admin" className="inline-flex items-center">
-            <BrandLogo size="sm" />
+      {/* Premium Deep Green Desktop Left Sidebar (>= 1024px) */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[242px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[#064E3B] lg:bg-[#075B43] lg:text-white">
+        {/* Official Original GiftKart Logo inside crisp white container (zero color/ratio distortion) */}
+        <div className="border-b border-white/10 px-4 pb-3.5 pt-4">
+          <Link to="/admin" className="block">
+            <BrandLogo size="sm" inverted />
           </Link>
+          <p className="mt-1.5 pl-0.5 text-[11px] font-semibold tracking-wide text-white/75">
+            Admin Panel
+          </p>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+        {/* Exact 12 Navigation Items */}
+        <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-3.5">
           {SIDEBAR_ITEMS.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors ${
+                `group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] transition-all ${
                   isActive
-                    ? 'bg-[#E8F7F0] font-extrabold text-[#087A55]'
-                    : 'text-[#4A5C56] hover:bg-[#F5F8F7] hover:text-[#087A55]'
+                    ? 'bg-[#10A875] font-bold text-white shadow-[0_6px_16px_-6px_rgba(0,0,0,0.3)]'
+                    : 'font-medium text-white/85 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <Icon className="h-[18px] w-[18px] shrink-0" />
-                <span className="truncate">{label}</span>
-              </span>
-              {to === '/admin/orders' && pendingOrdersCount > 0 && (
-                <span className="rounded-full bg-[#BA1A1A] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                  {pendingOrdersCount}
-                </span>
-              )}
-              {to === '/admin/reviews' && realReviewsCount > 0 && (
-                <span className="rounded-full bg-[#E8F7F0] px-1.5 py-0.5 text-[10px] font-extrabold text-[#087A55]">
-                  {realReviewsCount}
-                </span>
+              {({ isActive }) => (
+                <>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Icon
+                      className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                        isActive ? 'text-white' : 'text-white/80 group-hover:text-white'
+                      }`}
+                    />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {to === '/admin/orders' && pendingOrdersCount > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                        isActive
+                          ? 'bg-white text-[#075B43]'
+                          : 'bg-[#10A875] text-white'
+                      }`}
+                    >
+                      {pendingOrdersCount}
+                    </span>
+                  )}
+                  {to === '/admin/reviews' && realReviewsCount > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                        isActive
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[#10A875] text-white'
+                      }`}
+                    >
+                      {realReviewsCount}
+                    </span>
+                  )}
+                </>
               )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="space-y-1.5 border-t border-[#EDF3F0] p-3">
+        {/* Bottom Storefront & Sign Out Actions */}
+        <div className="space-y-1.5 border-t border-white/10 p-3">
           <Link
             to="/"
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-xs font-bold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>View Live Store</span>
@@ -187,7 +323,7 @@ export function AdminLayout() {
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+            className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-black/15 px-3 text-xs font-bold text-rose-200 transition-colors hover:bg-rose-500/25 hover:text-white"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -197,9 +333,9 @@ export function AdminLayout() {
 
       {/* Main Content Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Clean Frosted Glass Top App Bar */}
-        <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex h-13 max-w-5xl items-center justify-between gap-2 px-3 lg:h-15 lg:px-6">
+        {/* Mobile Top App Bar (< 1024px — Preserved Compact Design) */}
+        <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/95 backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex h-13 max-w-5xl items-center justify-between gap-2 px-3">
             <div className="flex min-w-0 items-center gap-2">
               {isDashboard ? (
                 <>
@@ -207,38 +343,31 @@ export function AdminLayout() {
                     type="button"
                     onClick={() => setDrawerOpen(true)}
                     aria-label="Open admin menu"
-                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55] lg:hidden"
+                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
                   >
                     <Menu className="h-[18px] w-[18px]" />
                   </button>
-                  {/* Original GiftKart Logo with NO extra "Admin Panel" label beside it */}
-                  <Link to="/admin" className="inline-flex items-center lg:hidden">
+                  <Link to="/admin" className="inline-flex items-center">
                     <BrandLogo size="sm" />
                   </Link>
-                  <div className="hidden lg:block">
-                    <h1 className="text-[17px] font-extrabold tracking-tight text-[#172B25]">
-                      Dashboard
-                    </h1>
-                  </div>
                 </>
               ) : (
                 <>
                   <button
                     type="button"
-                    onClick={() => navigate(backTo || '/admin')}
+                    onClick={() => navigate(pageMeta.backTo || '/admin')}
                     aria-label="Go back"
                     className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#172B25] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
                   >
                     <ArrowLeft className="h-4 w-4 stroke-[2.2]" />
                   </button>
-                  <h1 className="truncate text-[15px] font-extrabold tracking-tight text-[#172B25] lg:text-[17px]">
-                    {title}
+                  <h1 className="truncate text-[15px] font-extrabold tracking-tight text-[#172B25]">
+                    {pageMeta.title}
                   </h1>
                 </>
               )}
             </div>
 
-            {/* Right Actions: Live Notification Bell + Profile Avatar */}
             <div className="flex shrink-0 items-center gap-1.5">
               <Link
                 to="/admin/notifications"
@@ -263,8 +392,71 @@ export function AdminLayout() {
           </div>
         </header>
 
+        {/* Desktop Top Workspace Header (>= 1024px — Matches Reference Design) */}
+        {!isDesktopOrderDetail && (
+          <header className="hidden lg:sticky lg:top-0 lg:z-30 lg:block lg:border-b lg:border-[#E1EAE5]/80 lg:bg-[#F5F8F7]/95 lg:backdrop-blur-md">
+            <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-7">
+              <div className="flex min-w-0 items-center gap-3">
+                {pageMeta.showDesktopBack && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(pageMeta.backTo || '/admin')}
+                    aria-label="Go back"
+                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E1EAE5] bg-white text-[#172B25] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] hover:text-[#087A55]"
+                  >
+                    <ArrowLeft className="h-4.5 w-4.5 stroke-[2.2]" />
+                  </button>
+                )}
+                <div className="min-w-0">
+                  <h1 className="truncate text-[24px] font-extrabold leading-tight tracking-tight text-[#172B25]">
+                    {pageMeta.desktopTitle}
+                  </h1>
+                  <p className="mt-0.5 truncate text-[12.5px] font-medium text-[#71817A]">
+                    {pageMeta.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              {/* Right: Notification Bell + Admin Avatar & Role */}
+              <div className="flex shrink-0 items-center gap-3">
+                <Link
+                  to="/admin/notifications"
+                  aria-label="Notifications"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E1EAE5] bg-white text-[#172B25] shadow-2xs transition-colors hover:border-[#087A55]/40 hover:bg-[#E8F7F0] hover:text-[#087A55]"
+                >
+                  <Bell className="h-[19px] w-[19px]" />
+                  {totalAlerts > 0 && (
+                    <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444] opacity-60" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#EF4444] ring-2 ring-white" />
+                    </span>
+                  )}
+                </Link>
+
+                <Link
+                  to="/admin/security"
+                  title={adminSession?.email || 'Admin Profile'}
+                  className="flex items-center gap-2.5 rounded-full border border-transparent py-1 pl-1 pr-2.5 transition-colors hover:border-[#E1EAE5] hover:bg-white"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#087A55] text-[14px] font-extrabold text-white shadow-xs">
+                    {adminInitial}
+                  </span>
+                  <span className="text-left leading-tight">
+                    <span className="block max-w-[130px] truncate text-[13px] font-extrabold text-[#172B25]">
+                      {adminDisplayName}
+                    </span>
+                    <span className="block text-[11px] font-medium text-[#71817A]">
+                      Admin
+                    </span>
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </header>
+        )}
+
         {/* Page Body */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-22 pt-3 lg:px-6 lg:pb-8 lg:pt-4">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-22 pt-3 lg:max-w-[1440px] lg:px-7 lg:pb-10 lg:pt-5">
           <Outlet />
         </main>
       </div>

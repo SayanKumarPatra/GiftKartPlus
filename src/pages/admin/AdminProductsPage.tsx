@@ -601,93 +601,203 @@ export function AdminProductsPage() {
           }
         />
       ) : (
-        <div className="space-y-2">
-          {filteredProducts.slice(0, visibleCount).map((product) => {
-            const isAvailable = isProductAvailable(product);
-            return (
-              <div
-                key={product.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
-                    {product.images[0] ? (
-                      <img
-                        src={product.images[0]}
-                        alt={product.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full max-h-full max-w-full object-contain object-center"
-                      />
-                    ) : (
-                      <Package className="h-4.5 w-4.5 text-[#71817A]" />
-                    )}
-                    {product.images.length > 1 && (
-                      <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#172B25]/85 px-1 py-0.5 text-[8.5px] font-extrabold leading-none tabular-nums text-white">
-                        <Images className="h-2.5 w-2.5" />
-                        {product.images.length}
-                      </span>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-extrabold text-[#172B25]">
-                      {product.name}
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                      <span className="text-[12.5px] font-extrabold tabular-nums text-[#087A55]">
-                        {formatInr(product.priceInr)}
-                      </span>
-                      <span className="truncate text-[10.5px] font-medium text-[#4A5C56]">
-                        · {categoryMap.get(product.categoryId) || 'Uncategorized'}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
-                          isAvailable
-                            ? 'bg-[#E8F7F0] text-[#075B43]'
-                            : 'bg-[#F0F6F3] text-[#71817A]'
-                        }`}
-                      >
-                        {isAvailable ? 'Available' : 'Unavailable'}
-                      </span>
-                      {product.sku && (
-                        <span className="inline-block rounded-full bg-[#F5F8F7] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#4A5C56]">
-                          {product.sku}
+        <>
+          {/* Desktop Data Table (>= 768px) */}
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E1EAE5] bg-white shadow-[0_8px_22px_-16px_rgba(8,122,85,0.2)] md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-[#EDF3F0] bg-[#F8FBFA] text-[12px] font-bold text-[#4A5C56]">
+                    <th className="px-5 py-3.5">Product</th>
+                    <th className="px-4 py-3.5">Category</th>
+                    <th className="px-4 py-3.5 text-right">Price</th>
+                    <th className="px-4 py-3.5">Availability</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF3F0]">
+                  {filteredProducts.slice(0, visibleCount).map((product) => {
+                    const isAvailable = isProductAvailable(product);
+                    return (
+                      <tr key={product.id} className="transition-colors hover:bg-[#F8FBFA]">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                              {product.images[0] ? (
+                                <img
+                                  src={product.images[0]}
+                                  alt={product.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full max-h-full max-w-full object-contain object-center"
+                                />
+                              ) : (
+                                <Package className="h-5 w-5 text-[#71817A]" />
+                              )}
+                              {product.images.length > 1 && (
+                                <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded bg-[#172B25]/85 px-1 py-0.5 text-[8.5px] font-extrabold leading-none tabular-nums text-white">
+                                  <Images className="h-2.5 w-2.5" />
+                                  {product.images.length}
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0 max-w-[280px]">
+                              <p className="truncate font-extrabold text-[#172B25]">
+                                {product.name}
+                              </p>
+                              {product.sku && (
+                                <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#71817A]">
+                                  SKU: {product.sku}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold text-[#4A5C56]">
+                          {categoryMap.get(product.categoryId) || 'Uncategorized'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-extrabold tabular-nums text-[#087A55]">
+                          {formatInr(product.priceInr)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2.5">
+                            <AdminToggleSwitch
+                              checked={isAvailable}
+                              onChange={(next) =>
+                                void handleQuickAvailabilityToggle(product, next)
+                              }
+                              label={`Toggle availability for ${product.name}`}
+                            />
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                isAvailable
+                                  ? 'bg-[#E8F7F0] text-[#075B43]'
+                                  : 'bg-[#F0F6F3] text-[#71817A]'
+                              }`}
+                            >
+                              {isAvailable ? 'Available' : 'Unavailable'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditProduct(product)}
+                              aria-label={`Edit ${product.name}`}
+                              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] px-3 text-xs font-bold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(product)}
+                              aria-label={`Delete ${product.name}`}
+                              className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] transition-colors hover:bg-[#FEE2E2]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Compact Product Cards (< 768px — Preserved) */}
+          <div className="space-y-2 md:hidden">
+            {filteredProducts.slice(0, visibleCount).map((product) => {
+              const isAvailable = isProductAvailable(product);
+              return (
+                <div
+                  key={product.id}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-[#E1EAE5] bg-white p-2.5 shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)]"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1EAE5] bg-[#F5F8F7]">
+                      {product.images[0] ? (
+                        <img
+                          src={product.images[0]}
+                          alt={product.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full max-h-full max-w-full object-contain object-center"
+                        />
+                      ) : (
+                        <Package className="h-4.5 w-4.5 text-[#71817A]" />
+                      )}
+                      {product.images.length > 1 && (
+                        <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-md bg-[#172B25]/85 px-1 py-0.5 text-[8.5px] font-extrabold leading-none tabular-nums text-white">
+                          <Images className="h-2.5 w-2.5" />
+                          {product.images.length}
                         </span>
                       )}
                     </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-extrabold text-[#172B25]">
+                        {product.name}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <span className="text-[12.5px] font-extrabold tabular-nums text-[#087A55]">
+                          {formatInr(product.priceInr)}
+                        </span>
+                        <span className="truncate text-[10.5px] font-medium text-[#4A5C56]">
+                          · {categoryMap.get(product.categoryId) || 'Uncategorized'}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <span
+                          className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
+                            isAvailable
+                              ? 'bg-[#E8F7F0] text-[#075B43]'
+                              : 'bg-[#F0F6F3] text-[#71817A]'
+                          }`}
+                        >
+                          {isAvailable ? 'Available' : 'Unavailable'}
+                        </span>
+                        {product.sku && (
+                          <span className="inline-block rounded-full bg-[#F5F8F7] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#4A5C56]">
+                            {product.sku}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <AdminToggleSwitch
-                    checked={isAvailable}
-                    onChange={(next) => void handleQuickAvailabilityToggle(product, next)}
-                    label={`Toggle availability for ${product.name}`}
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditProduct(product)}
-                      aria-label={`Edit ${product.name}`}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] text-[#087A55] hover:bg-[#087A55] hover:text-white"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(product)}
-                      aria-label={`Delete ${product.name}`}
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <AdminToggleSwitch
+                      checked={isAvailable}
+                      onChange={(next) => void handleQuickAvailabilityToggle(product, next)}
+                      label={`Toggle availability for ${product.name}`}
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditProduct(product)}
+                        aria-label={`Edit ${product.name}`}
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#CBE4D8] bg-[#E8F7F0] text-[#087A55] hover:bg-[#087A55] hover:text-white"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(product)}
+                        aria-label={`Delete ${product.name}`}
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:bg-[#FEE2E2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
           {filteredProducts.length > visibleCount && (
             <button
               type="button"
@@ -697,7 +807,7 @@ export function AdminProductsPage() {
               Load More Products ({filteredProducts.length - visibleCount} remaining)
             </button>
           )}
-        </div>
+        </>
       )}
 
       {/* Sticky-Footer Add / Edit Product Sheet */}
