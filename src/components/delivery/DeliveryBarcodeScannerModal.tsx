@@ -9,10 +9,17 @@ import {
   X,
 } from 'lucide-react';
 import type { DeliveryCopy } from '../../utils/deliveryI18n';
+import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
+import {
+  playScanErrorTone,
+  playScanSuccessBeep,
+  unlockScannerAudio,
+} from '../../utils/deliveryScannerSound';
 
 interface DeliveryBarcodeScannerModalProps {
   open: boolean;
   copy: DeliveryCopy;
+  soundEnabled: boolean;
   onClose: () => void;
   onScanned: (rawValue: string) => void;
   onFallbackManual: () => void;
@@ -69,6 +76,7 @@ function classifyCameraError(err: unknown, copy: DeliveryCopy): string {
 export function DeliveryBarcodeScannerModal({
   open,
   copy,
+  soundEnabled,
   onClose,
   onScanned,
   onFallbackManual,
@@ -85,8 +93,10 @@ export function DeliveryBarcodeScannerModal({
   const mountedRef = useRef(true);
   const onScannedRef = useRef(onScanned);
   const copyRef = useRef(copy);
+  const soundEnabledRef = useRef(soundEnabled);
   onScannedRef.current = onScanned;
   copyRef.current = copy;
+  soundEnabledRef.current = soundEnabled;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -190,13 +200,29 @@ export function DeliveryBarcodeScannerModal({
       const handleSuccess = (decodedText: string) => {
         if (decodedOnceRef.current || !active) return;
         decodedOnceRef.current = true;
+
+        // Validate immediately so POS confirmation beep or error tone fires with zero latency
+        const parsed = extractOrderReferenceFromScan(decodedText);
+        if (parsed.ok) {
+          playScanSuccessBeep({
+            enabled: soundEnabledRef.current,
+            scanKey: parsed.orderNumber,
+          });
+        } else {
+          playScanErrorTone({
+            enabled: soundEnabledRef.current,
+            scanKey: decodedText,
+          });
+        }
+
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-            navigator.vibrate(70);
+            navigator.vibrate(parsed.ok ? 60 : [45, 55, 45]);
           }
         } catch {
           // Ignore vibrate errors on unsupported devices
         }
+
         void stopSafe(instance).finally(() => {
           if (mountedRef.current) {
             onScannedRef.current(decodedText);
@@ -380,7 +406,10 @@ export function DeliveryBarcodeScannerModal({
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setRetryTick((t) => t + 1)}
+                  onClick={() => {
+                    unlockScannerAudio();
+                    setRetryTick((t) => t + 1);
+                  }}
                   className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.75px] border-[#9C1B86] bg-white px-3 text-xs font-bold text-[#9C1B86] transition-colors hover:bg-[#FDF2FA]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />

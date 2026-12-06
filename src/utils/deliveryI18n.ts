@@ -182,6 +182,12 @@ export interface DeliveryCopy {
   bengaliLabel: string;
   bengaliSub: string;
   languageSavedNote: string;
+  scannerSoundSectionTitle: string;
+  scannerSoundSectionDesc: string;
+  scannerSoundToggleLabel: string;
+  scannerSoundEnabledSub: string;
+  scannerSoundDisabledSub: string;
+  scannerSoundTestCta: string;
   accessSectionTitle: string;
   partnerRoleLabel: string;
   partnerRoleValue: string;
@@ -353,6 +359,13 @@ const EN_COPY: DeliveryCopy = {
   bengaliSub: 'সম্পূর্ণ ডেলিভারি পোর্টাল বাংলায় দেখুন',
   languageSavedNote:
     'Your language preference is saved permanently on this device across refreshes and logins.',
+  scannerSoundSectionTitle: 'Scanner Sound',
+  scannerSoundSectionDesc:
+    'Play a quick POS confirmation beep when a barcode or QR code scans successfully.',
+  scannerSoundToggleLabel: 'Barcode Scan Beep',
+  scannerSoundEnabledSub: 'On — Plays POS confirmation beep & invalid scan alert',
+  scannerSoundDisabledSub: 'Off — Scanner stays silent',
+  scannerSoundTestCta: 'Test Beep',
   accessSectionTitle: 'Delivery Partner Access',
   partnerRoleLabel: 'Access Role',
   partnerRoleValue: 'Authorized Delivery Partner',
@@ -524,6 +537,13 @@ const BN_COPY: DeliveryCopy = {
   bengaliSub: 'সম্পূর্ণ ডেলিভারি পোর্টাল বাংলায় ব্যবহার করুন',
   languageSavedNote:
     'আপনার নির্বাচিত ভাষা এই ডিভাইসে স্থায়ীভাবে সংরক্ষিত থাকবে—রিফ্রেশ বা পুনরায় লগইনেও বদলাবে না।',
+  scannerSoundSectionTitle: 'স্ক্যানার সাউন্ড',
+  scannerSoundSectionDesc:
+    'বারকোড বা কিউআর কোড সফলভাবে স্ক্যান হলে শপিং মলের POS স্ক্যানারের মতো ছোট "টিং" সাউন্ড বাজবে।',
+  scannerSoundToggleLabel: 'বারকোড স্ক্যান সাউন্ড',
+  scannerSoundEnabledSub: 'চালু — সফল স্ক্যানে "টিং" সাউন্ড ও ভুল স্ক্যানে আলাদা অ্যালার্ট বাজবে',
+  scannerSoundDisabledSub: 'বন্ধ — স্ক্যানার নীরব থাকবে',
+  scannerSoundTestCta: 'সাউন্ড টেস্ট',
   accessSectionTitle: 'ডেলিভারি পার্টনার অ্যাক্সেস',
   partnerRoleLabel: 'অ্যাক্সেস রোল',
   partnerRoleValue: 'অনুমোদিত ডেলিভারি পার্টনার',

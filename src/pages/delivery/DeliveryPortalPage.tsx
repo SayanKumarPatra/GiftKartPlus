@@ -26,12 +26,20 @@ import {
   ShieldCheck,
   Truck,
   User,
+  Volume2,
+  VolumeX,
   Wallet,
   X,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../../config/appConfig';
 import { DeliveryBarcodeScannerModal } from '../../components/delivery/DeliveryBarcodeScannerModal';
 import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
+import {
+  loadDeliveryScanSoundEnabled,
+  playScanSuccessBeep,
+  saveDeliveryScanSoundEnabled,
+  unlockScannerAudio,
+} from '../../utils/deliveryScannerSound';
 import {
   DELIVERY_COPY,
   loadDeliveryLanguage,
@@ -109,6 +117,11 @@ export function DeliveryPortalPage() {
   // Persistent Language Preference (English default, instant switch with zero reload)
   const [language, setLanguage] = useState<DeliveryLanguage>(() => loadDeliveryLanguage());
   const copy = DELIVERY_COPY[language];
+
+  // Persistent Barcode Scanner POS Sound Preference (ON by default)
+  const [scanSoundEnabled, setScanSoundEnabled] = useState<boolean>(() =>
+    loadDeliveryScanSoundEnabled()
+  );
 
   // Navigation state across the 7-page Delivery Portal flow
   const [view, setView] = useState<DeliveryView>('login');
@@ -287,6 +300,15 @@ export function DeliveryPortalPage() {
     setCompleteError(null);
   }
 
+  function handleScanSoundToggle(nextEnabled: boolean) {
+    setScanSoundEnabled(nextEnabled);
+    saveDeliveryScanSoundEnabled(nextEnabled);
+    if (nextEnabled) {
+      unlockScannerAudio();
+      playScanSuccessBeep({ enabled: true, force: true });
+    }
+  }
+
   function openSettingsPage() {
     setMenuOpen(false);
     setScannerOpen(false);
@@ -338,6 +360,7 @@ export function DeliveryPortalPage() {
       setOrderQuery('');
     }
     if (options?.openScanner) {
+      unlockScannerAudio();
       window.setTimeout(() => setScannerOpen(true), 40);
     } else if (options?.clearQuery) {
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
@@ -780,6 +803,68 @@ export function DeliveryPortalPage() {
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9C1B86]" />
                 <span>{copy.languageSavedNote}</span>
               </div>
+            </section>
+
+            {/* Barcode Scanner POS Sound Card (ON/OFF Toggle + Instant Preview) */}
+            <section className="rounded-2xl border border-[#EAE0F6] bg-white p-4">
+              <div className="flex items-start gap-2.5">
+                {scanSoundEnabled ? (
+                  <Volume2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#9C1B86]" />
+                ) : (
+                  <VolumeX className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#8E7EA8]" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-extrabold text-[#24133D]">
+                    {copy.scannerSoundSectionTitle}
+                  </h2>
+                  <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#6B5F7D]">
+                    {copy.scannerSoundSectionDesc}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3.5 flex items-center justify-between gap-3 rounded-xl border border-[#E5DCF2] bg-[#FAF7FD] px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-[#24133D]">
+                    {copy.scannerSoundToggleLabel}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] font-medium text-[#6B5F7D]">
+                    {scanSoundEnabled
+                      ? copy.scannerSoundEnabledSub
+                      : copy.scannerSoundDisabledSub}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={scanSoundEnabled}
+                  aria-label={copy.scannerSoundToggleLabel}
+                  onClick={() => handleScanSoundToggle(!scanSoundEnabled)}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                    scanSoundEnabled ? 'bg-[#9C1B86]' : 'bg-[#D3C6E4]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                      scanSoundEnabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {scanSoundEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockScannerAudio();
+                    playScanSuccessBeep({ enabled: true, force: true });
+                  }}
+                  className={`${SECONDARY_BTN} mt-3 h-10 w-full text-xs`}
+                >
+                  <Volume2 className="h-4 w-4" />
+                  <span>{copy.scannerSoundTestCta}</span>
+                </button>
+              )}
             </section>
 
             {/* Delivery Partner Access Status Card (Future-ready multi-partner architecture) */}
@@ -1588,6 +1673,7 @@ export function DeliveryPortalPage() {
             type="button"
             disabled={searching}
             onClick={() => {
+              unlockScannerAudio();
               setSearchError(null);
               setScannerOpen(true);
             }}
@@ -1680,6 +1766,7 @@ export function DeliveryPortalPage() {
         <DeliveryBarcodeScannerModal
           open={scannerOpen}
           copy={copy}
+          soundEnabled={scanSoundEnabled}
           onClose={() => setScannerOpen(false)}
           onScanned={handleBarcodeScanned}
           onFallbackManual={() => {
