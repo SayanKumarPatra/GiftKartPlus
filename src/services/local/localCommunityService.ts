@@ -42,6 +42,7 @@ export interface AdminReviewModerationInput {
 
 export interface ICommunityDataService {
   listSavedAddresses(): Promise<SavedAddress[]>;
+  adminListCustomerAddresses(customerId: string): Promise<SavedAddress[]>;
   saveAddress(address: SavedAddress): Promise<SavedAddress[]>;
   deleteAddress(addressId: string): Promise<SavedAddress[]>;
   setDefaultAddress(addressId: string): Promise<SavedAddress[]>;
@@ -75,6 +76,10 @@ export class LocalCommunityDataService implements ICommunityDataService {
         a.label !== ORDER_ADDRESS_CHANGE_ROW_LABEL &&
         !a.id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)
     );
+  }
+
+  async adminListCustomerAddresses(_customerId: string): Promise<SavedAddress[]> {
+    return this.listSavedAddresses();
   }
 
   async saveAddress(address: SavedAddress): Promise<SavedAddress[]> {

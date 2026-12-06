@@ -106,19 +106,23 @@ export function AdminDashboardPage() {
   }, [products]);
 
   // Real KPI calculations (Zero demo / hardcoded numbers)
+  const realReviews = useMemo(
+    () => reviews.filter((r) => !r.isSampleData),
+    [reviews]
+  );
   const totalOrdersCount = orders.length;
   const totalCustomersCount = customers.length;
-  const verifiedReviewsCount = reviews.length;
+  const verifiedReviewsCount = realReviews.length;
   const reviewsWithPhotosCount = useMemo(
-    () => reviews.filter((r) => Array.isArray(r.photos) && r.photos.length > 0).length,
-    [reviews]
+    () => realReviews.filter((r) => Array.isArray(r.photos) && r.photos.length > 0).length,
+    [realReviews]
   );
 
   const averageRating = useMemo(() => {
-    if (reviews.length === 0) return null;
-    const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
-    return sum / reviews.length;
-  }, [reviews]);
+    if (realReviews.length === 0) return null;
+    const sum = realReviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    return sum / realReviews.length;
+  }, [realReviews]);
 
   // Real Orders by Status breakdown
   const statusBreakdown = useMemo(() => {
@@ -150,7 +154,7 @@ export function AdminDashboardPage() {
     const total = Math.max(1, orders.length);
     return [
       {
-        label: 'Order Placed',
+        label: 'Order Placed (Pending)',
         queryStatus: 'New Order',
         count: placed,
         percent: Math.round((placed / total) * 100),
@@ -197,7 +201,17 @@ export function AdminDashboardPage() {
     ];
   }, [orders]);
 
-  const recentReviews = useMemo(() => reviews.slice(0, 4), [reviews]);
+  const recentReviews = useMemo(
+    () =>
+      [...realReviews]
+        .sort((a, b) => {
+          const timeA = Math.max(Date.parse(a.updatedAt || '') || 0, Date.parse(a.createdAt) || 0);
+          const timeB = Math.max(Date.parse(b.updatedAt || '') || 0, Date.parse(b.createdAt) || 0);
+          return timeB - timeA;
+        })
+        .slice(0, 5),
+    [realReviews]
+  );
 
   const firstName =
     adminSession?.displayName?.trim().split(/\s+/)[0] || 'Admin';
@@ -421,6 +435,9 @@ export function AdminDashboardPage() {
             <div className="mt-3.5 divide-y divide-[#EDF3F0]">
               {recentReviews.map((rev) => {
                 const img = productImageMap.get(rev.productId);
+                const edited =
+                  Boolean(rev.updatedAt && rev.createdAt) &&
+                  Date.parse(rev.updatedAt || '') - Date.parse(rev.createdAt) > 1000;
                 return (
                   <Link
                     key={rev.id}
@@ -440,9 +457,16 @@ export function AdminDashboardPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
-                          {rev.productName || 'GiftKart Product'}
-                        </p>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p className="truncate text-[12.5px] font-extrabold text-[#172B25]">
+                            {rev.productName || 'GiftKart Product'}
+                          </p>
+                          {edited && (
+                            <span className="shrink-0 rounded-full bg-[#DBEAFE] px-1.5 py-0.5 text-[9px] font-bold text-[#1E3A8A]">
+                              Edited
+                            </span>
+                          )}
+                        </div>
                         <div className="flex shrink-0 items-center gap-0.5">
                           {[1, 2, 3, 4, 5].map((n) => (
                             <Star
@@ -460,7 +484,7 @@ export function AdminDashboardPage() {
                         {rev.comment || 'Rated without written comment.'}
                       </p>
                       <p className="mt-1 text-[10.5px] font-semibold text-[#71817A]">
-                        {rev.authorName} · {formatDateTime(rev.createdAt)}
+                        {rev.authorName} · {formatDateTime(edited && rev.updatedAt ? rev.updatedAt : rev.createdAt)}
                       </p>
                     </div>
                   </Link>

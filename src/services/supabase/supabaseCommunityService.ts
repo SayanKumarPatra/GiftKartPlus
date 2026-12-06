@@ -85,6 +85,49 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
       .map(mapSavedAddressRow);
   }
 
+  async adminListCustomerAddresses(customerId: string): Promise<SavedAddress[]> {
+    const cleanCustomerId = (customerId ?? '').trim();
+    if (!cleanCustomerId) return [];
+
+    const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+    if (!uid) return [];
+
+    const { data: adminRow } = await client
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', uid)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!adminRow) return [];
+
+    const { data, error } = await client
+      .from('customer_addresses')
+      .select('*')
+      .eq('customer_id', cleanCustomerId)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        return [];
+      }
+      return [];
+    }
+
+    return ((data ?? []) as Record<string, unknown>[])
+      .filter((row) => {
+        const id = String(row.id ?? '');
+        const label = String(row.label ?? '');
+        return (
+          label !== ORDER_ADDRESS_CHANGE_ROW_LABEL &&
+          !id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)
+        );
+      })
+      .map(mapSavedAddressRow);
+  }
+
   async saveAddress(address: SavedAddress): Promise<SavedAddress[]> {
     const user = await this.getSignedInUser();
     const uid = user?.id ?? null;
@@ -666,6 +709,22 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
 
   async deleteReview(reviewId: string): Promise<ProductReview[]> {
     const client = getSupabaseClient();
+    const uid = await this.getSignedInUserId();
+    if (!uid) {
+      throw new Error('Admin sign-in required to delete reviews.');
+    }
+
+    const { data: adminRow } = await client
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', uid)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!adminRow) {
+      throw new Error('Only the authorized GiftKart administrator can delete reviews.');
+    }
+
     const { error } = await client.from('product_reviews').delete().eq('id', reviewId);
     if (error) {
       if (isSupabaseSchemaMissingError(error)) {

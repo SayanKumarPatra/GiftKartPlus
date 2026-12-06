@@ -37,6 +37,7 @@ import {
   Truck,
   User,
   Wallet,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -301,6 +302,11 @@ export function AdminOrdersPage() {
   const [previousOrdersOpen, setPreviousOrdersOpen] = useState(false);
   const [deleteOrderTarget, setDeleteOrderTarget] = useState<DemoOrder | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
+  const [reviewLightbox, setReviewLightbox] = useState<{
+    photos: string[];
+    index: number;
+    caption: string;
+  } | null>(null);
 
   // Address Change Request Review State
   const [resolvingAddressChange, setResolvingAddressChange] = useState(false);
@@ -876,7 +882,15 @@ export function AdminOrdersPage() {
                           className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#CBE4D8] bg-white px-3.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>View Receipt</span>
+                          <span>Preview</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handlePrintReceivedCopy}
+                          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#CBE4D8] bg-white px-3.5 text-xs font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0]"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>Print</span>
                         </button>
                         <button
                           type="button"
@@ -981,6 +995,40 @@ export function AdminOrdersPage() {
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Storefront Customer Feature Sync Indicators */}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-[11px] font-bold">
+                <span className="mr-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#71817A]">
+                  Customer View ({getStatusDisplayLabel(nextStatus)}):
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                    nextStatus === 'New Order'
+                      ? 'bg-[#FEF3C7] text-[#78350F]'
+                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                  }`}
+                >
+                  {nextStatus === 'New Order' ? 'Cancel Order: Active' : 'Cancel Order: Locked'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                    nextStatus === 'Delivered'
+                      ? 'bg-[#E8F7F0] text-[#075B43]'
+                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                  }`}
+                >
+                  {nextStatus === 'Delivered' ? 'Invoice PDF: Unlocked' : 'Invoice PDF: Locked'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                    nextStatus === 'Delivered'
+                      ? 'bg-[#E8F7F0] text-[#075B43]'
+                      : 'bg-white text-[#71817A] ring-1 ring-[#E1EAE5]'
+                  }`}
+                >
+                  {nextStatus === 'Delivered' ? 'Reviews: Unlocked' : 'Reviews: Locked'}
+                </span>
               </div>
 
               {/* Dynamic Status-Specific Shipping Fields */}
@@ -1820,51 +1868,77 @@ export function AdminOrdersPage() {
                   </p>
                 ) : (
                   <div className="mt-3 space-y-2.5">
-                    {selectedOrderReviews.map((rev) => (
-                      <div
-                        key={rev.id}
-                        className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-extrabold text-[#172B25]">
-                            {rev.productName}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <Star
-                                key={s}
-                                className={`h-3.5 w-3.5 ${
-                                  s <= Math.round(rev.rating)
-                                    ? 'fill-[#10A875] text-[#10A875]'
-                                    : 'fill-white text-[#CBE4D8]'
-                                }`}
-                              />
-                            ))}
-                          </span>
-                        </div>
-                        {rev.comment && (
-                          <p className="mt-1.5 text-[12px] text-[#4A5C56]">{rev.comment}</p>
-                        )}
-                        {Array.isArray(rev.photos) && rev.photos.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {rev.photos.map((photo, idx) => (
-                              <img
-                                key={`${rev.id}-${idx}`}
-                                src={photo}
-                                alt="Review attachment"
-                                className="h-11 w-11 rounded-lg border border-[#E1EAE5] object-cover"
-                              />
-                            ))}
+                    {selectedOrderReviews.map((rev) => {
+                      const edited =
+                        Boolean(rev.updatedAt && rev.createdAt) &&
+                        Date.parse(rev.updatedAt || '') - Date.parse(rev.createdAt) > 1000;
+                      const photos = Array.isArray(rev.photos) ? rev.photos : [];
+                      return (
+                        <div
+                          key={rev.id}
+                          className="rounded-2xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-extrabold text-[#172B25]">
+                                {rev.productName}
+                              </span>
+                              {edited && (
+                                <span className="rounded-full bg-[#DBEAFE] px-2 py-0.5 text-[9.5px] font-bold text-[#1E3A8A]">
+                                  Edited
+                                </span>
+                              )}
+                            </div>
+                            <span className="inline-flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`h-3.5 w-3.5 ${
+                                    s <= Math.round(rev.rating)
+                                      ? 'fill-[#10A875] text-[#10A875]'
+                                      : 'fill-white text-[#CBE4D8]'
+                                  }`}
+                                />
+                              ))}
+                            </span>
                           </div>
-                        )}
-                        <p className="mt-1.5 text-[10.5px] font-semibold text-[#71817A]">
-                          {rev.authorName} · {formatDateTime(rev.createdAt)} ·{' '}
-                          <span className="text-[#087A55]">
-                            {rev.isApproved ? 'Approved' : 'Hidden'}
-                          </span>
-                        </p>
-                      </div>
-                    ))}
+                          {rev.comment && (
+                            <p className="mt-1.5 text-[12px] text-[#4A5C56]">{rev.comment}</p>
+                          )}
+                          {photos.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {photos.map((photo, idx) => (
+                                <button
+                                  key={`${rev.id}-${idx}`}
+                                  type="button"
+                                  onClick={() =>
+                                    setReviewLightbox({
+                                      photos,
+                                      index: idx,
+                                      caption: `${rev.authorName} · ${rev.productName}`,
+                                    })
+                                  }
+                                  className="h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-[#E1EAE5] bg-white focus:outline-none focus:ring-2 focus:ring-[#087A55]"
+                                  aria-label={`View review photo ${idx + 1}`}
+                                >
+                                  <img
+                                    src={photo}
+                                    alt="Review attachment"
+                                    className="h-full w-full object-cover"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          <p className="mt-1.5 text-[10.5px] font-semibold text-[#71817A]">
+                            {rev.authorName} · {formatDateTime(rev.createdAt)} ·{' '}
+                            <span className="text-[#087A55]">
+                              {rev.isApproved ? 'Approved' : 'Hidden'}
+                            </span>
+                          </p>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -2028,7 +2102,7 @@ export function AdminOrdersPage() {
 
             <div>
               <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
-                Address Line 1 *
+                House / Street Address *
               </label>
               <input
                 type="text"
@@ -2036,13 +2110,14 @@ export function AdminOrdersPage() {
                 onChange={(e) =>
                   setAddressDraft((p) => ({ ...p, addressLine1: e.target.value }))
                 }
+                placeholder="House No., Street, Village / Locality"
                 className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-semibold text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-[11px] font-bold text-[#172B25]">
-                Address Line 2 / Landmark (Optional)
+                Landmark / Area (Optional)
               </label>
               <input
                 type="text"
@@ -2050,6 +2125,7 @@ export function AdminOrdersPage() {
                 onChange={(e) =>
                   setAddressDraft((p) => ({ ...p, addressLine2: e.target.value }))
                 }
+                placeholder="Near temple, market, school, etc."
                 className="h-10 w-full rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 text-xs font-medium text-[#172B25] focus:border-[#087A55] focus:bg-white focus:outline-none"
               />
             </div>
@@ -2248,6 +2324,39 @@ export function AdminOrdersPage() {
             </div>
           )}
         </AdminConfirmDialog>
+
+        {/* Full-Screen Review Photo Lightbox inside Order Details */}
+        {reviewLightbox && (
+          <div
+            className="fixed inset-0 z-[220] flex flex-col items-center justify-center bg-[#0D1E18]/90 p-4 backdrop-blur-xs"
+            onClick={() => setReviewLightbox(null)}
+          >
+            <div
+              className="relative flex w-full max-w-2xl flex-col items-center gap-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex w-full items-center justify-between text-white">
+                <p className="truncate text-xs font-bold text-white/90">
+                  {reviewLightbox.caption} ({reviewLightbox.index + 1}/
+                  {reviewLightbox.photos.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReviewLightbox(null)}
+                  aria-label="Close photo viewer"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <img
+                src={reviewLightbox.photos[reviewLightbox.index]}
+                alt={reviewLightbox.caption}
+                className="max-h-[75vh] w-auto max-w-full rounded-2xl border border-white/20 object-contain shadow-2xl"
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

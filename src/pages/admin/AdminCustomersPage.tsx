@@ -27,7 +27,12 @@ import {
   normalizeOrderStatus,
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
-import type { DemoOrder, ProductReview, RegisteredCustomer } from '../../types';
+import type {
+  DemoOrder,
+  ProductReview,
+  RegisteredCustomer,
+  SavedAddress,
+} from '../../types';
 import {
   AdminConfirmDialog,
   AdminEmptyState,
@@ -39,6 +44,9 @@ type CustomerDetailTab = 'ORDERS' | 'ADDRESSES' | 'REVIEWS';
 
 interface ExtractedAddress {
   key: string;
+  label?: string;
+  isDefault?: boolean;
+  source: 'SAVED' | 'ORDER';
   fullName: string;
   phone: string;
   addressLine1: string;
@@ -62,6 +70,7 @@ export function AdminCustomersPage() {
   const [visibleCount, setVisibleCount] = useState(25);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<CustomerDetailTab>('ORDERS');
+  const [savedAddressesForSelected, setSavedAddressesForSelected] = useState<SavedAddress[]>([]);
   const [blockTarget, setBlockTarget] = useState<RegisteredCustomer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RegisteredCustomer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
@@ -75,6 +84,22 @@ export function AdminCustomersPage() {
 
   useEffect(() => {
     setDetailTab('ORDERS');
+    if (!selectedId) {
+      setSavedAddressesForSelected([]);
+      return;
+    }
+    let cancelled = false;
+    void services.community
+      .adminListCustomerAddresses(selectedId)
+      .then((list) => {
+        if (!cancelled) setSavedAddressesForSelected(list);
+      })
+      .catch(() => {
+        if (!cancelled) setSavedAddressesForSelected([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   useEffect(() => {
@@ -229,9 +254,29 @@ export function AdminCustomersPage() {
         : 0;
     const isBlocked = selectedCustomer.status === 'BLOCKED';
 
-    // Extract unique delivery addresses from customer's real orders
+    // Merge customer's saved addresses from customer_addresses + unique delivery addresses from real orders
     const uniqueAddresses: ExtractedAddress[] = [];
     const addrSeen = new Set<string>();
+    for (const saved of savedAddressesForSelected) {
+      const key = `${saved.addressLine1.trim().toLowerCase()}|${saved.pincode.trim()}|${saved.phone.trim()}`;
+      if (!addrSeen.has(key) && saved.addressLine1.trim()) {
+        addrSeen.add(key);
+        uniqueAddresses.push({
+          key: `saved-${saved.id}`,
+          label: saved.label || 'Saved',
+          isDefault: saved.isDefault,
+          source: 'SAVED',
+          fullName: saved.fullName,
+          phone: saved.phone,
+          addressLine1: saved.addressLine1,
+          addressLine2: [saved.area, saved.landmark].filter(Boolean).join(', ') || undefined,
+          city: saved.city,
+          state: saved.state,
+          pincode: saved.pincode,
+          lastUsedAt: saved.createdAt,
+        });
+      }
+    }
     for (const o of customerOrders) {
       const c = o.customer;
       const key = `${c.addressLine1.trim().toLowerCase()}|${c.pincode.trim()}|${c.phone.trim()}`;
@@ -239,6 +284,7 @@ export function AdminCustomersPage() {
         addrSeen.add(key);
         uniqueAddresses.push({
           key,
+          source: 'ORDER',
           fullName: c.fullName,
           phone: c.phone,
           addressLine1: c.addressLine1,
@@ -487,10 +533,17 @@ export function AdminCustomersPage() {
                     className="flex items-start gap-2.5 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] p-3 text-xs"
                   >
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#087A55]" />
-                    <div className="min-w-0">
-                      <p className="font-extrabold text-[#172B25]">
-                        {addr.fullName} · {addr.phone}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-extrabold text-[#172B25]">
+                          {addr.fullName} · {addr.phone}
+                        </p>
+                        {addr.source === 'SAVED' && (
+                          <span className="rounded-full bg-[#E8F7F0] px-2 py-0.5 text-[9.5px] font-extrabold text-[#075B43]">
+                            {addr.label || 'Saved'}{addr.isDefault ? ' · Default' : ''}
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-0.5 font-medium text-[#4A5C56]">
                         {addr.addressLine1}
                         {addr.addressLine2 ? `, ${addr.addressLine2}` : ''}, {addr.city},{' '}
@@ -498,7 +551,8 @@ export function AdminCustomersPage() {
                         <strong className="text-[#172B25]">{addr.pincode}</strong>
                       </p>
                       <p className="mt-1 text-[10.5px] font-semibold text-[#71817A]">
-                        {addr.zone ? `Zone: ${addr.zone} · ` : ''}Last used{' '}
+                        {addr.zone ? `Zone: ${addr.zone} · ` : ''}
+                        {addr.source === 'SAVED' ? 'Saved' : 'Used in order'}{' '}
                         {formatDateTime(addr.lastUsedAt)}
                       </p>
                     </div>

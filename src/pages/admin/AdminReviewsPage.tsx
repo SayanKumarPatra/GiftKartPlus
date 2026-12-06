@@ -67,6 +67,7 @@ export function AdminReviewsPage() {
   const { data: products } = useProducts({ includeInactive: true });
 
   const [search, setSearch] = useState('');
+  const [productFilter, setProductFilter] = useState<string>('ALL');
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('ALL');
   const [photoFilter, setPhotoFilter] = useState<PhotoFilter>('ALL');
   const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('ALL');
@@ -124,9 +125,22 @@ export function AdminReviewsPage() {
     return { total, approved, hidden, avg };
   }, [realReviews]);
 
+  const productFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of realReviews) {
+      if (r.productId && !map.has(r.productId)) {
+        map.set(r.productId, r.productName || 'Product');
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [realReviews]);
+
   const filteredReviews = useMemo(() => {
     const q = search.trim().toLowerCase();
     return realReviews.filter((rev) => {
+      if (productFilter !== 'ALL' && rev.productId !== productFilter) {
+        return false;
+      }
       if (ratingFilter !== 'ALL' && Math.round(rev.rating) !== ratingFilter) {
         return false;
       }
@@ -145,7 +159,7 @@ export function AdminReviewsPage() {
         (rev.customerEmail || '').toLowerCase().includes(q)
       );
     });
-  }, [realReviews, ratingFilter, photoFilter, visibilityFilter, search]);
+  }, [realReviews, productFilter, ratingFilter, photoFilter, visibilityFilter, search]);
 
   async function handleToggleVisibility(review: ProductReview) {
     setBusyId(review.id);
@@ -263,16 +277,33 @@ export function AdminReviewsPage() {
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by product, customer name, order ID, or comment..."
-          className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
-        />
+      {/* Search & Product Filter Row */}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#087A55]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by product, customer name, order ID, or comment..."
+            className="h-11 w-full rounded-2xl border border-[#E1EAE5] bg-white pl-10 pr-4 text-xs font-semibold text-[#172B25] placeholder:text-[#71817A] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none"
+          />
+        </div>
+        {productFilterOptions.length > 0 && (
+          <select
+            aria-label="Filter reviews by product"
+            value={productFilter}
+            onChange={(e) => setProductFilter(e.target.value)}
+            className="h-11 shrink-0 rounded-2xl border border-[#E1EAE5] bg-white px-3.5 text-xs font-bold text-[#172B25] shadow-[0_6px_16px_-14px_rgba(8,122,85,0.2)] focus:border-[#087A55] focus:outline-none sm:max-w-[230px]"
+          >
+            <option value="ALL">All Products ({productFilterOptions.length})</option>
+            {productFilterOptions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Rating, Photo & Visibility Filter Strips */}

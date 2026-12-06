@@ -29,7 +29,7 @@ const SIDEBAR_ITEMS = [
   { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
   { to: '/admin/orders', label: 'Orders', Icon: ShoppingBag, end: false },
   { to: '/admin/products', label: 'Products', Icon: Package, end: false },
-  { to: '/admin/reviews', label: 'Reviews', Icon: Star, end: false },
+  { to: '/admin/reviews', label: 'Customer Reviews', Icon: Star, end: false },
   { to: '/admin/customers', label: 'Customers', Icon: Users, end: false },
   { to: '/admin/categories', label: 'Categories', Icon: Layers, end: false },
   { to: '/admin/banners', label: 'Banners & 3D Hero', Icon: ImageIcon, end: false },
@@ -120,6 +120,7 @@ export function AdminLayout() {
     (o) => o.shippingDetails?.addressChangeRequest?.status === 'PENDING'
   ).length;
 
+  const realReviewsCount = reviews.filter((r) => !r.isSampleData).length;
   const totalAlerts = pendingOrdersCount + pendingAddressReqs;
   const adminInitial = (adminSession?.displayName?.trim()?.[0] || 'A').toUpperCase();
 
@@ -166,9 +167,9 @@ export function AdminLayout() {
                   {pendingOrdersCount}
                 </span>
               )}
-              {to === '/admin/reviews' && reviews.length > 0 && (
+              {to === '/admin/reviews' && realReviewsCount > 0 && (
                 <span className="rounded-full bg-[#E8F7F0] px-1.5 py-0.5 text-[10px] font-extrabold text-[#087A55]">
-                  {reviews.length}
+                  {realReviewsCount}
                 </span>
               )}
             </NavLink>
