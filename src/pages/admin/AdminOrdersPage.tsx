@@ -13,6 +13,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Eye,
   FileDown,
   Gift,
   Info,
@@ -37,6 +38,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import {
   useOrders,
   useProductReviews,
@@ -50,8 +52,8 @@ import {
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
 import {
+  canAdminAccessOrderInvoice,
   downloadOrderReceiptPdf,
-  isOrderReceiptAvailable,
   printOrderReceipt,
   resolveOrderReceipt,
 } from '../../utils/orderReceiptPdf';
@@ -573,6 +575,8 @@ function resolveTabFromQuery(statusParam: string | null): OrderFilterTab | null 
 export function AdminOrdersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { adminSession } = useAuth();
+  const isAuthorizedAdmin = Boolean(adminSession);
   const {
     data: orders,
     isLoading: ordersLoading,
@@ -985,10 +989,21 @@ export function AdminOrdersPage() {
     }
   }
 
-  async function handleDownloadReceivedCopy() {
-    if (!selectedOrder || !isOrderReceiptAvailable(selectedOrder)) {
+  function handleOpenInvoicePreview() {
+    if (!selectedOrder || !canAdminAccessOrderInvoice(selectedOrder, isAuthorizedAdmin)) {
       showNotice(
-        'Official Order Invoice unlocks only after the order is marked Delivered.',
+        'Only authorized administrators can preview order invoices.',
+        'error'
+      );
+      return;
+    }
+    setReceiptPreviewOpen(true);
+  }
+
+  async function handleDownloadReceivedCopy() {
+    if (!selectedOrder || !canAdminAccessOrderInvoice(selectedOrder, isAuthorizedAdmin)) {
+      showNotice(
+        'Only authorized administrators can download order invoices.',
         'error'
       );
       return;
@@ -1008,15 +1023,22 @@ export function AdminOrdersPage() {
     }
   }
 
-  function handlePrintReceivedCopy() {
-    if (!selectedOrder || !isOrderReceiptAvailable(selectedOrder)) {
+  async function handlePrintReceivedCopy() {
+    if (!selectedOrder || !canAdminAccessOrderInvoice(selectedOrder, isAuthorizedAdmin)) {
       showNotice(
-        'Official Order Receipt can be printed only after the order is Delivered.',
+        'Only authorized administrators can print order invoices.',
         'error'
       );
       return;
     }
-    printOrderReceipt(selectedOrder, storeSettings);
+    try {
+      await printOrderReceipt(selectedOrder, storeSettings);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Unable to print Official Order Receipt.',
+        'error'
+      );
+    }
   }
 
   function handleOpenCustomerProfile() {
@@ -1084,7 +1106,10 @@ export function AdminOrdersPage() {
     const canonicalStatus = normalizeOrderStatus(selectedOrder.fulfillmentStatus);
     const canonicalPayment = normalizePaymentStatus(selectedOrder);
     const isAlreadyPaid = canonicalPayment === 'Paid';
-    const receiptAvailable = isOrderReceiptAvailable(selectedOrder);
+    const adminInvoiceAllowed = canAdminAccessOrderInvoice(
+      selectedOrder,
+      isAuthorizedAdmin
+    );
     const canEditAddress = !ADDRESS_LOCKED_STATUSES.has(canonicalStatus);
     const allowedTransitions = getAllowedStatusTransitions(canonicalStatus);
     const statusRestrictionNote = getStatusRestrictionNote(canonicalStatus);
@@ -1968,32 +1993,31 @@ export function AdminOrdersPage() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              disabled={!receiptAvailable || generatingPdf}
+              disabled={!adminInvoiceAllowed}
+              onClick={handleOpenInvoicePreview}
+              title="Preview Official Invoice"
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#CBEAD9] bg-[#E8F7F0] px-3.5 text-[12.5px] font-extrabold text-[#087A55] transition-colors hover:border-[#087A55] hover:bg-[#087A55] hover:text-white disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
+            >
+              <Eye className="h-4 w-4" />
+              <span>Preview Invoice</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!adminInvoiceAllowed || generatingPdf}
               onClick={() => void handleDownloadReceivedCopy()}
-              title={
-                receiptAvailable
-                  ? 'Download Official Invoice PDF'
-                  : 'Invoice unlocks once order is Delivered'
-              }
+              title="Download Official Invoice PDF"
               className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#087A55] bg-white px-4 text-[12.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
             >
-              {receiptAvailable ? (
-                <FileDown className="h-4 w-4" />
-              ) : (
-                <Lock className="h-4 w-4" />
-              )}
+              <FileDown className="h-4 w-4" />
               <span>{generatingPdf ? 'Preparing PDF...' : 'Download Invoice'}</span>
             </button>
 
             <button
               type="button"
-              disabled={!receiptAvailable}
-              onClick={handlePrintReceivedCopy}
-              title={
-                receiptAvailable
-                  ? 'Print Official Order Receipt'
-                  : 'Print unlocks once order is Delivered'
-              }
+              disabled={!adminInvoiceAllowed}
+              onClick={() => void handlePrintReceivedCopy()}
+              title="Print Official Order Receipt"
               className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#087A55] bg-white px-4 text-[12.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
             >
               <Printer className="h-4 w-4" />
@@ -2070,21 +2094,28 @@ export function AdminOrdersPage() {
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={!receiptAvailable || generatingPdf}
+                  disabled={!adminInvoiceAllowed}
+                  onClick={handleOpenInvoicePreview}
+                  aria-label="Preview Official Invoice"
+                  title="Preview Invoice"
+                  className="inline-flex h-8.5 cursor-pointer items-center gap-1 rounded-xl border border-[#CBEAD9] bg-[#E8F7F0] px-2.5 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#087A55] hover:text-white disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Preview</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!adminInvoiceAllowed || generatingPdf}
                   onClick={() => void handleDownloadReceivedCopy()}
                   className="inline-flex h-8.5 cursor-pointer items-center gap-1 rounded-xl border border-[#087A55] bg-white px-2.5 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
                 >
-                  {receiptAvailable ? (
-                    <FileDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <Lock className="h-3.5 w-3.5" />
-                  )}
+                  <FileDown className="h-3.5 w-3.5" />
                   <span>{generatingPdf ? '...' : 'Invoice'}</span>
                 </button>
                 <button
                   type="button"
-                  disabled={!receiptAvailable}
-                  onClick={handlePrintReceivedCopy}
+                  disabled={!adminInvoiceAllowed}
+                  onClick={() => void handlePrintReceivedCopy()}
                   className="inline-flex h-8.5 cursor-pointer items-center gap-1 rounded-xl border border-[#087A55] bg-white px-2.5 text-[11.5px] font-extrabold text-[#087A55] transition-colors hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:border-[#E1EAE5] disabled:bg-[#F5F8F7] disabled:text-[#9CA9A3]"
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -2401,10 +2432,11 @@ export function AdminOrdersPage() {
           </div>
         </AdminConfirmDialog>
 
-        {/* Official Order Receipt Preview & Download Modal */}
+        {/* Official Order Receipt Preview & Download Modal (Admin Full Access) */}
         <OrderReceiptModal
-          order={receiptPreviewOpen && receiptAvailable ? selectedOrder : null}
+          order={receiptPreviewOpen && adminInvoiceAllowed ? selectedOrder : null}
           storeSettings={storeSettings}
+          accessRole="admin"
           showPrintButton
           onClose={() => setReceiptPreviewOpen(false)}
           onDownloadComplete={() => {

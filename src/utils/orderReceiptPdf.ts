@@ -86,11 +86,23 @@ export async function generateGoogleReviewQrDataUrl(): Promise<string> {
 
 /**
  * Returns true ONLY when the order's Delivery Status is Delivered / Delivery Completed.
- * Used as the strict customer eligibility gate across desktop storefront & receipt views.
+ * Used as the strict customer eligibility gate across storefront & receipt views.
  */
 export function isOrderReceiptAvailable(order?: DemoOrder | null): boolean {
   if (!order) return false;
   return normalizeOrderStatus(order.fulfillmentStatus) === 'Delivered';
+}
+
+/**
+ * Separate Admin-only permission gate: allows an authenticated Admin to preview,
+ * download, and print any order's invoice regardless of current order status.
+ * Customers must NEVER pass isAuthenticatedAdmin=true.
+ */
+export function canAdminAccessOrderInvoice(
+  order?: DemoOrder | null,
+  isAuthenticatedAdmin = false
+): boolean {
+  return Boolean(order && isAuthenticatedAdmin);
 }
 
 /**
@@ -1315,8 +1327,14 @@ export async function downloadOrderReceiptPdf(
  */
 export async function printOrderReceipt(
   order: DemoOrder,
-  storeSettings?: StoreSettings | null
+  storeSettings?: StoreSettings | null,
+  options?: { requireDelivered?: boolean }
 ): Promise<void> {
+  if (options?.requireDelivered && !isOrderReceiptAvailable(order)) {
+    throw new Error(
+      'Invoice printing is only available after your order has been delivered.'
+    );
+  }
   const storeInfo = resolveReceiptStoreInfo(storeSettings);
   const receipt = resolveOrderReceipt(order);
   const orderDateLabel = formatReceiptDateTime(order.createdAt);

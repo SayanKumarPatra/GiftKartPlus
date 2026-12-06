@@ -3,9 +3,11 @@ import { Download, FileText, Loader2, Printer, X } from 'lucide-react';
 import type { DemoOrder, StoreSettings } from '../../types';
 import {
   buildCleanDeliveryAddress,
+  canAdminAccessOrderInvoice,
   downloadOrderReceiptPdf,
   formatReceiptDateTime,
   generateGoogleReviewQrDataUrl,
+  isOrderReceiptAvailable,
   OFFICIAL_RECEIPT_ADDRESS,
   OFFICIAL_RECEIPT_EMAIL,
   OFFICIAL_RECEIPT_PHONE,
@@ -16,12 +18,15 @@ import {
 } from '../../utils/orderReceiptPdf';
 import { normalizeOfficialContactFields } from '../../utils/storefrontHelpers';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface OrderReceiptModalProps {
   order: DemoOrder | null;
   storeSettings?: StoreSettings | null;
   onClose: () => void;
   showPrintButton?: boolean;
+  /** Strictly separates Admin full-status invoice access from Customer Delivered-only access. */
+  accessRole?: 'customer' | 'admin';
   onDownloadComplete?: () => void;
 }
 
@@ -49,9 +54,11 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   storeSettings,
   onClose,
   showPrintButton = false,
+  accessRole = 'customer',
   onDownloadComplete,
 }) => {
   const { t } = useLanguage();
+  const { adminSession } = useAuth();
   const [downloading, setDownloading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -70,7 +77,13 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     };
   }, []);
 
-  if (!order) return null;
+  const isAuthorizedAdminAccess =
+    accessRole === 'admin' &&
+    canAdminAccessOrderInvoice(order, Boolean(adminSession));
+  const isAccessPermitted =
+    isAuthorizedAdminAccess || isOrderReceiptAvailable(order);
+
+  if (!order || !isAccessPermitted) return null;
 
   const receipt = resolveOrderReceipt(order);
   const resolvedContact = normalizeOfficialContactFields({
@@ -94,7 +107,9 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     if (downloading) return;
     setDownloading(true);
     try {
-      await downloadOrderReceiptPdf(order, storeSettings);
+      await downloadOrderReceiptPdf(order, storeSettings, {
+        requireDelivered: !isAuthorizedAdminAccess,
+      });
       onDownloadComplete?.();
     } finally {
       setDownloading(false);
@@ -105,7 +120,9 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     if (printing) return;
     setPrinting(true);
     try {
-      await printOrderReceipt(order, storeSettings);
+      await printOrderReceipt(order, storeSettings, {
+        requireDelivered: !isAuthorizedAdminAccess,
+      });
     } finally {
       setPrinting(false);
     }
