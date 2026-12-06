@@ -122,6 +122,8 @@ const MANUAL_STATUS_OPTIONS: CanonicalOrderStatus[] = [
 function getAllowedStatusTransitions(
   currentStatus: CanonicalOrderStatus
 ): Set<CanonicalOrderStatus> {
+  // Strict Role Separation: Admin Panel can manage pre-delivery workflow only.
+  // Delivery completion ('Delivered') is exclusively restricted to /Delivery Portal.
   switch (currentStatus) {
     case 'Delivered':
     case 'Cancelled':
@@ -129,14 +131,14 @@ function getAllowedStatusTransitions(
     case 'Delivery Failed':
       return new Set();
     case 'New Order':
-      return new Set(['Processing', 'Shipped', 'Delivered', 'Cancelled']);
+      return new Set(['Processing', 'Shipped', 'Cancelled']);
     case 'Processing':
     case 'Packed':
-      return new Set(['Shipped', 'Delivered', 'Cancelled']);
+      return new Set(['Shipped', 'Cancelled']);
     case 'Shipped':
     case 'In Transit':
     case 'Out for Delivery':
-      return new Set(['Delivered', 'Cancelled']);
+      return new Set(['Cancelled']);
     default:
       return new Set();
   }
@@ -931,6 +933,14 @@ export function AdminOrdersPage() {
 
     const currentCanonical = normalizeOrderStatus(selectedOrder.fulfillmentStatus);
     const allowed = getAllowedStatusTransitions(currentCanonical);
+    if (nextStatus === 'Delivered') {
+      setConfirmStatusOpen(false);
+      showNotice(
+        'Delivery completion and confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.',
+        'error'
+      );
+      return;
+    }
     if (nextStatus === currentCanonical || !allowed.has(nextStatus)) {
       setConfirmStatusOpen(false);
       showNotice('This status transition is not permitted for the current order.', 'error');
@@ -950,10 +960,6 @@ export function AdminOrdersPage() {
         }
         if (shippingForm.shippedDate?.trim()) {
           payloadShipping.shippedDate = shippingForm.shippedDate.trim();
-        }
-      } else if (nextStatus === 'Delivered') {
-        if (shippingForm.deliveryConfirmation?.trim()) {
-          payloadShipping.deliveryConfirmation = shippingForm.deliveryConfirmation.trim();
         }
       } else if (nextStatus === 'Cancelled') {
         if (shippingForm.exceptionReason?.trim()) {
@@ -1285,15 +1291,20 @@ export function AdminOrdersPage() {
         {/* 4 Manual Status Radio Pills */}
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {MANUAL_STATUS_OPTIONS.map((option) => {
-            const isSelected = nextStatus === option;
+            const isDeliveredOption = option === 'Delivered';
+            const isSelected = !isDeliveredOption && nextStatus === option;
             const isSavedCurrent = canonicalStatus === option;
-            const isAllowedTarget = allowedTransitions.has(option);
-            const canClick = !savingStatus && (isAllowedTarget || isSavedCurrent);
+            const isAllowedTarget = !isDeliveredOption && allowedTransitions.has(option);
+            const canClick =
+              !isDeliveredOption && !savingStatus && (isAllowedTarget || isSavedCurrent);
             const isCancelledOption = option === 'Cancelled';
 
             let pillClasses =
               'border-[#E1EAE5] bg-white text-[#172B25] hover:border-[#087A55]/50 hover:bg-[#F5F8F7]';
-            if (isCancelledOption) {
+            if (isDeliveredOption) {
+              pillClasses =
+                'border-[#D5DDD9] bg-[#EEF2F0] text-[#83918B] shadow-none';
+            } else if (isCancelledOption) {
               pillClasses = isSelected
                 ? 'border-[#BA1A1A] bg-[#BA1A1A] text-white shadow-[0_6px_14px_-8px_rgba(186,26,26,0.65)]'
                 : 'border-[#FECACA] bg-[#FEF2F2] text-[#BA1A1A] hover:border-[#BA1A1A]';
@@ -1307,38 +1318,63 @@ export function AdminOrdersPage() {
                 key={option}
                 type="button"
                 role="radio"
-                aria-checked={isSelected}
-                disabled={!canClick}
+                aria-checked={isDeliveredOption ? isSavedCurrent : isSelected}
+                aria-disabled={isDeliveredOption || !canClick}
+                disabled={isDeliveredOption || !canClick}
+                title={
+                  isDeliveredOption
+                    ? isSavedCurrent
+                      ? 'Delivered via /Delivery Portal — read-only in Admin Panel'
+                      : 'Disabled in Admin Panel — Only authorized Delivery Partners can confirm delivery via /Delivery'
+                    : undefined
+                }
                 onClick={() => {
-                  if (!canClick) return;
+                  if (isDeliveredOption || !canClick) return;
                   setNextStatus(option);
                 }}
                 className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl border px-2.5 py-2 text-[12.5px] font-bold transition-all ${pillClasses} ${
-                  canClick ? 'cursor-pointer active:scale-[0.98]' : 'cursor-not-allowed opacity-45'
+                  isDeliveredOption
+                    ? 'cursor-not-allowed select-none opacity-80'
+                    : canClick
+                    ? 'cursor-pointer active:scale-[0.98]'
+                    : 'cursor-not-allowed opacity-45'
                 }`}
               >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
-                    isSelected
-                      ? 'border-white'
-                      : isCancelledOption
-                      ? 'border-[#BA1A1A]'
-                      : 'border-[#71817A]'
-                  }`}
-                >
-                  {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
-                </span>
+                {isDeliveredOption ? (
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-[#83918B]" />
+                ) : (
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                      isSelected
+                        ? 'border-white'
+                        : isCancelledOption
+                        ? 'border-[#BA1A1A]'
+                        : 'border-[#71817A]'
+                    }`}
+                  >
+                    {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
+                  </span>
+                )}
                 <span className="truncate">{option}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Restriction Notice for Finalized Orders (Delivered / Cancelled / Returned) */}
-        {statusRestrictionNote && (
+        {/* Restriction Notice for Finalized Orders or Delivery Portal Exclusivity */}
+        {statusRestrictionNote ? (
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] px-3 py-2 text-[11.5px] font-medium text-[#4A5C56]">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#087A55]" />
             <span>{statusRestrictionNote}</span>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#DCE3DF] bg-[#F1F4F2] px-3 py-2 text-[11.5px] font-medium text-[#5E6E68]">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C8B85]" />
+            <span>
+              Delivery completion &amp; payment confirmation are disabled in Admin Panel. Only
+              authorized Delivery Partners can confirm delivery via{' '}
+              <span className="font-bold text-[#4A5C56]">/Delivery</span>.
+            </span>
           </div>
         )}
 
@@ -1799,6 +1835,14 @@ export function AdminOrdersPage() {
             </dd>
           </div>
         </dl>
+
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#DCE3DF] bg-[#F1F4F2] px-3 py-2 text-[11px] font-medium text-[#5E6E68]">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C8B85]" />
+          <span>
+            Payment collection &amp; confirmation are restricted to authorized Delivery Partners via{' '}
+            <span className="font-bold text-[#4A5C56]">/Delivery</span> (read-only in Admin Panel).
+          </span>
+        </div>
       </section>
     );
 

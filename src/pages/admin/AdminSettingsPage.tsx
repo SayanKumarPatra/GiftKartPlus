@@ -25,6 +25,7 @@ import {
   type DeliveryPortalAdminConfig,
 } from '../../services/deliveryPortalService';
 import deliveryPortalMigrationSql from '../../../supabase/migrations/006_delivery_portal_rpc.sql?raw';
+import deliveryExclusivityMigrationSql from '../../../supabase/migrations/007_enforce_delivery_portal_exclusivity.sql?raw';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import { BRAND_ASSETS } from '../../config/appConfig';
 import { services } from '../../services/registry';
@@ -491,7 +492,9 @@ export function AdminSettingsPage() {
                           type="button"
                           onClick={() => {
                             if (navigator.clipboard) {
-                              void navigator.clipboard.writeText(deliveryPortalMigrationSql);
+                              void navigator.clipboard.writeText(
+                                `${deliveryPortalMigrationSql}\n\n${deliveryExclusivityMigrationSql}`
+                              );
                             }
                             setCopiedSql(true);
                             showNotice('Supabase Delivery Portal SQL copied to clipboard!');

@@ -1810,6 +1810,71 @@ async function startServer(): Promise<void> {
         settingsObj.supportPhone = DEFAULT_STORE_SETTINGS.supportPhone;
       }
     }
+    if (collection === 'orders' && Array.isArray(sanitized)) {
+      const existingById = new Map<string, Record<string, unknown>>();
+      for (const existingOrder of storeDb.orders) {
+        const oid = String(existingOrder.id || '');
+        if (oid) existingById.set(oid, existingOrder);
+      }
+
+      for (const entry of sanitized) {
+        if (!entry || typeof entry !== 'object') continue;
+        const nextOrder = entry as Record<string, unknown>;
+        const oid = String(nextOrder.id || '');
+        const prevOrder = oid ? existingById.get(oid) : undefined;
+        const prevStatus = String(prevOrder?.fulfillmentStatus || '').trim().toLowerCase();
+        const nextStatus = String(nextOrder.fulfillmentStatus || '').trim().toLowerCase();
+
+        if (
+          (nextStatus === 'delivered' || nextStatus === 'completed') &&
+          nextStatus !== prevStatus
+        ) {
+          res.status(403).json({
+            code: 'DELIVERY_PORTAL_ONLY',
+            error:
+              'Delivery completion and confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.',
+          });
+          return;
+        }
+
+        if (prevOrder) {
+          const prevShip =
+            prevOrder.shippingDetails && typeof prevOrder.shippingDetails === 'object'
+              ? (prevOrder.shippingDetails as Record<string, unknown>)
+              : {};
+          const nextShip =
+            nextOrder.shippingDetails && typeof nextOrder.shippingDetails === 'object'
+              ? (nextOrder.shippingDetails as Record<string, unknown>)
+              : {};
+
+          if (
+            String(nextShip.deliveredAt || '') !== String(prevShip.deliveredAt || '') ||
+            String(nextShip.deliveryConfirmation || '') !==
+              String(prevShip.deliveryConfirmation || '')
+          ) {
+            res.status(403).json({
+              code: 'DELIVERY_PORTAL_ONLY',
+              error:
+                'Delivery confirmation details can only be recorded by authorized Delivery Partners via /Delivery.',
+            });
+            return;
+          }
+
+          const prevPayStatus = String(prevOrder.paymentStatus || '').trim().toUpperCase();
+          const nextPayStatus = String(nextOrder.paymentStatus || '').trim().toUpperCase();
+          const prevPayDetails = JSON.stringify(prevOrder.paymentDetails ?? null);
+          const nextPayDetails = JSON.stringify(nextOrder.paymentDetails ?? null);
+          if (nextPayStatus !== prevPayStatus || nextPayDetails !== prevPayDetails) {
+            res.status(403).json({
+              code: 'DELIVERY_PORTAL_ONLY',
+              error:
+                'Payment collection and payment confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.',
+            });
+            return;
+          }
+        }
+      }
+    }
     (storeDb as unknown as Record<string, unknown>)[collection] = sanitized;
     commitStoreChange([meta.topic]);
 
@@ -1856,6 +1921,16 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    // Strict Role Separation: Admin Panel cannot mark orders Delivered / Completed
+    if (status === 'Delivered' || status.toLowerCase() === 'completed') {
+      res.status(403).json({
+        code: 'DELIVERY_PORTAL_ONLY',
+        error:
+          'Delivery completion and confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.',
+      });
+      return;
+    }
+
     const idx = storeDb.orders.findIndex((o) => String(o.id || '') === orderId);
     if (idx < 0) {
       res.status(404).json({ error: 'Order not found.' });
@@ -1893,8 +1968,6 @@ async function startServer(): Promise<void> {
       'expectedDeliveryDate',
       'outForDeliveryDate',
       'deliveryRemarks',
-      'deliveredAt',
-      'deliveryConfirmation',
       'exceptionReason',
     ];
     for (const key of shippingKeys) {
@@ -2082,239 +2155,12 @@ async function startServer(): Promise<void> {
     });
   });
 
-  const ALLOWED_PAYMENT_STATUSES = new Set([
-    'Unpaid',
-    'Payment Collected',
-    'Paid',
-    'Refunded',
-  ]);
-
-  app.post('/api/admin/orders/:orderId/payment', requireAdminAuth, (req: AuthedRequest, res) => {
-    const orderId = String(req.params.orderId || '');
-    const body = sanitizeDeepStrings(req.body) as Record<string, unknown>;
-    const nextPaymentStatus = String(body?.status || '').trim();
-
-    if (!ALLOWED_PAYMENT_STATUSES.has(nextPaymentStatus)) {
-      res.status(400).json({ error: `Invalid payment status: "${nextPaymentStatus}".` });
-      return;
-    }
-
-    const idx = storeDb.orders.findIndex((o) => String(o.id || '') === orderId);
-    if (idx < 0) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
-    }
-
-    const target = storeDb.orders[idx];
-    const existingPaymentDetails =
-      target.paymentDetails && typeof target.paymentDetails === 'object'
-        ? (target.paymentDetails as Record<string, unknown>)
-        : {};
-    const currentCanonicalPayment =
-      String(existingPaymentDetails.status || '') ||
-      (target.paymentStatus === 'PAID' || target.paymentStatus === 'SUCCESS'
-        ? 'Paid'
-        : target.paymentStatus === 'PAYMENT_COLLECTED'
-        ? 'Payment Collected'
-        : target.paymentStatus === 'REFUNDED'
-        ? 'Refunded'
-        : 'Unpaid');
-
-    // Strictly prevent duplicate Paid confirmation
-    if (currentCanonicalPayment === 'Paid' && nextPaymentStatus === 'Paid') {
-      res.status(409).json({
-        error: 'Payment has already been confirmed as Paid for this order. Duplicate confirmation is blocked.',
-      });
-      return;
-    }
-
-    const adminName = req.adminPayload?.displayName || 'GiftKart Admin';
-    const adminEmail = req.adminPayload?.email || AUTHORIZED_ADMIN_EMAIL;
-    const now = new Date().toISOString();
-    const orderTotal = Number(target.grandTotalInr) || 0;
-    const parsedCollected =
-      body?.collectedAmountInr !== undefined && body?.collectedAmountInr !== ''
-        ? Math.max(0, Number(body.collectedAmountInr) || 0)
-        : nextPaymentStatus === 'Unpaid'
-        ? 0
-        : orderTotal;
-
-    const rawCollectionDate = String(body?.collectionDate || '').trim();
-    const collectionDate =
-      rawCollectionDate && !Number.isNaN(Date.parse(rawCollectionDate))
-        ? new Date(rawCollectionDate).toISOString()
-        : nextPaymentStatus === 'Unpaid'
-        ? undefined
-        : now;
-    const note = String(body?.note || '').trim();
-
-    const legacyPaymentStatus =
-      nextPaymentStatus === 'Paid'
-        ? 'PAID'
-        : nextPaymentStatus === 'Payment Collected'
-        ? 'PAYMENT_COLLECTED'
-        : nextPaymentStatus === 'Refunded'
-        ? 'REFUNDED'
-        : 'UNPAID';
-
-    const nextPaymentDetails = {
-      status: nextPaymentStatus,
-      collectedAmountInr: parsedCollected,
-      collectionDate,
-      confirmedByAdminName: adminName,
-      confirmedByAdminEmail: adminEmail,
-      confirmedAt: now,
-      note: note || undefined,
-    };
-
-    const existingPaymentHistory = Array.isArray(target.paymentHistory) ? target.paymentHistory : [];
-    const paymentHistoryEntry = {
-      id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      status: nextPaymentStatus,
-      amountInr: parsedCollected,
-      timestamp: now,
-      collectionDate,
-      adminName,
-      adminEmail,
-      note:
-        note ||
-        (nextPaymentStatus === 'Paid'
-          ? `COD payment of ₹${Math.round(parsedCollected).toLocaleString('en-IN')} confirmed by ${adminName}.`
-          : `Payment status updated to ${nextPaymentStatus}.`),
-    };
-
-    const existingNotifications = Array.isArray(target.notifications)
-      ? (target.notifications as Record<string, unknown>[])
-      : [];
-    const paymentEventKey = 'PAYMENT:Paid';
-    const alreadySentPaidNotif = existingNotifications.some(
-      (n) => String(n.eventKey || '') === paymentEventKey
-    );
-
-    const cust = (target.customer || {}) as Record<string, unknown>;
-    const orderNumber = String(target.orderNumber || '');
-    const paymentNotification =
-      nextPaymentStatus === 'Paid' && !alreadySentPaidNotif
-        ? {
-            id: `notif-${Date.now()}-pay`,
-            orderId,
-            orderNumber,
-            customerAccountId: target.customerAccountId,
-            customerEmail: String(cust.email || '').trim().toLowerCase(),
-            eventKey: paymentEventKey,
-            status: 'Payment Confirmed',
-            title: `Order ${orderNumber} • Payment Successful`,
-            message: `Payment of ₹${Math.round(parsedCollected).toLocaleString('en-IN')} has been confirmed for order ${orderNumber}. Thank you for shopping with GiftKart!`,
-            sentAt: now,
-            deliveryStatus: 'DELIVERED_TO_APP',
-            triggeredBy: 'Admin',
-            adminName,
-          }
-        : null;
-
-    const existingHistory = Array.isArray(target.statusHistory) ? target.statusHistory : [];
-    const nextHistory = [
-      ...existingHistory,
-      {
-        id: `hist-${Date.now()}-pay`,
-        type: 'PAYMENT_UPDATE',
-        status: target.fulfillmentStatus || 'New Order',
-        timestamp: now,
-        note: paymentHistoryEntry.note,
-        updatedBy: 'Admin',
-        adminName,
-        adminEmail,
-        metadataSummary: `Payment: ${nextPaymentStatus} • Collected ₹${Math.round(parsedCollected).toLocaleString('en-IN')}`,
-      },
-      ...(paymentNotification
-        ? [
-            {
-              id: `hist-${Date.now()}-pay-nf`,
-              type: 'NOTIFICATION_SENT',
-              status: target.fulfillmentStatus || 'New Order',
-              timestamp: now,
-              note: paymentNotification.message,
-              updatedBy: 'System',
-              adminName,
-              metadataSummary: 'Automatic payment confirmation sent to Customer App',
-            },
-          ]
-        : []),
-    ];
-
-    const existingReceiptForPay =
-      target.receipt && typeof target.receipt === 'object'
-        ? (target.receipt as Record<string, unknown>)
-        : null;
-    const isOrderDelivered =
-      String(target.fulfillmentStatus || '') === 'Delivered' ||
-      String(target.fulfillmentStatus || '') === 'Completed';
-    const existingShipForPay =
-      target.shippingDetails && typeof target.shippingDetails === 'object'
-        ? (target.shippingDetails as Record<string, unknown>)
-        : {};
-    const syncedReceipt =
-      existingReceiptForPay || isOrderDelivered
-        ? {
-            receiptNumber:
-              String(existingReceiptForPay?.receiptNumber || '').trim() ||
-              `RCP-${orderNumber.toUpperCase()}`,
-            orderId,
-            orderNumber,
-            issuedAt: String(existingReceiptForPay?.issuedAt || '').trim() || now,
-            deliveredAt:
-              String(
-                existingReceiptForPay?.deliveredAt ||
-                  existingShipForPay.deliveredAt ||
-                  target.updatedAt ||
-                  now
-              ),
-            deliveryStatus: 'Delivered',
-            paymentMethod: String(target.paymentMethod || 'Cash on Delivery (COD)'),
-            paymentStatus: nextPaymentStatus,
-            grandTotalInr: Math.max(0, orderTotal),
-            paidAmountInr: nextPaymentStatus === 'Unpaid' ? 0 : Math.max(0, parsedCollected),
-          }
-        : target.receipt;
-
-    const updatedOrder = {
-      ...target,
-      paymentStatus: legacyPaymentStatus,
-      paymentDetails: nextPaymentDetails,
-      receipt: syncedReceipt,
-      paymentHistory: [paymentHistoryEntry, ...existingPaymentHistory],
-      notifications: paymentNotification
-        ? [paymentNotification, ...existingNotifications]
-        : existingNotifications,
-      statusHistory: nextHistory,
-      updatedAt: now,
-    };
-
-    storeDb.orders[idx] = updatedOrder;
-    appendAdminLog(`Payment ${nextPaymentStatus} (₹${Math.round(parsedCollected)})`, orderNumber);
-    commitStoreChange(['orders', 'activity']);
-
-    if (paymentNotification) {
-      void dispatchWebPushAlert(
-        {
-          id: paymentNotification.id,
-          title: paymentNotification.title,
-          body: paymentNotification.message,
-          url: `/order/${encodeURIComponent(orderNumber)}`,
-          tag: `order-payment-${orderNumber}`,
-          customerAccountId:
-            typeof paymentNotification.customerAccountId === 'string'
-              ? paymentNotification.customerAccountId
-              : undefined,
-          customerEmail: paymentNotification.customerEmail,
-        },
-        true
-      );
-    }
-
-    res.json({
-      order: updatedOrder,
-      notificationSent: Boolean(paymentNotification),
+  app.post('/api/admin/orders/:orderId/payment', requireAdminAuth, (_req: AuthedRequest, res) => {
+    // Strict Role Separation: Admin Panel cannot collect or confirm order payments
+    res.status(403).json({
+      code: 'DELIVERY_PORTAL_ONLY',
+      error:
+        'Payment collection and payment confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.',
     });
   });
 

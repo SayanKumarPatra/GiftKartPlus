@@ -522,6 +522,9 @@ BEGIN
     'paidAmountInr', CASE WHEN v_next_pay_canonical = 'Paid' THEN v_collected_amt ELSE 0 END
   );
 
+  -- Authorize ONLY this transaction for Delivery & Payment mutation
+  PERFORM set_config('giftkart.delivery_portal_tx', 'authorized', TRUE);
+
   UPDATE public.orders
   SET fulfillment_status = 'Delivered',
       payment_status = v_next_pay_legacy,

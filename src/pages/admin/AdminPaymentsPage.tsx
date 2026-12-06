@@ -27,7 +27,6 @@ export function AdminPaymentsPage() {
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminPaymentRecord | null>(null);
   const [deletingPayment, setDeletingPayment] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(null);
 
   const orderById = useMemo(
@@ -103,35 +102,6 @@ export function AdminPaymentsPage() {
   function showNotice(message: string, tone: 'success' | 'error' = 'success') {
     setToast({ message, tone });
     window.setTimeout(() => setToast(null), 3800);
-  }
-
-  async function handleMarkPayment(
-    orderId: string,
-    orderNumber: string,
-    amountInr: number,
-    nextStatus: CanonicalPaymentStatus
-  ) {
-    setUpdating(true);
-    try {
-      const res = await services.orders.confirmOrderPayment(orderId, {
-        status: nextStatus,
-        collectedAmountInr: nextStatus === 'Unpaid' ? 0 : amountInr,
-        note: `Payment status updated to ${nextStatus} from Payments Management.`,
-      });
-      await refreshPayments();
-      showNotice(
-        res.notificationSent
-          ? `Payment for #${orderNumber} confirmed as ${nextStatus}. Customer notified.`
-          : `Payment for #${orderNumber} saved as ${nextStatus}.`
-      );
-    } catch (err) {
-      showNotice(
-        err instanceof Error ? err.message : 'Unable to update payment status.',
-        'error'
-      );
-    } finally {
-      setUpdating(false);
-    }
   }
 
   async function confirmDeletePayment() {
@@ -476,37 +446,47 @@ export function AdminPaymentsPage() {
 
             {selectedOrder && (
               <div className="mt-4 border-t border-[#EDF3F0] pt-3">
-                <p className="mb-2 text-[11.5px] font-bold text-[#4A5C56]">
-                  Update Order Payment Status
-                </p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-[11.5px] font-bold text-[#6F7E78]">
+                    Update Order Payment Status
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#D5DDD9] bg-[#EEF2F0] px-2 py-0.5 text-[10px] font-bold text-[#6F7E78]">
+                    <Lock className="h-2.5 w-2.5" />
+                    <span>Delivery Portal Only</span>
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   {CANONICAL_PAYMENT_STATUSES.map((st) => {
-                    const isLockedPaid =
-                      selectedOrderPaymentStatus === 'Paid' && st === 'Paid';
+                    const isCurrent = selectedOrderPaymentStatus === st;
                     return (
                       <button
                         key={st}
                         type="button"
-                        disabled={updating || isLockedPaid}
-                        onClick={() =>
-                          void handleMarkPayment(
-                            selectedOrder.id,
-                            selectedOrder.orderNumber,
-                            selectedOrder.grandTotalInr,
-                            st
-                          )
-                        }
-                        className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-65 ${
-                          selectedOrderPaymentStatus === st
-                            ? 'border-[#087A55] bg-[#087A55] text-white'
-                            : 'border-[#E1EAE5] bg-[#F5F8F7] text-[#4A5C56] hover:border-[#CBE4D8] hover:bg-[#E8F7F0] hover:text-[#087A55]'
+                        disabled
+                        aria-disabled="true"
+                        title="Disabled in Admin Panel — Payment collection and confirmation are restricted exclusively to authorized Delivery Partners via /Delivery"
+                        className={`inline-flex h-9 cursor-not-allowed select-none items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold ${
+                          isCurrent
+                            ? 'border-[#C6D0CC] bg-[#E2E7E5] text-[#64746E]'
+                            : 'border-[#DCE3DF] bg-[#F1F4F2] text-[#8E9A95] opacity-80'
                         }`}
                       >
-                        {isLockedPaid && <Lock className="h-3 w-3" />}
-                        <span>{st}</span>
+                        <Lock className="h-3 w-3 shrink-0 text-[#83918B]" />
+                        <span className="truncate">
+                          {st}
+                          {isCurrent ? ' (Current)' : ''}
+                        </span>
                       </button>
                     );
                   })}
+                </div>
+                <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#DCE3DF] bg-[#F1F4F2] px-3 py-2 text-[11px] font-medium text-[#5E6E68]">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C8B85]" />
+                  <span>
+                    Payment collection &amp; payment confirmation are disabled in Admin Panel. Only
+                    authorized Delivery Partners can confirm payments via{' '}
+                    <span className="font-bold text-[#4A5C56]">/Delivery</span>.
+                  </span>
                 </div>
               </div>
             )}

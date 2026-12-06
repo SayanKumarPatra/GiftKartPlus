@@ -13,7 +13,6 @@ import type {
   OrderCustomerDetails,
   OrderFulfillmentStatus,
   OrderNotificationRecord,
-  OrderPaymentHistoryEntry,
   OrderShippingDetails,
   OrderStatusHistoryEntry,
   PaymentRecordStatus,
@@ -35,7 +34,6 @@ import {
 import {
   buildShippingMetadataSummary,
   getAutoNotificationMessage,
-  getPaymentConfirmedNotificationMessage,
   getStatusDisplayLabel,
   mapCanonicalPaymentToLegacyRecord,
   normalizeOrderStatus,
@@ -372,6 +370,11 @@ export class LocalOrderService implements IOrderService {
       throw new Error('Admin sign-in required.');
     }
     const canonicalStatus = normalizeOrderStatus(input.status);
+    if (canonicalStatus === 'Delivered') {
+      throw new Error(
+        'Delivery completion and confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.'
+      );
+    }
     try {
       const res = await apiRequest<OrderStatusUpdateResult>(
         `/api/admin/orders/${encodeURIComponent(orderId)}/status`,
@@ -470,11 +473,7 @@ export class LocalOrderService implements IOrderService {
           : []),
       ];
 
-      if (canonicalStatus === 'Delivered' && !mergedShipping.deliveredAt) {
-        mergedShipping.deliveredAt = effectiveTimestamp;
-      }
-
-      const updatedBase: DemoOrder = {
+      const updated: DemoOrder = {
         ...target,
         fulfillmentStatus: canonicalStatus,
         shippingDetails: mergedShipping,
@@ -484,13 +483,6 @@ export class LocalOrderService implements IOrderService {
         statusHistory: nextHistory,
         updatedAt: now,
       };
-      const updated: DemoOrder =
-        canonicalStatus === 'Delivered'
-          ? {
-              ...updatedBase,
-              receipt: resolveOrderReceipt(updatedBase),
-            }
-          : updatedBase;
 
       const nextAll = [...existing];
       nextAll[index] = updated;
@@ -518,159 +510,12 @@ export class LocalOrderService implements IOrderService {
   }
 
   async confirmOrderPayment(
-    orderId: string,
-    input: ConfirmOrderPaymentInput
+    _orderId: string,
+    _input: ConfirmOrderPaymentInput
   ): Promise<OrderPaymentUpdateResult> {
-    if (!getAdminBearerToken()) {
-      throw new Error('Admin sign-in required.');
-    }
-    try {
-      const res = await apiRequest<OrderPaymentUpdateResult>(
-        `/api/admin/orders/${encodeURIComponent(orderId)}/payment`,
-        {
-          method: 'POST',
-          requireAdmin: true,
-          body: input,
-        }
-      );
-      await refreshStoreFromServer(['orders', 'activity']);
-      return res;
-    } catch (err) {
-      if (!isBackendUnavailableError(err)) {
-        throw err;
-      }
-
-      const existing = await this.readAdminOrders();
-      const index = existing.findIndex((o) => o.id === orderId);
-      if (index < 0) {
-        throw new Error(`Order not found: ${orderId}`);
-      }
-      const target = existing[index];
-      const currentCanonical = normalizePaymentStatus(target);
-
-      if (currentCanonical === 'Paid' && input.status === 'Paid') {
-        throw new Error(
-          'Payment has already been confirmed as Paid for this order. Duplicate confirmation is blocked.'
-        );
-      }
-
-      const admin = getCurrentLocalAdminMeta();
-      const now = new Date().toISOString();
-      const collectedAmount =
-        input.collectedAmountInr !== undefined
-          ? Math.max(0, Number(input.collectedAmountInr) || 0)
-          : input.status === 'Unpaid'
-          ? 0
-          : target.grandTotalInr;
-      const collectionDate =
-        input.collectionDate && !Number.isNaN(Date.parse(input.collectionDate))
-          ? new Date(input.collectionDate).toISOString()
-          : input.status === 'Unpaid'
-          ? undefined
-          : now;
-      const note = input.note?.trim();
-
-      const historyEntry: OrderPaymentHistoryEntry = {
-        id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        status: input.status,
-        amountInr: collectedAmount,
-        timestamp: now,
-        collectionDate,
-        adminName: admin.name,
-        adminEmail: admin.email,
-        note:
-          note ||
-          (input.status === 'Paid'
-            ? `COD payment of ₹${Math.round(collectedAmount).toLocaleString('en-IN')} confirmed by ${admin.name}.`
-            : `Payment status updated to ${input.status}.`),
-      };
-
-      const existingNotifications = Array.isArray(target.notifications) ? target.notifications : [];
-      const paidEventKey = 'PAYMENT:Paid';
-      const alreadyNotified = existingNotifications.some((n) => n.eventKey === paidEventKey);
-
-      const paidNotification: OrderNotificationRecord | null =
-        input.status === 'Paid' && !alreadyNotified
-          ? {
-              id: `notif-${Date.now()}-pay`,
-              orderId: target.id,
-              orderNumber: target.orderNumber,
-              customerAccountId: target.customerAccountId,
-              customerEmail: target.customer?.email?.trim().toLowerCase(),
-              eventKey: paidEventKey,
-              status: 'Payment Confirmed',
-              title: `Order ${target.orderNumber} • Payment Successful`,
-              message: getPaymentConfirmedNotificationMessage(target.orderNumber, collectedAmount),
-              sentAt: now,
-              deliveryStatus: 'DELIVERED_TO_APP',
-              triggeredBy: 'Admin',
-              adminName: admin.name,
-            }
-          : null;
-
-      const updatedBase: DemoOrder = {
-        ...target,
-        paymentStatus: mapCanonicalPaymentToLegacyRecord(input.status),
-        paymentDetails: {
-          status: input.status,
-          collectedAmountInr: collectedAmount,
-          collectionDate,
-          confirmedByAdminName: admin.name,
-          confirmedByAdminEmail: admin.email,
-          confirmedAt: now,
-          note,
-        },
-        paymentHistory: [historyEntry, ...(target.paymentHistory || [])],
-        notifications: paidNotification
-          ? [paidNotification, ...existingNotifications]
-          : existingNotifications,
-        statusHistory: [
-          ...target.statusHistory,
-          {
-            id: `hist-${Date.now()}-pay`,
-            type: 'PAYMENT_UPDATE',
-            status: target.fulfillmentStatus,
-            timestamp: now,
-            note: historyEntry.note,
-            updatedBy: 'Admin',
-            adminName: admin.name,
-            adminEmail: admin.email,
-            metadataSummary: `Payment: ${input.status} • Collected ₹${Math.round(collectedAmount).toLocaleString('en-IN')}`,
-          },
-          ...(paidNotification
-            ? [
-                {
-                  id: `hist-${Date.now()}-pay-nf`,
-                  type: 'NOTIFICATION_SENT' as const,
-                  status: target.fulfillmentStatus,
-                  timestamp: now,
-                  note: paidNotification.message,
-                  updatedBy: 'System' as const,
-                  adminName: admin.name,
-                  metadataSummary: 'Automatic payment confirmation sent to Customer App',
-                },
-              ]
-            : []),
-        ],
-        updatedAt: now,
-      };
-      const updated: DemoOrder =
-        target.receipt || normalizeOrderStatus(target.fulfillmentStatus) === 'Delivered'
-          ? {
-              ...updatedBase,
-              receipt: resolveOrderReceipt(updatedBase),
-            }
-          : updatedBase;
-
-      const nextAll = [...existing];
-      nextAll[index] = updated;
-      await saveAdminCollection('orders', nextAll, 'orders');
-
-      return {
-        order: updated,
-        notificationSent: Boolean(paidNotification),
-      };
-    }
+    throw new Error(
+      'Payment collection and payment confirmation are restricted exclusively to authorized Delivery Partners via /Delivery.'
+    );
   }
 
   async updatePaymentStatus(
