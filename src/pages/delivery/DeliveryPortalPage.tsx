@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   AlertCircle,
@@ -8,20 +9,24 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Home,
   Info,
   KeyRound,
   Lock,
   MapPin,
+  MoreVertical,
   Package,
   Phone,
   QrCode,
-  ScanBarcode,
+  Scan,
   Search,
   ShieldCheck,
   User,
   Wallet,
+  X,
 } from 'lucide-react';
-import { BRAND_ASSETS } from '../../config/appConfig';
+import { DeliveryBarcodeScannerModal } from '../../components/delivery/DeliveryBarcodeScannerModal';
+import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
 import {
   buildUpiPaymentUri,
   completeDeliveryOrder,
@@ -37,8 +42,6 @@ import {
 } from '../../services/deliveryPortalService';
 
 type PaymentChoice = 'CASH' | 'UPI';
-
-const DELIVERY_HERO_IMAGE = '/assets/giftkart-delivery-boy.png';
 
 function formatInr(amount: number): string {
   return `₹${Math.round(Math.max(0, Number(amount) || 0)).toLocaleString('en-IN')}`;
@@ -71,12 +74,72 @@ function formatAddressLines(customer: DeliveryOrderSummary['customer']): string 
   return customer.pincode?.trim() ? `${joined} - ${customer.pincode.trim()}` : joined;
 }
 
+/** Minimal purple line-art parcel + magnifying glass empty-state icon matching Reference UI */
+function EmptySearchParcelIcon() {
+  return (
+    <svg
+      width="112"
+      height="112"
+      viewBox="0 0 112 112"
+      fill="none"
+      aria-hidden="true"
+      className="mx-auto"
+    >
+      {/* Sparkle rays top-left */}
+      <path
+        d="M27 25L21 18M37 18L35 9M21 36L13 34"
+        stroke="#C49AEF"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      {/* Parcel body */}
+      <path
+        d="M29 44L56 30L83 44V74L56 88L29 74V44Z"
+        fill="#F4ECFC"
+        stroke="#C7A6EC"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      {/* Top flap highlight */}
+      <path
+        d="M29 44L56 58L83 44"
+        stroke="#C7A6EC"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <path d="M56 58V88" stroke="#C7A6EC" strokeWidth="3.2" strokeLinecap="round" />
+      {/* Center tape stripe */}
+      <path
+        d="M42.5 37L69.5 51V62L63 58.6V54.5L36 40.5L42.5 37Z"
+        fill="#DFC6F7"
+      />
+      {/* Magnifying glass overlay bottom-right */}
+      <circle
+        cx="75"
+        cy="75"
+        r="14"
+        fill="#FFFFFF"
+        stroke="#9B45D6"
+        strokeWidth="3.8"
+      />
+      <path
+        d="M85.5 85.5L96 96"
+        stroke="#9B45D6"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function DeliveryPortalPage() {
+  const navigate = useNavigate();
+
   const [statusLoading, setStatusLoading] = useState(true);
   const [portalStatus, setPortalStatus] = useState<DeliveryPortalStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
-  // Delivery session strictly in React state (never persisted to localStorage)
+  // Delivery session strictly in React memory (never persisted to localStorage)
   const [session, setSession] = useState<DeliveryAuthSession | null>(null);
   const [upiConfig, setUpiConfig] = useState<DeliveryUpiConfig>({
     upiConfigured: false,
@@ -84,16 +147,20 @@ export function DeliveryPortalPage() {
     upiPayeeName: 'GiftKart',
   });
 
+  // Header overflow menu state
+  const [menuOpen, setMenuOpen] = useState(false);
+
   // PIN unlock state
   const [pinInput, setPinInput] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [pinSubmitting, setPinSubmitting] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
 
-  // Order search state
+  // Order search & camera scanner state
   const [orderQuery, setOrderQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   // Active order & delivery confirmation state
   const [activeOrder, setActiveOrder] = useState<DeliveryOrderSummary | null>(null);
@@ -114,9 +181,10 @@ export function DeliveryPortalPage() {
   const [upiQrError, setUpiQrError] = useState<string | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.title = 'GiftKart Delivery Portal';
+    document.title = 'GiftKart Delivery';
     let cancelled = false;
     setStatusLoading(true);
     fetchDeliveryPortalStatus()
@@ -142,6 +210,21 @@ export function DeliveryPortalPage() {
       cancelled = true;
     };
   }, []);
+
+  // Close overflow menu on outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onDocClick(ev: MouseEvent) {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(ev.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [menuOpen]);
 
   const isOrderAlreadyPaid = useMemo(() => {
     if (!activeOrder) return false;
@@ -212,6 +295,7 @@ export function DeliveryPortalPage() {
     setDeliveryNote('');
     setCompleteError(null);
     setSearchError(null);
+    setMenuOpen(false);
     if (focusSearch) {
       setOrderQuery('');
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
@@ -219,6 +303,7 @@ export function DeliveryPortalPage() {
   }
 
   function handleLockPortal() {
+    setScannerOpen(false);
     setSession(null);
     setPinInput('');
     setPinError(null);
@@ -236,7 +321,6 @@ export function DeliveryPortalPage() {
       setSession(authed);
       setUpiConfig(authed.upiConfig);
       setPinInput('');
-      window.setTimeout(() => searchInputRef.current?.focus(), 80);
     } catch (err) {
       setPinError(
         err instanceof Error
@@ -248,12 +332,11 @@ export function DeliveryPortalPage() {
     }
   }
 
-  async function handleOrderSearch(e: React.FormEvent) {
-    e.preventDefault();
+  async function runOrderLookup(rawOrderId: string) {
     if (!session || searching) return;
-    const cleaned = orderQuery.trim().replace(/^#/, '').toUpperCase();
+    const cleaned = rawOrderId.trim().replace(/^#/, '').toUpperCase();
     if (!cleaned) {
-      setSearchError('অনুগ্রহ করে সঠিক অর্ডার আইডি লিখুন (যেমন: GK-2026-0023)।');
+      setSearchError('অনুগ্রহ করে সঠিক অর্ডার আইডি লিখুন (যেমন: GK-2026-0066)।');
       return;
     }
 
@@ -280,11 +363,28 @@ export function DeliveryPortalPage() {
       setSearchError(
         err instanceof Error
           ? err.message
-          : 'অর্ডারটি খুঁজে পাওয়া যায়নি। অনুগ্রহ করে অর্ডার আইডি যাচাই করুন।'
+          : 'অর্ডারটি খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক অর্ডার আইডি যাচাই করুন।'
       );
     } finally {
       setSearching(false);
     }
+  }
+
+  async function handleOrderSearch(e: React.FormEvent) {
+    e.preventDefault();
+    await runOrderLookup(orderQuery);
+  }
+
+  function handleBarcodeScanned(rawValue: string) {
+    setScannerOpen(false);
+    const parsed = extractOrderReferenceFromScan(rawValue);
+    if (!parsed.ok) {
+      setSearchError(parsed.error);
+      return;
+    }
+    setOrderQuery(parsed.orderNumber);
+    setSearchError(null);
+    void runOrderLookup(parsed.orderNumber);
   }
 
   const canSubmitCompletion = useMemo(() => {
@@ -293,7 +393,7 @@ export function DeliveryPortalPage() {
     if (paymentChoice === 'CASH') {
       return cashCollectedChecked;
     }
-    // UPI: strictly require configured UPI ID, valid UTR/Ref ID (min 6 chars), AND explicit verification check
+    // UPI: strictly require configured UPI ID, valid UTR/Ref ID (6–36 chars), AND explicit verification check
     const cleanUtr = upiUtrInput.trim().toUpperCase();
     return (
       upiConfig.upiConfigured &&
@@ -381,39 +481,78 @@ export function DeliveryPortalPage() {
     }
   }
 
+  function handleHeaderBack() {
+    if (activeOrder || completedResult) {
+      resetOrderWorkspace(false);
+      return;
+    }
+    navigate('/');
+  }
+
   // =========================================================================
-  // RENDER: SHARED BRAND HEADER BAR
+  // RENDER: COMPACT GIFTKART DELIVERY HEADER (MATCHING REFERENCE IMAGE)
   // =========================================================================
-  const renderBrandHeader = () => (
-    <header className="w-full border-b border-[#EBD8FF]/80 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
-        <div className="flex items-center gap-2.5">
-          <img
-            src={BRAND_ASSETS.logo}
-            alt="GiftKart"
-            referrerPolicy="no-referrer"
-            className="h-9 w-auto object-contain sm:h-10"
-          />
-          <span className="hidden rounded-md bg-[#F3E8FF] px-2 py-0.5 text-[11px] font-bold tracking-wide text-[#6A11CB] sm:inline-flex">
-            DELIVERY PORTAL
+  const renderDeliveryHeader = () => (
+    <header className="sticky top-0 z-30 w-full border-b border-[#EFE8F7] bg-white">
+      <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-3 sm:px-4">
+        <button
+          type="button"
+          onClick={handleHeaderBack}
+          aria-label={activeOrder ? 'অর্ডার সার্চে ফিরুন' : 'হোমপেজে যান'}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[#4A148C] transition-colors hover:bg-[#F5EEFC] active:scale-95"
+        >
+          <ArrowLeft className="h-5 w-5 stroke-[2.2]" />
+        </button>
+
+        {/* GiftKart Delivery Brand Logo Lockup */}
+        <div className="flex items-center gap-1.5 select-none">
+          <span className="text-[22px] font-black italic tracking-tight leading-none">
+            <span className="text-[#350B63]">Gift</span>
+            <span className="text-[#E91E63]">Kart</span>
+          </span>
+          <span className="inline-flex items-center rounded-full bg-gradient-to-r from-[#7B1FA2] to-[#8E24AA] px-2.5 py-0.5 text-[13px] font-bold italic leading-tight text-white shadow-xs">
+            Delivery
           </span>
         </div>
 
-        {session ? (
+        {/* Overflow Menu (Lock / Home) */}
+        <div ref={menuContainerRef} className="relative">
           <button
             type="button"
-            onClick={handleLockPortal}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#EBD8FF] bg-[#FAF5FF] px-3 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F3E8FF] active:scale-[0.98]"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label="মেনু"
+            aria-expanded={menuOpen}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[#4A148C] transition-colors hover:bg-[#F5EEFC] active:scale-95"
           >
-            <Lock className="h-3.5 w-3.5" />
-            <span>লক করুন</span>
+            <MoreVertical className="h-5 w-5" />
           </button>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF5FF] px-2.5 py-1 text-[11px] font-bold text-[#6A11CB]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>সুরক্ষিত অ্যাক্সেস</span>
-          </span>
-        )}
+
+          {menuOpen && (
+            <div className="absolute right-0 mt-1.5 w-48 overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white py-1.5 shadow-[0_14px_30px_-12px_rgba(74,20,140,0.28)]">
+              {session && (
+                <button
+                  type="button"
+                  onClick={handleLockPortal}
+                  className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-[#4A148C] hover:bg-[#FAF5FF]"
+                >
+                  <Lock className="h-3.5 w-3.5 text-[#7B1FA2]" />
+                  <span>পোর্টাল লক করুন</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/');
+                }}
+                className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-[#473761] hover:bg-[#FAF5FF]"
+              >
+                <Home className="h-3.5 w-3.5 text-[#7B5EA7]" />
+                <span>মূল ওয়েবসাইট</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
@@ -423,8 +562,8 @@ export function DeliveryPortalPage() {
   // =========================================================================
   if (session && activeOrder && completedResult) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#F5ECFF] via-[#FAF6FF] to-white text-[#24133D]">
-        {renderBrandHeader()}
+      <div className="min-h-screen bg-[#FAF8FC] text-[#24133D]">
+        {renderDeliveryHeader()}
 
         <main className="mx-auto max-w-md px-4 py-6 sm:py-10">
           <div className="overflow-hidden rounded-3xl border border-[#CBE4D8] bg-white shadow-[0_18px_40px_-20px_rgba(8,122,85,0.28)]">
@@ -443,7 +582,7 @@ export function DeliveryPortalPage() {
             <div className="space-y-3 p-5">
               <div className="flex items-center justify-between rounded-xl border border-[#EBD8FF] bg-[#FAF5FF] px-3.5 py-2.5">
                 <span className="text-xs font-bold text-[#5D4482]">অর্ডার আইডি</span>
-                <span className="text-sm font-extrabold text-[#6A11CB]">
+                <span className="text-sm font-extrabold text-[#6A1B9A]">
                   #{completedResult.orderNumber}
                 </span>
               </div>
@@ -493,7 +632,7 @@ export function DeliveryPortalPage() {
                 {completedResult.paymentReference && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#6B5B84]">রেফারেন্স / UTR</span>
-                    <span className="font-mono text-[11px] font-bold text-[#6A11CB]">
+                    <span className="font-mono text-[11px] font-bold text-[#6A1B9A]">
                       {completedResult.paymentReference}
                     </span>
                   </div>
@@ -506,14 +645,28 @@ export function DeliveryPortalPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => resetOrderWorkspace(true)}
-                className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#6A11CB] to-[#8E24AA] text-sm font-extrabold text-white shadow-[0_12px_24px_-12px_rgba(106,17,203,0.65)] transition-transform active:scale-[0.99]"
-              >
-                <Search className="h-4 w-4" />
-                <span>পরবর্তী অর্ডার খুঁজুন</span>
-              </button>
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetOrderWorkspace(false);
+                    setOrderQuery('');
+                    setScannerOpen(true);
+                  }}
+                  className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8E24AA] via-[#7B1FA2] to-[#6A1B9A] text-sm font-extrabold text-white shadow-[0_12px_24px_-12px_rgba(106,27,154,0.65)] transition-transform active:scale-[0.99]"
+                >
+                  <Scan className="h-4.5 w-4.5" />
+                  <span>পরবর্তী অর্ডার স্ক্যান করুন</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetOrderWorkspace(true)}
+                  className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#E1C4FA] text-sm font-extrabold text-[#4A148C] transition-colors hover:bg-[#D5B1F6] active:scale-[0.99]"
+                >
+                  <Search className="h-4 w-4" />
+                  <span>অর্ডার খুঁজুন পেজে ফিরুন</span>
+                </button>
+              </div>
             </div>
           </div>
         </main>
@@ -529,33 +682,34 @@ export function DeliveryPortalPage() {
     const fullAddress = formatAddressLines(activeOrder.customer);
 
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#F4EAFF] via-[#FAF6FF] to-white pb-10 text-[#24133D]">
-        {renderBrandHeader()}
+      <div className="min-h-screen bg-[#FAF8FC] pb-10 text-[#24133D]">
+        {renderDeliveryHeader()}
 
-        {/* Purple Subheader Bar matching mobile delivery reference */}
-        <div className="bg-gradient-to-r from-[#5B0EB5] via-[#6A11CB] to-[#8A2BE2] text-white shadow-sm">
+        {/* Order Status Summary Bar */}
+        <div className="bg-gradient-to-r from-[#6A1B9A] via-[#7B1FA2] to-[#8E24AA] text-white shadow-xs">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => resetOrderWorkspace(false)}
-                aria-label="Back to Order Search"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
-              >
-                <ArrowLeft className="h-4.5 w-4.5" />
-              </button>
-              <div className="min-w-0">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-white/80">
+                অর্ডার বিবরণ • স্ট্যাটাস
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-base font-extrabold leading-tight sm:text-lg">
-                  অর্ডার বিবরণ
+                  {activeOrder.orderNumber}
                 </h1>
-                <p className="text-[11px] font-medium text-white/80">
+                <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">
                   {activeOrder.fulfillmentStatus}
-                </p>
+                </span>
               </div>
             </div>
 
-            <span className="shrink-0 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-extrabold tracking-wide text-[#0F6E43] shadow-xs">
-              {activeOrder.orderNumber}
+            <span
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${
+                isOrderAlreadyPaid
+                  ? 'bg-[#DCFCE7] text-[#0F6E43]'
+                  : 'bg-[#FFF1F5] text-[#C81E56]'
+              }`}
+            >
+              {isOrderAlreadyPaid ? 'Paid' : 'Unpaid'}
             </span>
           </div>
         </div>
@@ -565,8 +719,8 @@ export function DeliveryPortalPage() {
             {/* LEFT COLUMN: CUSTOMER INFO + ORDER INFO */}
             <div className="space-y-3.5 lg:col-span-6">
               {/* Customer Info Card */}
-              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_10px_24px_-18px_rgba(106,17,203,0.28)]">
-                <div className="flex items-center gap-2 bg-[#F3E8FF] px-4 py-2.5 text-[#5B13B0]">
+              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,27,154,0.22)]">
+                <div className="flex items-center gap-2 bg-[#F5ECFF] px-4 py-2.5 text-[#5B13B0]">
                   <User className="h-4 w-4 shrink-0" />
                   <h2 className="text-xs font-extrabold tracking-wide sm:text-sm">
                     গ্রাহকের তথ্য
@@ -581,7 +735,7 @@ export function DeliveryPortalPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <Phone className="h-4 w-4 shrink-0 text-[#7B5EA7]" />
                       <span className="truncate font-bold text-[#2D1A4C]">
                         {activeOrder.customer.phone || '—'}
@@ -608,22 +762,16 @@ export function DeliveryPortalPage() {
               </section>
 
               {/* Order Info Card */}
-              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_10px_24px_-18px_rgba(106,17,203,0.28)]">
-                <div className="flex items-center justify-between bg-[#F3E8FF] px-4 py-2.5 text-[#5B13B0]">
+              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,27,154,0.22)]">
+                <div className="flex items-center justify-between bg-[#F5ECFF] px-4 py-2.5 text-[#5B13B0]">
                   <div className="flex items-center gap-2">
                     <Package className="h-4 w-4 shrink-0" />
                     <h2 className="text-xs font-extrabold tracking-wide sm:text-sm">
                       অর্ডার তথ্য
                     </h2>
                   </div>
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-extrabold ${
-                      isOrderAlreadyPaid
-                        ? 'bg-[#DCFCE7] text-[#0F6E43]'
-                        : 'bg-[#FFF1F5] text-[#C81E56]'
-                    }`}
-                  >
-                    {isOrderAlreadyPaid ? 'Paid' : 'Unpaid'}
+                  <span className="rounded-md bg-white/80 px-2 py-0.5 text-[10.5px] font-extrabold text-[#5B13B0]">
+                    {activeOrder.fulfillmentStatus}
                   </span>
                 </div>
 
@@ -673,7 +821,7 @@ export function DeliveryPortalPage() {
                         {activeOrder.paymentMethod}
                       </p>
                     </div>
-                    <p className="text-lg font-black text-[#6A11CB]">
+                    <p className="text-lg font-black text-[#6A1B9A]">
                       {isOrderAlreadyPaid
                         ? formatInr(activeOrder.grandTotalInr)
                         : formatInr(activeOrder.dueAmountInr)}
@@ -685,8 +833,8 @@ export function DeliveryPortalPage() {
 
             {/* RIGHT COLUMN: PAYMENT COLLECTION + DELIVERY CONFIRMATION */}
             <div className="space-y-3.5 lg:col-span-6">
-              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_10px_24px_-18px_rgba(106,17,203,0.28)]">
-                <div className="flex items-center gap-2 bg-[#F3E8FF] px-4 py-2.5 text-[#5B13B0]">
+              <section className="overflow-hidden rounded-2xl border border-[#EBD8FF] bg-white shadow-[0_8px_22px_-16px_rgba(106,27,154,0.22)]">
+                <div className="flex items-center gap-2 bg-[#F5ECFF] px-4 py-2.5 text-[#5B13B0]">
                   <Wallet className="h-4 w-4 shrink-0" />
                   <h2 className="text-xs font-extrabold tracking-wide sm:text-sm">
                     পেমেন্ট পদ্ধতি নির্বাচন করুন
@@ -754,7 +902,7 @@ export function DeliveryPortalPage() {
                           }}
                           className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-all ${
                             paymentChoice === 'UPI'
-                              ? 'border-[#6A11CB] bg-[#F7F1FF] shadow-[0_0_0_2px_rgba(106,17,203,0.14)]'
+                              ? 'border-[#7B1FA2] bg-[#F7F1FF] shadow-[0_0_0_2px_rgba(123,31,162,0.14)]'
                               : 'border-[#E5DCF2] bg-white hover:border-[#C5A3F0]'
                           }`}
                         >
@@ -762,20 +910,20 @@ export function DeliveryPortalPage() {
                             <span
                               className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${
                                 paymentChoice === 'UPI'
-                                  ? 'border-[#6A11CB]'
+                                  ? 'border-[#7B1FA2]'
                                   : 'border-[#B6A7CE]'
                               }`}
                             >
                               {paymentChoice === 'UPI' && (
-                                <span className="h-2.5 w-2.5 rounded-full bg-[#6A11CB]" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#7B1FA2]" />
                               )}
                             </span>
-                            <QrCode className="h-5 w-5 text-[#6A11CB]" />
+                            <QrCode className="h-5 w-5 text-[#7B1FA2]" />
                             <span className="text-[13.5px] font-extrabold text-[#1F1235]">
                               UPI পেমেন্ট (QR কোড)
                             </span>
                           </span>
-                          <span className="rounded-md bg-[#FAF5FF] px-2 py-0.5 text-[10.5px] font-bold text-[#6A11CB]">
+                          <span className="rounded-md bg-[#FAF5FF] px-2 py-0.5 text-[10.5px] font-bold text-[#7B1FA2]">
                             Dynamic QR
                           </span>
                         </button>
@@ -805,7 +953,7 @@ export function DeliveryPortalPage() {
                         </div>
                       )}
 
-                      {/* UPI QR & MANUAL VERIFICATION PANEL (NEVER AUTO-MARKS PAID) */}
+                      {/* UPI QR & MANUAL VERIFICATION PANEL */}
                       {paymentChoice === 'UPI' && (
                         <div className="space-y-3 rounded-xl border border-[#DEC9FA] bg-[#FAF6FF] p-3.5">
                           {!upiConfig.upiConfigured ? (
@@ -823,7 +971,7 @@ export function DeliveryPortalPage() {
                           ) : (
                             <>
                               <div className="flex flex-col items-center rounded-2xl border border-[#EBD8FF] bg-white p-3.5 text-center shadow-xs">
-                                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6A11CB]">
+                                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6A1B9A]">
                                   {upiConfig.upiPayeeName || 'GiftKart'} • UPI QR
                                 </p>
                                 {upiQrDataUrl ? (
@@ -833,14 +981,14 @@ export function DeliveryPortalPage() {
                                     className="my-2 h-48 w-48 rounded-xl border border-[#F1E8FF] object-contain p-1"
                                   />
                                 ) : (
-                                  <div className="my-2 flex h-48 w-48 items-center justify-center rounded-xl border border-dashed border-[#D8B4FE] text-xs font-semibold text-[#6A11CB]">
+                                  <div className="my-2 flex h-48 w-48 items-center justify-center rounded-xl border border-dashed border-[#D8B4FE] text-xs font-semibold text-[#6A1B9A]">
                                     {upiQrError || 'QR তৈরি হচ্ছে...'}
                                   </div>
                                 )}
                                 <p className="text-base font-black text-[#1F1235]">
                                   {formatInr(activeOrder.dueAmountInr)}
                                 </p>
-                                <p className="mt-0.5 font-mono text-[11px] font-bold text-[#6A11CB]">
+                                <p className="mt-0.5 font-mono text-[11px] font-bold text-[#6A1B9A]">
                                   {upiConfig.upiId}
                                 </p>
                                 <p className="mt-1 text-[10.5px] font-medium text-[#6B5B84]">
@@ -872,7 +1020,7 @@ export function DeliveryPortalPage() {
                                     setCompleteError(null);
                                   }}
                                   placeholder="যেমন: 432156789012"
-                                  className="h-11 w-full rounded-xl border border-[#D4B8F7] bg-white px-3 font-mono text-sm font-bold text-[#1F1235] placeholder:font-sans placeholder:font-medium placeholder:text-[#9888B0] focus:border-[#6A11CB] focus:outline-none"
+                                  className="h-11 w-full rounded-xl border border-[#D4B8F7] bg-white px-3 font-mono text-sm font-bold text-[#1F1235] placeholder:font-sans placeholder:font-medium placeholder:text-[#9888B0] focus:border-[#7B1FA2] focus:outline-none"
                                 />
                               </div>
 
@@ -884,7 +1032,7 @@ export function DeliveryPortalPage() {
                                     setUpiVerifiedChecked(e.target.checked);
                                     setCompleteError(null);
                                   }}
-                                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#6A11CB]"
+                                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#7B1FA2]"
                                 />
                                 <span className="text-xs font-bold leading-relaxed text-[#2D115B]">
                                   আমি মার্চেন্ট অ্যাপে{' '}
@@ -927,7 +1075,7 @@ export function DeliveryPortalPage() {
                       value={deliveryNote}
                       onChange={(e) => setDeliveryNote(e.target.value)}
                       placeholder="ডেলিভারি নোট (ঐচ্ছিক, যেমন: গ্রাহক নিজে গ্রহণ করেছেন)"
-                      className="h-10 w-full rounded-xl border border-[#E5DCF2] bg-[#FAF8FC] px-3 text-xs font-medium text-[#24133D] placeholder:text-[#8E7EA8] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
+                      className="h-10 w-full rounded-xl border border-[#E5DCF2] bg-[#FAF8FC] px-3 text-xs font-medium text-[#24133D] placeholder:text-[#8E7EA8] focus:border-[#7B1FA2] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -959,257 +1107,254 @@ export function DeliveryPortalPage() {
   }
 
   // =========================================================================
-  // RENDER: STEP 0 (PIN GATE) & STEP 1 (ORDER SEARCH SCREEN)
+  // RENDER: STEP 0 (COMPACT PIN GATE) & STEP 1 (MOBILE-FIRST SEARCH PAGE)
   // =========================================================================
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F4E9FF] via-[#FBF7FF] to-white text-[#24133D]">
-      {renderBrandHeader()}
+    <div className="min-h-screen bg-white text-[#24133D] sm:bg-[#FAF8FC]">
+      {renderDeliveryHeader()}
 
-      <main className="mx-auto max-w-4xl px-4 py-5 sm:py-8">
-        <div className="mx-auto max-w-md lg:grid lg:max-w-4xl lg:grid-cols-12 lg:items-center lg:gap-8">
-          {/* HERO SECTION WITH TRANSPARENT 3D DELIVERY BOY ILLUSTRATION */}
-          <section className="flex flex-col items-center text-center lg:col-span-6">
-            <div className="relative flex w-full max-w-[330px] items-center justify-center rounded-3xl bg-[radial-gradient(circle_at_50%_55%,rgba(235,216,255,0.68)_0%,rgba(255,255,255,0)_72%)] px-2 pt-1 pb-2 sm:max-w-[380px]">
-              <img
-                src={DELIVERY_HERO_IMAGE}
-                alt="GiftKart Delivery Partner with Scooter and Gift Box"
-                referrerPolicy="no-referrer"
-                className="h-auto w-full max-w-[300px] object-contain drop-shadow-[0_14px_22px_rgba(106,17,203,0.16)] sm:max-w-[350px]"
-              />
-            </div>
-
-            <h1 className="mt-1 text-[26px] font-black tracking-tight text-[#4A0D99] sm:text-3xl">
-              GiftKart Delivery
-            </h1>
-            <p className="mt-1 text-sm font-semibold text-[#5C4A78]">
-              অর্ডার যাচাই ও ডেলিভারি নিশ্চিত করুন
+      <main className="mx-auto w-full max-w-[460px] px-4 pt-6 pb-10 sm:mt-6 sm:rounded-3xl sm:border sm:border-[#EFE7F8] sm:bg-white sm:p-7 sm:shadow-[0_16px_38px_-24px_rgba(74,20,140,0.22)]">
+        {statusLoading ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#7B1FA2]" />
+            <p className="mt-3 text-xs font-bold text-[#6B5F7D]">
+              ডেলিভারি পোর্টাল প্রস্তুত হচ্ছে...
             </p>
-          </section>
-
-          {/* ACTION CARD: PIN GATE OR ORDER SEARCH */}
-          <section className="mt-4 space-y-3.5 lg:col-span-6 lg:mt-0">
-            {statusLoading ? (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-[#EBD8FF] bg-white px-5 py-10 text-center shadow-[0_14px_30px_-20px_rgba(106,17,203,0.3)]">
-                <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#6A11CB]" />
-                <p className="mt-3 text-xs font-bold text-[#6B5B84]">
-                  ডেলিভারি পোর্টাল প্রস্তুত হচ্ছে...
+          </div>
+        ) : statusError ? (
+          <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4">
+            <div className="flex items-start gap-2.5 text-[#B91C1C]">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <h2 className="text-sm font-extrabold">সংযোগে সমস্যা হয়েছে</h2>
+                <p className="mt-1 text-xs font-medium leading-relaxed">
+                  {statusError}
                 </p>
               </div>
-            ) : statusError ? (
-              <div className="rounded-3xl border border-[#FECACA] bg-white p-5 shadow-sm">
-                <div className="flex items-start gap-2.5 text-[#B91C1C]">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-                  <div>
-                    <h2 className="text-sm font-extrabold">সংযোগে সমস্যা হয়েছে</h2>
-                    <p className="mt-1 text-xs font-medium leading-relaxed">
-                      {statusError}
-                    </p>
-                  </div>
-                </div>
+            </div>
+          </div>
+        ) : portalStatus?.migrationMissing ? (
+          <div className="rounded-2xl border border-[#EBD8FF] bg-[#FAF6FF] p-4">
+            <div className="flex items-start gap-2.5 text-[#5B13B0]">
+              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#7B1FA2]" />
+              <div>
+                <h2 className="text-sm font-extrabold text-[#24133D]">
+                  ডেলিভারি পোর্টাল এখনো সক্রিয় করা হয়নি
+                </h2>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
+                  স্টোর অ্যাডমিনকে{' '}
+                  <span className="font-bold text-[#7B1FA2]">
+                    Admin Panel → Settings → Delivery Portal &amp; UPI QR
+                  </span>{' '}
+                  থেকে একবার সেটআপ ও ডেলিভারি PIN চালু করতে হবে।
+                </p>
               </div>
-            ) : portalStatus?.migrationMissing ? (
-              <div className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-[0_14px_30px_-20px_rgba(106,17,203,0.3)]">
-                <div className="flex items-start gap-2.5 text-[#5B13B0]">
-                  <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#6A11CB]" />
-                  <div>
-                    <h2 className="text-sm font-extrabold text-[#2D115B]">
-                      ডেলিভারি পোর্টাল এখনো সক্রিয় করা হয়নি
-                    </h2>
-                    <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
-                      স্টোর অ্যাডমিনকে{' '}
-                      <span className="font-bold text-[#6A11CB]">
-                        Admin Panel → Settings → Delivery Portal &amp; UPI QR
-                      </span>{' '}
-                      থেকে একবার সেটআপ ও ডেলিভারি PIN চালু করতে হবে। চালু হলেই এই পেজ থেকে অর্ডার যাচাই ও ডেলিভারি সম্পন্ন করা যাবে।
-                    </p>
-                  </div>
-                </div>
+            </div>
+          </div>
+        ) : !portalStatus?.pinConfigured && !session ? (
+          <div className="rounded-2xl border border-[#EBD8FF] bg-[#FAF6FF] p-4">
+            <div className="flex items-start gap-2.5">
+              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#7B1FA2]" />
+              <div>
+                <h2 className="text-sm font-extrabold text-[#24133D]">
+                  ডেলিভারি পোর্টাল PIN সেট করা হয়নি
+                </h2>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
+                  গ্রাহকের তথ্য সুরক্ষিত রাখতে ডেলিভারি পোর্টাল PIN চালু করা বাধ্যতামূলক। অনুগ্রহ করে Admin Panel → Settings → Delivery Portal &amp; UPI QR থেকে ৪–৮ সংখ্যার একটি Access PIN সেট করুন।
+                </p>
               </div>
-            ) : !portalStatus?.pinConfigured && !session ? (
-              <div className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-[0_14px_30px_-20px_rgba(106,17,203,0.3)]">
-                <div className="flex items-start gap-2.5">
-                  <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#6A11CB]" />
-                  <div>
-                    <h2 className="text-sm font-extrabold text-[#2D115B]">
-                      ডেলিভারি পোর্টাল PIN সেট করা হয়নি
-                    </h2>
-                    <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
-                      গ্রাহকের তথ্য সুরক্ষিত রাখতে ডেলিভারি পোর্টাল PIN চালু করা বাধ্যতামূলক। অনুগ্রহ করে Admin Panel → Settings → Delivery Portal &amp; UPI QR থেকে ৪–৮ সংখ্যার একটি Access PIN সেট করুন।
-                    </p>
-                  </div>
-                </div>
+            </div>
+          </div>
+        ) : !portalStatus?.enabled && !session ? (
+          <div className="rounded-2xl border border-[#EBD8FF] bg-[#FAF6FF] p-4">
+            <div className="flex items-start gap-2.5 text-[#6A1B9A]">
+              <Lock className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <h2 className="text-sm font-extrabold">
+                  ডেলিভারি পোর্টাল সাময়িকভাবে বন্ধ আছে
+                </h2>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
+                  স্টোর অ্যাডমিন বর্তমানে Delivery Portal বন্ধ রেখেছেন। প্রয়োজনে অ্যাডমিনের সাথে যোগাযোগ করুন।
+                </p>
               </div>
-            ) : !portalStatus?.enabled && !session ? (
-              <div className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-sm">
-                <div className="flex items-start gap-2.5 text-[#6A11CB]">
-                  <Lock className="mt-0.5 h-5 w-5 shrink-0" />
-                  <div>
-                    <h2 className="text-sm font-extrabold">
-                      ডেলিভারি পোর্টাল সাময়িকভাবে বন্ধ আছে
-                    </h2>
-                    <p className="mt-1 text-xs font-medium leading-relaxed text-[#5C4A78]">
-                      স্টোর অ্যাডমিন বর্তমানে Delivery Portal বন্ধ রেখেছেন। প্রয়োজনে অ্যাডমিনের সাথে যোগাযোগ করুন।
-                    </p>
-                  </div>
-                </div>
+            </div>
+          </div>
+        ) : !session ? (
+          /* STEP 0: COMPACT SECURE DELIVERY PARTNER PIN GATE */
+          <form onSubmit={handleUnlockSubmit} className="space-y-4">
+            <div>
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3E8FF] text-[#7B1FA2]">
+                <KeyRound className="h-5 w-5" />
               </div>
-            ) : !session ? (
-              /* STEP 0: SECURE DELIVERY PARTNER PIN UNLOCK CARD */
-              <form
-                onSubmit={handleUnlockSubmit}
-                className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-[0_18px_36px_-22px_rgba(106,17,203,0.38)]"
-              >
-                <div className="mb-3.5 flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#6A11CB]">
-                    <KeyRound className="h-4.5 w-4.5" />
-                  </span>
-                  <div>
-                    <h2 className="text-[15px] font-extrabold text-[#24133D]">
-                      ডেলিভারি পিন যাচাই করুন
-                    </h2>
-                    <p className="text-[11px] font-semibold text-[#6B5B84]">
-                      শুধুমাত্র অনুমোদিত ডেলিভারি পার্টনারদের জন্য
-                    </p>
-                  </div>
-                </div>
+              <h1 className="text-[24px] font-extrabold tracking-tight text-[#24133D]">
+                ডেলিভারি পিন যাচাই করুন
+              </h1>
+              <p className="mt-1 text-[13.5px] font-medium text-[#6B5F7D]">
+                শুধুমাত্র অনুমোদিত ডেলিভারি পার্টনার অর্ডার খুঁজতে ও ডেলিভারি নিশ্চিত করতে পারবেন
+              </p>
+            </div>
 
-                <div className="relative">
-                  <input
-                    type={showPin ? 'text' : 'password'}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={8}
-                    value={pinInput}
-                    onChange={(e) => {
-                      setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8));
-                      setPinError(null);
-                    }}
-                    placeholder="৪–৮ সংখ্যার ডেলিভারি পিন লিখুন"
-                    className="h-12 w-full rounded-2xl border border-[#D8C2F4] bg-[#FAF8FC] pr-11 pl-4 text-base font-extrabold tracking-[0.22em] text-[#24133D] placeholder:tracking-normal placeholder:text-xs placeholder:font-semibold placeholder:text-[#8E7EA8] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
-                  />
+            <div className="relative">
+              <input
+                type={showPin ? 'text' : 'password'}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={8}
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8));
+                  setPinError(null);
+                }}
+                placeholder="৪–৮ সংখ্যার ডেলিভারি পিন লিখুন"
+                className="h-[52px] w-full rounded-2xl border border-[#8E5AB8] bg-white pr-11 pl-4 text-base font-extrabold tracking-[0.22em] text-[#24133D] placeholder:tracking-normal placeholder:text-[13.5px] placeholder:font-medium placeholder:text-[#786D8A] focus:border-[#6A1B9A] focus:ring-2 focus:ring-[#7B1FA2]/15 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPin((prev) => !prev)}
+                aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7B1FA2] hover:bg-[#F3E8FF]"
+              >
+                {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+
+            {pinError && (
+              <div className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-xs font-bold text-[#B91C1C]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{pinError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={pinSubmitting || pinInput.trim().length < 4}
+              className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8E24AA] via-[#7B1FA2] to-[#6A1B9A] text-[15px] font-extrabold text-white shadow-[0_12px_24px_-12px_rgba(106,27,154,0.72)] transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <ShieldCheck className="h-5 w-5" />
+              <span>{pinSubmitting ? 'যাচাই হচ্ছে...' : 'পোর্টাল আনলক করুন'}</span>
+            </button>
+          </form>
+        ) : (
+          /* STEP 1: COMPACT MOBILE-FIRST ORDER SEARCH PAGE (EXACT REFERENCE MATCH) */
+          <div>
+            {/* Title & Subtitle */}
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-[#24133D]">
+              অর্ডার খুঁজুন
+            </h1>
+            <p className="mt-1.5 text-[14px] font-medium text-[#6B5F7D]">
+              বারকোড/কিউআর স্ক্যান করুন বা অর্ডার আইডি লিখুন
+            </p>
+
+            {/* Primary CTA: Open Live Camera Barcode / QR Scanner */}
+            <button
+              type="button"
+              disabled={searching}
+              onClick={() => {
+                setSearchError(null);
+                setScannerOpen(true);
+              }}
+              className="mt-5 flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#9C27B0] via-[#7B1FA2] to-[#6A1B9A] px-4 text-[16px] font-extrabold text-white shadow-[0_12px_24px_-12px_rgba(106,27,154,0.75)] transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Scan className="h-6 w-6 shrink-0 stroke-[2.2]" />
+              <span>বারকোড / কিউআর স্ক্যান করুন</span>
+            </button>
+
+            {/* Hairline Divider with "অথবা" */}
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#EAE3F2]" />
+              <span className="rounded-full bg-[#F4EFFA] px-4 py-1 text-xs font-bold text-[#6B5F7D]">
+                অথবা
+              </span>
+              <div className="h-px flex-1 bg-[#EAE3F2]" />
+            </div>
+
+            {/* Manual Order ID Search Form */}
+            <form onSubmit={handleOrderSearch} className="space-y-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-[#3B1760]" />
+                <input
+                  ref={searchInputRef}
+                  id="delivery-order-id"
+                  type="text"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  value={orderQuery}
+                  onChange={(e) => {
+                    setOrderQuery(e.target.value.toUpperCase());
+                    setSearchError(null);
+                  }}
+                  placeholder="অর্ডার আইডি লিখুন (যেমন: GK-2026-0066)"
+                  className="h-[52px] w-full rounded-2xl border border-[#8E5AB8] bg-white pr-10 pl-11 text-[14.5px] font-bold text-[#24133D] placeholder:font-medium placeholder:text-[#786D8A] focus:border-[#6A1B9A] focus:ring-2 focus:ring-[#7B1FA2]/15 focus:outline-none"
+                />
+                {orderQuery && (
                   <button
                     type="button"
-                    onClick={() => setShowPin((prev) => !prev)}
-                    aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
-                    className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#6A11CB] hover:bg-[#F3E8FF]"
-                  >
-                    {showPin ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-
-                {pinError && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#B91C1C]">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{pinError}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={pinSubmitting || pinInput.trim().length < 4}
-                  className="mt-3.5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#6A11CB] via-[#7E1AD9] to-[#FF4D8D] text-sm font-extrabold text-white shadow-[0_14px_26px_-14px_rgba(106,17,203,0.75)] transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
-                >
-                  <ShieldCheck className="h-4.5 w-4.5" />
-                  <span>{pinSubmitting ? 'যাচাই হচ্ছে...' : 'পোর্টাল আনলক করুন'}</span>
-                </button>
-              </form>
-            ) : (
-              /* STEP 1: ORDER ID SEARCH CARD (MATCHING ATTACHED REFERENCE) */
-              <>
-                <form
-                  onSubmit={handleOrderSearch}
-                  className="rounded-3xl border border-[#EBD8FF] bg-white p-5 shadow-[0_18px_36px_-22px_rgba(106,17,203,0.38)]"
-                >
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#6A11CB]">
-                      <ScanBarcode className="h-5 w-5" />
-                    </span>
-                    <label
-                      htmlFor="delivery-order-id"
-                      className="text-base font-extrabold text-[#1F1235]"
-                    >
-                      অর্ডার আইডি লিখুন
-                    </label>
-                  </div>
-
-                  <input
-                    ref={searchInputRef}
-                    id="delivery-order-id"
-                    type="text"
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    value={orderQuery}
-                    onChange={(e) => {
-                      setOrderQuery(e.target.value.toUpperCase());
+                    aria-label="মুছুন"
+                    onClick={() => {
+                      setOrderQuery('');
                       setSearchError(null);
+                      searchInputRef.current?.focus();
                     }}
-                    placeholder="GK-2026-0023"
-                    className="h-12 w-full rounded-2xl border border-[#D8C2F4] bg-[#FAF8FC] px-4 text-base font-bold text-[#1F1235] placeholder:font-medium placeholder:text-[#9888B0] focus:border-[#6A11CB] focus:bg-white focus:outline-none"
-                  />
-
-                  {searchError && (
-                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#B91C1C]">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{searchError}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={searching || !orderQuery.trim()}
-                    className="mt-3.5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#6A11CB] to-[#8C1FE0] text-[15px] font-extrabold text-white shadow-[0_14px_26px_-14px_rgba(106,17,203,0.78)] transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
+                    className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#786D8A] hover:bg-[#F3E8FF] hover:text-[#4A148C]"
                   >
-                    <Search className="h-4.5 w-4.5" />
-                    <span>{searching ? 'খোঁজা হচ্ছে...' : 'অর্ডার সার্চ করুন'}</span>
+                    <X className="h-4 w-4" />
                   </button>
-                </form>
+                )}
+              </div>
 
-                {/* Hint strip */}
-                <div className="flex items-start gap-2.5 rounded-2xl border border-[#EBD8FF] bg-white/90 px-4 py-3 text-xs font-semibold text-[#5C4A78] shadow-xs">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#6A11CB]" />
-                  <span>
-                    অর্ডার আইডি প্যাকেটের গায়ে বা WhatsApp-এ দেওয়া আছে।
-                  </span>
+              {searchError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-bold leading-relaxed text-[#B91C1C]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{searchError}</span>
                 </div>
-              </>
-            )}
-          </section>
-        </div>
+              )}
 
-        {/* 3-Step Visual Delivery Workflow Strip */}
-        <section className="mx-auto mt-6 max-w-md rounded-3xl border border-[#EBD8FF]/80 bg-gradient-to-r from-[#F6EEFF] via-[#FCF9FF] to-[#FFF0F6] px-4 py-4 lg:mt-10 lg:max-w-3xl">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="flex flex-col items-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#6A11CB] shadow-sm ring-1 ring-[#EBD8FF]">
-                <Search className="h-4.5 w-4.5" />
-              </span>
-              <p className="mt-2 text-[11px] font-extrabold leading-tight text-[#2D115B] sm:text-xs">
-                ১. অর্ডার খুঁজুন
-              </p>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#6A11CB] shadow-sm ring-1 ring-[#EBD8FF]">
-                <Package className="h-4.5 w-4.5" />
-              </span>
-              <p className="mt-2 text-[11px] font-extrabold leading-tight text-[#2D115B] sm:text-xs">
-                ২. ডেলিভারি দিন
-              </p>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0F7A4D] text-white shadow-sm">
-                <Check className="h-4.5 w-4.5" />
-              </span>
-              <p className="mt-2 text-[11px] font-extrabold leading-tight text-[#2D115B] sm:text-xs">
-                ৩. পেমেন্ট নিশ্চিত করুন
+              <button
+                type="submit"
+                disabled={searching || !orderQuery.trim()}
+                className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#E1C4FA] text-[15.5px] font-extrabold text-[#4A148C] transition-colors hover:bg-[#D5B1F6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {searching ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#4A148C]/30 border-t-[#4A148C]" />
+                    <span>অর্ডার খোঁজা হচ্ছে...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="h-4.5 w-4.5 stroke-[2.3]" />
+                    <span>অর্ডার খুঁজুন</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Minimal Empty State (Zero Recent Orders / Stats / Large Hero Image) */}
+            <div className="mt-10 pb-2 text-center">
+              <EmptySearchParcelIcon />
+              <h2 className="mt-3 text-[18px] font-extrabold tracking-tight text-[#24133D]">
+                এখনো কোনো অর্ডার খোঁজা হয়নি
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-[260px] text-[13px] font-medium leading-relaxed text-[#6B5F7D]">
+                বারকোড/কিউআর স্ক্যান করুন অথবা অর্ডার আইডি লিখে খুঁজুন
               </p>
             </div>
           </div>
-        </section>
+        )}
       </main>
+
+      {/* Live Camera Barcode & QR Scanner Overlay */}
+      <DeliveryBarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={handleBarcodeScanned}
+        onFallbackManual={() => {
+          setScannerOpen(false);
+          window.setTimeout(() => searchInputRef.current?.focus(), 60);
+        }}
+      />
     </div>
   );
 }

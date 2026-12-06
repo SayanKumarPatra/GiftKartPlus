@@ -76,6 +76,7 @@ import {
   resolveOrderReceipt,
 } from '../../utils/orderReceiptPdf';
 import { MobileOrderDetailsView } from '../../components/storefront/MobileOrderDetailsView';
+import { OrderBarcode } from '../../components/order/OrderBarcode';
 
 /* ============================================================================
  * #14 ORDER DETAILS PAGE (/order/:orderNumber)
@@ -255,6 +256,9 @@ export function OrderDetailsPage() {
             <h1 className="mt-1 font-mono text-xl font-extrabold text-[#1E1035] sm:text-3xl break-all">
               {order.orderNumber}
             </h1>
+            <div className="mt-2">
+              <OrderBarcode orderNumber={order.orderNumber} align="left" />
+            </div>
             <p className="mt-1 text-xs text-[#594A6B] leading-relaxed">
               {t('placedOnLabel')}{' '}
               {language === 'bn'

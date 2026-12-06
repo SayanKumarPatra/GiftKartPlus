@@ -33,6 +33,7 @@ import {
   type VehicleMotionMode,
 } from './OrderTrackingVehicleLottie';
 import { MobileOrderDetailsReviewSection } from './MobileOrderDetailsReviewSection';
+import { OrderBarcode } from '../order/OrderBarcode';
 import { formatInr } from '../../utils/format';
 import {
   normalizeOrderStatus,
@@ -904,13 +905,18 @@ export function MobileOrderDetailsView({
           </div>
 
           <dl className="divide-y divide-[#F2EAF9] text-[12px]">
-            <div className="flex items-center justify-between gap-2 py-1.5 first:pt-0.5">
-              <dt className="shrink-0 font-medium text-[#5A4E6E]">
-                {language === 'bn' ? 'অর্ডার আইডি' : 'Order ID'}
-              </dt>
-              <dd className="min-w-0 truncate text-right font-bold tabular-nums text-[#230B44]">
-                {currentOrder.orderNumber}
-              </dd>
+            <div className="py-1.5 first:pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="shrink-0 font-medium text-[#5A4E6E]">
+                  {language === 'bn' ? 'অর্ডার আইডি' : 'Order ID'}
+                </dt>
+                <dd className="min-w-0 truncate text-right font-bold tabular-nums text-[#230B44]">
+                  {currentOrder.orderNumber}
+                </dd>
+              </div>
+              <div className="mt-1.5 flex justify-center">
+                <OrderBarcode orderNumber={currentOrder.orderNumber} align="center" />
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 py-1.5">
