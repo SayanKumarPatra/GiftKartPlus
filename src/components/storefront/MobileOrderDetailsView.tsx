@@ -35,6 +35,10 @@ import { MobileOrderDetailsReviewSection } from './MobileOrderDetailsReviewSecti
 import { OrderBarcode } from '../order/OrderBarcode';
 import { formatInr } from '../../utils/format';
 import {
+  calculateItemPricing,
+  calculateOrderPricing,
+} from '../../utils/pricing';
+import {
   normalizeOrderStatus,
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
@@ -670,6 +674,15 @@ export function MobileOrderDetailsView({
                 item.productNameSnapshot,
                 'name'
               );
+              const itemPricing = calculateItemPricing({
+                sellingUnitPriceInr: item.unitPriceInrSnapshot,
+                originalUnitPriceInr: item.originalUnitPriceInrSnapshot,
+                quantity: item.quantity,
+              });
+              const lineSelling = item.lineTotalInr || itemPricing.lineSellingTotalInr;
+              const lineOriginal = Math.max(itemPricing.lineOriginalTotalInr, lineSelling);
+              const lineDiscount = Math.max(0, lineOriginal - lineSelling);
+              const discountPct = item.discountPercentSnapshot || itemPricing.discountPercent;
               return (
                 <li
                   key={`${item.productSkuSnapshot}-${idx}`}
@@ -693,11 +706,28 @@ export function MobileOrderDetailsView({
                         <span className="font-extrabold text-[#230B44]">
                           {item.quantity}
                         </span>
+                        {lineDiscount > 0 && discountPct > 0 && (
+                          <span className="ml-1.5 font-bold text-[#15803D]">
+                            · {discountPct}% OFF
+                          </span>
+                        )}
                       </p>
-                      <p className="text-[15px] font-extrabold leading-none tabular-nums text-[#F0127A] min-[390px]:text-[15.5px]">
-                        {formatInr(item.lineTotalInr)}
-                      </p>
+                      <div className="flex items-baseline gap-1.5 text-right">
+                        {lineDiscount > 0 && (
+                          <span className="text-[11px] font-semibold tabular-nums text-[#8E8899] line-through">
+                            {formatInr(lineOriginal)}
+                          </span>
+                        )}
+                        <p className="text-[15px] font-extrabold leading-none tabular-nums text-[#F0127A] min-[390px]:text-[15.5px]">
+                          {formatInr(lineSelling)}
+                        </p>
+                      </div>
                     </div>
+                    {lineDiscount > 0 && (
+                      <p className="mt-0.5 text-[10.5px] font-bold text-[#15803D]">
+                        You Save: {formatInr(lineDiscount)}
+                      </p>
+                    )}
                   </div>
                 </li>
               );
@@ -926,18 +956,94 @@ export function MobileOrderDetailsView({
               </dd>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pb-0.5 pt-1.5">
-              <dt className="shrink-0 font-semibold text-[#3C2B57]">
-                {language === 'bn'
-                  ? 'মোট পরিমাণ'
-                  : language === 'hi'
-                    ? 'कुल राशि'
-                    : 'Total Amount'}
-              </dt>
-              <dd className="text-right text-[15.5px] font-extrabold leading-none tabular-nums text-[#F0127A]">
-                {formatInr(currentOrder.grandTotalInr)}
-              </dd>
-            </div>
+            {(() => {
+              const orderPricing = calculateOrderPricing(currentOrder);
+              return (
+                <>
+                  {orderPricing.hasProductDiscount && (
+                    <>
+                      <div className="flex items-center justify-between gap-2 py-1.5">
+                        <dt className="shrink-0 font-medium text-[#5A4E6E]">
+                          Original Price
+                        </dt>
+                        <dd className="text-right font-semibold tabular-nums text-[#8E8899] line-through">
+                          {formatInr(orderPricing.originalSubtotalInr)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-1.5">
+                        <dt className="shrink-0 font-semibold text-[#15803D]">
+                          {t('productDiscount')} ({orderPricing.productDiscountPercent}%)
+                        </dt>
+                        <dd className="text-right font-bold tabular-nums text-[#15803D]">
+                          - {formatInr(orderPricing.productDiscountInr)}
+                        </dd>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-center justify-between gap-2 py-1.5">
+                    <dt className="shrink-0 font-medium text-[#5A4E6E]">
+                      {t('subtotal')}
+                    </dt>
+                    <dd className="text-right font-semibold tabular-nums text-[#230B44]">
+                      {formatInr(orderPricing.sellingSubtotalInr)}
+                    </dd>
+                  </div>
+                  {orderPricing.hasCouponDiscount && (
+                    <div className="flex items-center justify-between gap-2 py-1.5">
+                      <dt className="shrink-0 font-semibold text-[#15803D]">
+                        {t('couponDiscount')}
+                        {currentOrder.couponCode ? ` (${currentOrder.couponCode})` : ''}
+                      </dt>
+                      <dd className="text-right font-bold tabular-nums text-[#15803D]">
+                        - {formatInr(orderPricing.couponDiscountInr)}
+                      </dd>
+                    </div>
+                  )}
+                  {orderPricing.giftWrapChargeInr > 0 && (
+                    <div className="flex items-center justify-between gap-2 py-1.5">
+                      <dt className="shrink-0 font-medium text-[#5A4E6E]">
+                        Gift Wrap
+                      </dt>
+                      <dd className="text-right font-semibold tabular-nums text-[#230B44]">
+                        + {formatInr(orderPricing.giftWrapChargeInr)}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 py-1.5">
+                    <dt className="shrink-0 font-medium text-[#5A4E6E]">
+                      {t('deliveryCharge')}
+                    </dt>
+                    <dd className="text-right font-bold tabular-nums text-[#15803D]">
+                      {orderPricing.deliveryChargeInr === 0
+                        ? t('free')
+                        : formatInr(orderPricing.deliveryChargeInr)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pb-0.5 pt-1.5">
+                    <dt className="shrink-0 font-semibold text-[#3C2B57]">
+                      {language === 'bn'
+                        ? 'মোট পরিমাণ'
+                        : language === 'hi'
+                          ? 'कुल राशि'
+                          : 'Final Price'}
+                    </dt>
+                    <dd className="text-right text-[15.5px] font-extrabold leading-none tabular-nums text-[#F0127A]">
+                      {formatInr(orderPricing.grandTotalInr)}
+                    </dd>
+                  </div>
+                  {orderPricing.hasAnyDiscount && (
+                    <div className="pt-1.5">
+                      <p className="rounded-[9px] bg-[#DCFCE7] px-2.5 py-1 text-center text-[11.5px] font-bold text-[#15803D]">
+                        You Save: {formatInr(orderPricing.totalDiscountInr)}
+                        {orderPricing.totalDiscountPercent > 0
+                          ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                          : ''}
+                      </p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </dl>
         </section>
 

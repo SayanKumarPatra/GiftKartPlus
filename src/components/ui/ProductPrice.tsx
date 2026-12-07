@@ -1,5 +1,6 @@
 import { ArrowDown } from 'lucide-react';
 import { formatInr } from '../../utils/format';
+import { calculateItemPricing } from '../../utils/pricing';
 
 export type ProductPriceSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -7,6 +8,7 @@ interface ProductPriceProps {
   priceInr: number;
   compareAtPriceInr?: number | null;
   size?: ProductPriceSize;
+  showSavings?: boolean;
   className?: string;
 }
 
@@ -18,6 +20,7 @@ const SIZE_STYLES: Record<
     discount: string;
     mrp: string;
     price: string;
+    savings: string;
   }
 > = {
   xs: {
@@ -26,6 +29,7 @@ const SIZE_STYLES: Record<
     discount: 'text-[10.5px] font-extrabold',
     mrp: 'text-[10.5px] font-semibold',
     price: 'text-[13.5px] font-extrabold',
+    savings: 'text-[10.5px] font-bold',
   },
   sm: {
     wrapper: 'gap-x-1.5 gap-y-0.5',
@@ -33,6 +37,7 @@ const SIZE_STYLES: Record<
     discount: 'text-[11px] font-extrabold min-[375px]:text-[11.5px] lg:text-[12px]',
     mrp: 'text-[11px] font-semibold min-[375px]:text-[11.5px] lg:text-[12px]',
     price: 'text-[14px] font-black min-[375px]:text-[14.5px] lg:text-[16px]',
+    savings: 'text-[11.5px] font-bold',
   },
   md: {
     wrapper: 'gap-x-2 gap-y-1',
@@ -40,6 +45,7 @@ const SIZE_STYLES: Record<
     discount: 'text-[13.5px] font-extrabold',
     mrp: 'text-[14.5px] font-semibold',
     price: 'text-[22px] font-black tracking-[-0.02em]',
+    savings: 'text-[12.5px] font-bold',
   },
   lg: {
     wrapper: 'gap-x-2.5 gap-y-1',
@@ -47,6 +53,7 @@ const SIZE_STYLES: Record<
     discount: 'text-[15px] font-extrabold',
     mrp: 'text-[16px] font-semibold',
     price: 'text-[28px] font-black tracking-[-0.02em]',
+    savings: 'text-[13px] font-bold',
   },
 };
 
@@ -54,22 +61,20 @@ const SIZE_STYLES: Record<
  * Unified GiftKart product price display used consistently across
  * Homepage, Categories, Product Cards, Wishlist, Cart, Search, and Product Details.
  *
- * Format: ↓ 30%  ₹70  ₹49
- * - Thick green down arrow + green percentage (no OFF text, no pill/badge/background)
- * - Strikethrough original MRP
- * - Larger bold pink selling price
+ * Format: ↓ 30%  ₹70  ₹49 (+ optional You Save: ₹21 on Product Detail views)
  */
 export function ProductPrice({
   priceInr,
   compareAtPriceInr,
   size = 'sm',
+  showSavings = false,
   className = '',
 }: ProductPriceProps) {
-  const hasDiscount =
-    typeof compareAtPriceInr === 'number' && compareAtPriceInr > priceInr;
-  const discountPct = hasDiscount
-    ? Math.round(((compareAtPriceInr - priceInr) / compareAtPriceInr) * 100)
-    : 0;
+  const pricing = calculateItemPricing({
+    sellingUnitPriceInr: priceInr,
+    originalUnitPriceInr: compareAtPriceInr,
+    quantity: 1,
+  });
 
   const s = SIZE_STYLES[size];
 
@@ -77,26 +82,34 @@ export function ProductPrice({
     <div
       className={`inline-flex flex-wrap items-baseline leading-none ${s.wrapper} ${className}`}
     >
-      {discountPct > 0 && (
+      {pricing.discountPercent > 0 && (
         <span
           className={`inline-flex items-center gap-[1px] leading-none text-[#008C1E] tabular-nums ${s.discount}`}
         >
           <ArrowDown className={`shrink-0 ${s.arrow}`} aria-hidden="true" />
-          <span>{discountPct}%</span>
+          <span>{pricing.discountPercent}%</span>
         </span>
       )}
 
-      {hasDiscount && (
+      {pricing.hasDiscount && (
         <span
           className={`leading-none text-[#8E8899] line-through tabular-nums ${s.mrp}`}
         >
-          {formatInr(compareAtPriceInr)}
+          {formatInr(pricing.originalUnitPriceInr)}
         </span>
       )}
 
       <span className={`leading-none text-[#FF0F7B] tabular-nums ${s.price}`}>
-        {formatInr(priceInr)}
+        {formatInr(pricing.sellingUnitPriceInr)}
       </span>
+
+      {showSavings && pricing.hasDiscount && (
+        <span
+          className={`w-full pt-0.5 leading-snug text-[#008C1E] tabular-nums ${s.savings}`}
+        >
+          You Save: {formatInr(pricing.unitDiscountInr)} ({pricing.discountPercent}% OFF)
+        </span>
+      )}
     </div>
   );
 }

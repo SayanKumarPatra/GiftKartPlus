@@ -17,6 +17,7 @@ import {
   resolveOrderReceipt,
 } from '../../utils/orderReceiptPdf';
 import { normalizeOfficialContactFields } from '../../utils/storefrontHelpers';
+import { calculateOrderPricing } from '../../utils/pricing';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistoryOverlay } from '../../hooks/useHistoryOverlay';
@@ -104,7 +105,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   const orderDateLabel = formatReceiptDateTime(order.createdAt) || '—';
   const deliveredDateLabel = formatReceiptDateTime(receipt.deliveredAt) || '—';
   const fullDeliveryAddress = buildCleanDeliveryAddress(order) || '—';
-  const hasGiftWrap = Number(order.giftWrapChargeInr) > 0;
+  const orderPricing = calculateOrderPricing(order);
+  const hasGiftWrap = orderPricing.giftWrapChargeInr > 0;
 
   const handleDownloadPdf = async () => {
     if (downloading) return;
@@ -362,14 +364,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {order.items.map((item, idx) => {
-                      const rawLine =
-                        Math.max(0, Number(item.unitPriceInrSnapshot) || 0) *
-                        Math.max(1, Number(item.quantity) || 1);
-                      const itemDiscount = Math.max(
-                        0,
-                        Math.round(rawLine - (Number(item.lineTotalInr) || 0))
-                      );
+                    {orderPricing.items.map((entry, idx) => {
+                      const { item } = entry;
                       const variantStr = Object.entries(item.selectedVariants || {})
                         .map(([k, v]) => `${k}: ${v}`)
                         .join(' | ');
@@ -412,13 +408,35 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                             {item.quantity}
                           </td>
                           <td className="py-2.5 px-2 text-center border-r border-[#D9D9DC] whitespace-nowrap">
-                            {formatInrClean(item.unitPriceInrSnapshot)}
+                            {entry.hasDiscount ? (
+                              <div className="leading-tight">
+                                <span className="block text-[11px] text-[#777777] line-through">
+                                  {formatInrClean(entry.originalUnitPriceInr)}
+                                </span>
+                                <span className="font-semibold text-[#111111]">
+                                  {formatInrClean(entry.sellingUnitPriceInr)}
+                                </span>
+                              </div>
+                            ) : (
+                              formatInrClean(entry.sellingUnitPriceInr)
+                            )}
                           </td>
                           <td className="py-2.5 px-2 text-center border-r border-[#D9D9DC] whitespace-nowrap">
-                            {formatInrClean(itemDiscount)}
+                            {entry.hasDiscount ? (
+                              <div className="leading-tight font-semibold text-[#15803D]">
+                                <span>-{formatInrClean(entry.lineDiscountInr)}</span>
+                                {entry.discountPercent > 0 && (
+                                  <span className="block text-[10.5px]">
+                                    ({entry.discountPercent}% OFF)
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              formatInrClean(0)
+                            )}
                           </td>
                           <td className="py-2.5 px-2.5 text-center font-extrabold whitespace-nowrap">
-                            {formatInrClean(item.lineTotalInr)}
+                            {formatInrClean(entry.lineSellingTotalInr)}
                           </td>
                         </tr>
                       );
@@ -443,38 +461,68 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
               </div>
 
               <div className="border border-[#D9D9DC] rounded-[10px] p-1 text-[14px] sm:text-[15px]">
+                {orderPricing.hasProductDiscount && (
+                  <>
+                    <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE] text-[#555555]">
+                      <span>Original Price</span>
+                      <span className="line-through">
+                        {formatInrClean(orderPricing.originalSubtotalInr)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE] font-semibold text-[#15803D]">
+                      <span>
+                        Product Discount ({orderPricing.productDiscountPercent}%)
+                      </span>
+                      <span>-{formatInrClean(orderPricing.productDiscountInr)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE]">
                   <span>Subtotal</span>
-                  <span>{formatInrClean(order.subtotalInr)}</span>
+                  <span>{formatInrClean(orderPricing.sellingSubtotalInr)}</span>
                 </div>
                 {hasGiftWrap && (
                   <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE]">
                     <span>Gift Wrap</span>
-                    <span>{formatInrClean(order.giftWrapChargeInr)}</span>
+                    <span>{formatInrClean(orderPricing.giftWrapChargeInr)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE]">
                   <span>Delivery Charge</span>
-                  <span className={order.deliveryChargeInr > 0 ? '' : 'font-extrabold'}>
-                    {order.deliveryChargeInr > 0
-                      ? formatInrClean(order.deliveryChargeInr)
+                  <span className={orderPricing.deliveryChargeInr > 0 ? '' : 'font-extrabold'}>
+                    {orderPricing.deliveryChargeInr > 0
+                      ? formatInrClean(orderPricing.deliveryChargeInr)
                       : 'FREE'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE]">
-                  <span>
-                    Discount{order.couponCode ? ` (${order.couponCode})` : ''}
-                  </span>
-                  <span>
-                    {order.discountInr > 0
-                      ? `-${formatInrClean(order.discountInr)}`
-                      : formatInrClean(0)}
-                  </span>
-                </div>
+                {orderPricing.hasCouponDiscount ? (
+                  <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE] font-semibold text-[#15803D]">
+                    <span>
+                      Coupon Discount{order.couponCode ? ` (${order.couponCode})` : ''}
+                    </span>
+                    <span>-{formatInrClean(orderPricing.couponDiscountInr)}</span>
+                  </div>
+                ) : !orderPricing.hasProductDiscount ? (
+                  <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE]">
+                    <span>Discount</span>
+                    <span>{formatInrClean(0)}</span>
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between bg-[#EFEFF0] rounded-[9px] px-3.5 py-2 my-0.5 text-[19px] sm:text-[21px] font-extrabold">
                   <span>Grand Total</span>
-                  <span>{formatInrClean(order.grandTotalInr)}</span>
+                  <span>{formatInrClean(orderPricing.grandTotalInr)}</span>
                 </div>
+                {orderPricing.hasAnyDiscount && (
+                  <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-[#ECECEE] bg-[#ECFDF5] rounded-[7px] my-0.5 text-[13px] font-bold text-[#15803D]">
+                    <span>You Save</span>
+                    <span>
+                      {formatInrClean(orderPricing.totalDiscountInr)}
+                      {orderPricing.totalDiscountPercent > 0
+                        ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                        : ''}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2 text-[13.5px] sm:text-[14.5px]">
                   <span className="shrink-0">Payment Method</span>
                   <span className="text-right">{receipt.paymentMethod}</span>

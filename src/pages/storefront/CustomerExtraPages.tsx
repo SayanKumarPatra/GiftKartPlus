@@ -35,6 +35,7 @@ import { useToast } from '../../context/ToastContext';
 import { STUDIO_MEDIA } from '../../config/appConfig';
 import type { DemoOrder, SavedAddress } from '../../types';
 import { formatDateTime, formatInr } from '../../utils/format';
+import { calculateOrderPricing } from '../../utils/pricing';
 import {
   validateEmail,
   validateIndianPhone,
@@ -361,12 +362,18 @@ export function OrderDetailsPage() {
       <DeliveryVanTracker order={order} />
 
       {/* Ordered Items */}
+      {(() => {
+        const orderPricing = calculateOrderPricing(order);
+        return (
+          <>
       <div className="space-y-4 rounded-2xl border border-[#EFE3FF] bg-white p-4 sm:p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.1)]">
         <h2 className="text-base font-extrabold text-[#1E1035]">
-          {t('orderItems')} ({order.items.reduce((s, i) => s + i.quantity, 0)})
+          {t('orderItems')} ({orderPricing.itemCount})
         </h2>
         <div className="divide-y divide-[#F0E4FF]">
-          {order.items.map((item, idx) => (
+          {orderPricing.items.map((entry, idx) => {
+            const { item } = entry;
+            return (
             <div
               key={`${item.productSkuSnapshot}-${idx}`}
               className="flex gap-4 py-4 first:pt-0 last:pb-0"
@@ -385,13 +392,30 @@ export function OrderDetailsPage() {
                       {localizeEntity(item.productNameSnapshot, 'name')}
                     </p>
                     <p className="font-mono text-[11px] text-[#7B6496]">
-                      {t('sku')}: {item.productSkuSnapshot} · {formatInr(item.unitPriceInrSnapshot)} ×{' '}
-                      {item.quantity}
+                      {t('sku')}: {item.productSkuSnapshot} ·{' '}
+                      {entry.hasDiscount && (
+                        <span className="mr-1 line-through text-[#9A8BB0]">
+                          {formatInr(entry.originalUnitPriceInr)}
+                        </span>
+                      )}
+                      {formatInr(entry.sellingUnitPriceInr)} × {item.quantity}
                     </p>
+                    {entry.hasDiscount && (
+                      <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
+                        Discount: {entry.discountPercent}% · You Save: {formatInr(entry.lineDiscountInr)}
+                      </p>
+                    )}
                   </div>
-                  <span className="font-mono text-sm font-extrabold tabular-nums text-[#6A11CB]">
-                    {formatInr(item.lineTotalInr)}
-                  </span>
+                  <div className="text-right">
+                    {entry.hasDiscount && (
+                      <p className="font-mono text-xs tabular-nums text-[#8E8899] line-through">
+                        {formatInr(entry.lineOriginalTotalInr)}
+                      </p>
+                    )}
+                    <span className="font-mono text-sm font-extrabold tabular-nums text-[#6A11CB]">
+                      {formatInr(entry.lineSellingTotalInr)}
+                    </span>
+                  </div>
                 </div>
                 {Object.keys(item.selectedVariants).length > 0 && (
                   <p className="mt-1 text-xs text-[#594A6B]">
@@ -457,7 +481,8 @@ export function OrderDetailsPage() {
                 })()}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -484,22 +509,48 @@ export function OrderDetailsPage() {
 
         <div className="space-y-1.5 rounded-2xl border border-[#EFE3FF] bg-white p-5 text-xs">
           <p className="font-extrabold text-[#1E1035]">{t('orderSummary')}</p>
+          {orderPricing.hasProductDiscount && (
+            <>
+              <div className="flex justify-between text-[#594A6B]">
+                <span>Original Price</span>
+                <span className="font-mono text-[#8E8899] line-through">
+                  {formatInr(orderPricing.originalSubtotalInr)}
+                </span>
+              </div>
+              <div className="flex justify-between font-semibold text-emerald-700">
+                <span>
+                  {t('productDiscount')} ({orderPricing.productDiscountPercent}%)
+                </span>
+                <span className="font-mono">
+                  -{formatInr(orderPricing.productDiscountInr)}
+                </span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between text-[#594A6B]">
             <span>{t('subtotal')}</span>
-            <span className="font-mono">{formatInr(order.subtotalInr)}</span>
+            <span className="font-mono">{formatInr(orderPricing.sellingSubtotalInr)}</span>
           </div>
-          {order.discountInr > 0 && (
-            <div className="flex justify-between text-emerald-700">
-              <span>{t('discount')} {order.couponCode ? `(${order.couponCode})` : ''}</span>
-              <span className="font-mono">-{formatInr(order.discountInr)}</span>
+          {orderPricing.hasCouponDiscount && (
+            <div className="flex justify-between font-semibold text-emerald-700">
+              <span>
+                {t('couponDiscount')} {order.couponCode ? `(${order.couponCode})` : ''}
+              </span>
+              <span className="font-mono">-{formatInr(orderPricing.couponDiscountInr)}</span>
+            </div>
+          )}
+          {orderPricing.giftWrapChargeInr > 0 && (
+            <div className="flex justify-between text-[#594A6B]">
+              <span>Gift Wrap</span>
+              <span className="font-mono">+{formatInr(orderPricing.giftWrapChargeInr)}</span>
             </div>
           )}
           <div className="flex justify-between text-[#594A6B]">
             <span>{t('deliveryCharge')}</span>
             <span className="font-mono">
-              {order.deliveryChargeInr === 0
+              {orderPricing.deliveryChargeInr === 0
                 ? t('free')
-                : formatInr(order.deliveryChargeInr)}
+                : formatInr(orderPricing.deliveryChargeInr)}
             </span>
           </div>
           <div className="flex justify-between text-[#594A6B]">
@@ -511,11 +562,22 @@ export function OrderDetailsPage() {
           <div className="flex justify-between border-t border-[#EFE3FF] pt-2 text-sm font-extrabold text-[#1E1035]">
             <span>{t('grandTotal')}</span>
             <span className="font-mono text-[#6A11CB]">
-              {formatInr(order.grandTotalInr)}
+              {formatInr(orderPricing.grandTotalInr)}
             </span>
           </div>
+          {orderPricing.hasAnyDiscount && (
+            <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-center text-xs font-bold text-emerald-800">
+              You Save: {formatInr(orderPricing.totalDiscountInr)}
+              {orderPricing.totalDiscountPercent > 0
+                ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                : ''}
+            </div>
+          )}
         </div>
       </div>
+          </>
+        );
+      })()}
 
       {/* Status History & Cancellation Controls */}
       <div className="space-y-4 rounded-2xl border border-[#EFE3FF] bg-white p-6">

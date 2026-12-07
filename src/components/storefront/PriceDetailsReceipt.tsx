@@ -1,6 +1,7 @@
 import { BadgePercent, Heart, ReceiptText, Wallet } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatInr } from '../../utils/format';
+import { calculateDiscountPercent, roundInr } from '../../utils/pricing';
 
 interface PriceDetailsReceiptProps {
   itemCount: number;
@@ -9,6 +10,7 @@ interface PriceDetailsReceiptProps {
   couponDiscountInr?: number;
   appliedCouponCode?: string;
   giftWrapChargeInr?: number;
+  deliveryChargeInr?: number;
   showFreeDeliveryRow?: boolean;
   grandTotalInr: number;
 }
@@ -62,11 +64,23 @@ export function PriceDetailsReceipt({
   couponDiscountInr = 0,
   appliedCouponCode,
   giftWrapChargeInr = 0,
+  deliveryChargeInr,
   showFreeDeliveryRow = false,
   grandTotalInr,
 }: PriceDetailsReceiptProps) {
   const { t } = useLanguage();
-  const totalDiscountInr = Math.max(0, productDiscountInr + couponDiscountInr);
+  const safeOriginal = roundInr(productPriceInr);
+  const safeProductDiscount = roundInr(productDiscountInr);
+  const safeCouponDiscount = roundInr(couponDiscountInr);
+  const totalDiscountInr = Math.max(0, safeProductDiscount + safeCouponDiscount);
+  const productDiscountPercent = calculateDiscountPercent(
+    safeOriginal,
+    Math.max(0, safeOriginal - safeProductDiscount),
+  );
+  const totalDiscountPercent = calculateDiscountPercent(
+    safeOriginal,
+    Math.max(0, safeOriginal - totalDiscountInr),
+  );
 
   return (
     <div className="gk-receipt-paper-wrap">
@@ -97,19 +111,21 @@ export function PriceDetailsReceipt({
           <div className="flex items-center justify-between gap-2">
             <dt className="font-semibold text-[#16A34A]">
               {t('productDiscount')}
+              {productDiscountPercent > 0 ? ` (${productDiscountPercent}%)` : ''}
             </dt>
             <dd className="font-bold tabular-nums text-[#16A34A]">
-              - {formatInr(productDiscountInr)}
+              - {formatInr(safeProductDiscount)}
             </dd>
           </div>
 
-          {couponDiscountInr > 0 && appliedCouponCode && (
+          {safeCouponDiscount > 0 && (
             <div className="flex items-center justify-between gap-2">
               <dt className="font-semibold text-[#16A34A]">
-                {t('couponDiscount')} ({appliedCouponCode})
+                {t('couponDiscount')}
+                {appliedCouponCode ? ` (${appliedCouponCode})` : ''}
               </dt>
               <dd className="font-bold tabular-nums text-[#16A34A]">
-                - {formatInr(couponDiscountInr)}
+                - {formatInr(safeCouponDiscount)}
               </dd>
             </div>
           )}
@@ -123,13 +139,24 @@ export function PriceDetailsReceipt({
             </div>
           )}
 
-          {showFreeDeliveryRow && (
+          {typeof deliveryChargeInr === 'number' && deliveryChargeInr > 0 ? (
             <div className="flex items-center justify-between gap-2">
               <dt className="font-medium text-[#2B0B4E]">
                 {t('deliveryCharge')}
               </dt>
-              <dd className="font-bold text-[#16A34A]">{t('free')}</dd>
+              <dd className="font-bold tabular-nums text-[#2B0B4E]">
+                + {formatInr(deliveryChargeInr)}
+              </dd>
             </div>
+          ) : (
+            showFreeDeliveryRow && (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="font-medium text-[#2B0B4E]">
+                  {t('deliveryCharge')}
+                </dt>
+                <dd className="font-bold text-[#16A34A]">{t('free')}</dd>
+              </div>
+            )
           )}
         </dl>
 
@@ -160,7 +187,8 @@ export function PriceDetailsReceipt({
               className="h-[17px] w-[17px] shrink-0 fill-[#16A34A] text-white"
             />
             <span>
-              {t('discount')}: {formatInr(totalDiscountInr)}
+              You Save: {formatInr(totalDiscountInr)}
+              {totalDiscountPercent > 0 ? ` (${totalDiscountPercent}% OFF)` : ''}
             </span>
           </div>
         )}

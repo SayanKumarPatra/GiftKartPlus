@@ -140,6 +140,9 @@ export interface OrderItemSnapshot {
   productNameSnapshot: string;
   productSkuSnapshot: string;
   unitPriceInrSnapshot: number;
+  originalUnitPriceInrSnapshot?: number;
+  discountPercentSnapshot?: number;
+  discountAmountInrSnapshot?: number;
   quantity: number;
   lineTotalInr: number;
   selectedVariants: Record<string, string>;
@@ -195,6 +198,9 @@ export interface DemoOrder {
   items: OrderItemSnapshot[];
   giftWrap: GiftWrapSelection;
   subtotalInr: number;
+  originalSubtotalInr?: number;
+  productDiscountInr?: number;
+  couponDiscountInr?: number;
   giftWrapChargeInr: number;
   discountInr: number;
   deliveryChargeInr: number;
@@ -223,6 +229,9 @@ export interface CreateDemoOrderInput {
   items: OrderItemSnapshot[];
   giftWrap: GiftWrapSelection;
   subtotalInr: number;
+  originalSubtotalInr?: number;
+  productDiscountInr?: number;
+  couponDiscountInr?: number;
   giftWrapChargeInr: number;
   discountInr: number;
   deliveryChargeInr: number;

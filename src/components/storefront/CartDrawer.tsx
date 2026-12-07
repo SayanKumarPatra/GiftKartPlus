@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useProducts } from '../../hooks/useStoreData';
 import { formatInr } from '../../utils/format';
+import { calculateCartPricing } from '../../utils/pricing';
 import { Button } from '../ui/Button';
 import { ProductImage } from '../ui/ProductImage';
 import { ProductPrice } from '../ui/ProductPrice';
@@ -32,6 +33,10 @@ export function CartDrawer() {
 
   const { data: products } = useProducts();
   const productById = new Map(products.map((p) => [p.id, p]));
+  const cartPricing = calculateCartPricing({
+    items,
+    productById,
+  });
 
   if (!isCartDrawerOpen) {
     return null;
@@ -170,10 +175,12 @@ export function CartDrawer() {
 
                     {(() => {
                       const matched = productById.get(item.productId);
+                      const effectiveOriginalUnit =
+                        matched?.compareAtPriceInr ?? item.compareAtPriceInr;
                       const lineMrp =
-                        matched?.compareAtPriceInr &&
-                        matched.compareAtPriceInr > item.unitPriceInr
-                          ? matched.compareAtPriceInr * item.quantity
+                        effectiveOriginalUnit &&
+                        effectiveOriginalUnit > item.unitPriceInr
+                          ? effectiveOriginalUnit * item.quantity
                           : undefined;
                       return (
                         <ProductPrice
@@ -193,6 +200,24 @@ export function CartDrawer() {
         {items.length > 0 && (
           <div className="border-t border-[#EBD8FF] bg-[#FAF6FF] px-5 py-4">
             <div className="space-y-1.5 text-sm">
+              {cartPricing.hasProductDiscount && (
+                <>
+                  <div className="flex justify-between text-[#5F4B78]">
+                    <span>Original Price</span>
+                    <span className="font-mono tabular-nums text-[#7B6496] line-through">
+                      {formatInr(cartPricing.originalSubtotalInr)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#15803D]">
+                    <span>
+                      Discount ({cartPricing.productDiscountPercent}%)
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      - {formatInr(cartPricing.productDiscountInr)}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between text-[#5F4B78]">
                 <span>{t('subtotal')}</span>
                 <span className="font-mono tabular-nums text-[#2A0E4D]">
@@ -205,6 +230,11 @@ export function CartDrawer() {
                   {formatInr(estimatedTotalInr)}
                 </span>
               </div>
+              {cartPricing.hasProductDiscount && (
+                <p className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-center text-xs font-bold text-[#15803D] tabular-nums">
+                  You Save: {formatInr(cartPricing.productDiscountInr)} ({cartPricing.productDiscountPercent}% OFF)
+                </p>
+              )}
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">

@@ -76,6 +76,7 @@ const liveStore: LiveStoreSnapshot = {
 // Strictly held in JS memory (never written to localStorage/sessionStorage for server mode)
 let adminBearerToken: string | null = null;
 let cachedAdminSession: AdminDemoSession | null = null;
+let customerBearerToken: string | null = null;
 
 // Tracks whether Express backend (/api/*) is running ('server') or static host like Vercel ('static')
 let backendMode: 'unknown' | 'server' | 'static' = 'unknown';
@@ -110,9 +111,44 @@ export function getCachedAdminSession(): AdminDemoSession | null {
   return cachedAdminSession;
 }
 
+export function getCustomerBearerToken(): string | null {
+  return customerBearerToken;
+}
+
+export function setCustomerAuthToken(token: string | null): void {
+  customerBearerToken = token && token.trim() ? token.trim() : null;
+}
+
+export function clearCustomerAuthToken(): void {
+  customerBearerToken = null;
+}
+
+export function clearPrivateLocalCache(): void {
+  liveStore.orders = [];
+  liveStore.registeredCustomers = [];
+  liveStore.newsletterSubscribers = [];
+  liveStore.adminActivityLogs = [];
+  if (typeof window === 'undefined') return;
+  const privateStorageKeys = [
+    STORAGE_KEYS.ORDERS,
+    STORAGE_KEYS.REGISTERED_CUSTOMERS,
+    STORAGE_KEYS.NEWSLETTER_SUBSCRIBERS,
+    STORAGE_KEYS.ADMIN_ACTIVITY_LOGS,
+    STORAGE_KEYS.SAVED_ADDRESSES,
+  ];
+  for (const key of privateStorageKeys) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors in restricted browsers
+    }
+  }
+}
+
 export function clearAdminAuthMemory(): void {
   adminBearerToken = null;
   cachedAdminSession = null;
+  clearPrivateLocalCache();
 }
 
 export function getLiveStore(): LiveStoreSnapshot {
@@ -156,6 +192,12 @@ export async function apiRequest<T>(
       throw new BackendUnavailableError();
     }
     headers.Authorization = `Bearer ${adminBearerToken}`;
+  } else if (url.startsWith('/api/public/') || url.startsWith('/api/push/')) {
+    if (customerBearerToken) {
+      headers.Authorization = `Bearer ${customerBearerToken}`;
+    } else if (adminBearerToken && adminBearerToken !== STATIC_ADMIN_TOKEN) {
+      headers.Authorization = `Bearer ${adminBearerToken}`;
+    }
   }
 
   let response: Response;

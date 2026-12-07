@@ -10,6 +10,7 @@ import React, {
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { services } from '../services/registry';
 import { storeQueryCache } from '../services/cache/storeQueryCache';
+import { clearCustomerAuthToken, clearPrivateLocalCache } from '../storage/serverSync';
 import { storeEvents } from '../storage/storeEvents';
 import type {
   AdminDemoSession,
@@ -222,6 +223,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             lastHydratedAtRef.current = Date.now();
             prevCustomerIdRef.current = null;
             prevAdminIdRef.current = null;
+            clearCustomerAuthToken();
+            clearPrivateLocalCache();
             storeQueryCache.clearPrivateTopics();
             setCustomerAccount(null);
             setAdminSession(null);
@@ -382,6 +385,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
     prevCustomerIdRef.current = null;
+    clearCustomerAuthToken();
+    clearPrivateLocalCache();
     storeQueryCache.clearPrivateTopics();
     setCustomerAccount(null);
     storeEvents.emit('orders');
@@ -432,6 +437,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
     prevAdminIdRef.current = null;
+    clearPrivateLocalCache();
     storeQueryCache.clearPrivateTopics();
     setAdminSession(null);
     storeEvents.emit('orders');

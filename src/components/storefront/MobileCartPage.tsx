@@ -42,6 +42,7 @@ import {
   ContinueArrowIcon,
 } from '../ui/CheckoutActionIcons';
 import { formatInr } from '../../utils/format';
+import { calculateCartPricing } from '../../utils/pricing';
 import { canNavigateBackInApp } from '../../utils/storefrontHelpers';
 
 function getCategoryTagIcon(categoryName?: string): LucideIcon {
@@ -151,36 +152,22 @@ export function MobileCartPage() {
     [coupons]
   );
 
-  // Real price & discount calculations strictly derived from actual catalog data
+  // Real price & discount calculations strictly derived from single source of truth
   const pricing = useMemo(() => {
-    let totalProductPriceInr = 0;
-    let catalogDiscountInr = 0;
-
-    for (const item of items) {
-      const catalogProduct = productById.get(item.productId);
-      const compareAt =
-        catalogProduct?.compareAtPriceInr &&
-        catalogProduct.compareAtPriceInr > item.unitPriceInr
-          ? catalogProduct.compareAtPriceInr
-          : item.unitPriceInr;
-
-      totalProductPriceInr += compareAt * item.quantity;
-      catalogDiscountInr += (compareAt - item.unitPriceInr) * item.quantity;
-    }
-
-    const totalDiscountInr = catalogDiscountInr + couponDiscount;
-    const orderTotalInr = Math.max(
-      0,
-      subtotalInr + giftWrapChargeInr - couponDiscount
-    );
-
+    const calc = calculateCartPricing({
+      items,
+      productById,
+      couponDiscountInr: couponDiscount,
+      giftWrapChargeInr,
+      deliveryChargeInr: 0,
+    });
     return {
-      totalProductPriceInr,
-      catalogDiscountInr,
-      totalDiscountInr,
-      orderTotalInr,
+      totalProductPriceInr: calc.originalSubtotalInr,
+      catalogDiscountInr: calc.productDiscountInr,
+      totalDiscountInr: calc.totalDiscountInr,
+      orderTotalInr: calc.grandTotalInr,
     };
-  }, [items, productById, couponDiscount, subtotalInr, giftWrapChargeInr]);
+  }, [items, productById, couponDiscount, giftWrapChargeInr]);
 
   function handleBack() {
     if (canNavigateBackInApp()) {
@@ -347,11 +334,13 @@ export function MobileCartPage() {
               'GiftKart';
             const CategoryIcon = getCategoryTagIcon(categoryLabel);
             const saved = isWishlisted(item.productId);
+            const effectiveOriginalUnit =
+              catalogProduct?.compareAtPriceInr ?? item.compareAtPriceInr;
             const linePriceInr = item.unitPriceInr * item.quantity;
             const lineMrpInr =
-              catalogProduct?.compareAtPriceInr &&
-              catalogProduct.compareAtPriceInr > item.unitPriceInr
-                ? catalogProduct.compareAtPriceInr * item.quantity
+              effectiveOriginalUnit &&
+              effectiveOriginalUnit > item.unitPriceInr
+                ? effectiveOriginalUnit * item.quantity
                 : undefined;
 
             return (

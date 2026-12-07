@@ -27,6 +27,8 @@ import {
   STATIC_ADMIN_TOKEN,
   apiRequest,
   clearAdminAuthMemory,
+  clearCustomerAuthToken,
+  clearPrivateLocalCache,
   ensureServerHydrated,
   getAdminBearerToken,
   getCachedAdminSession,
@@ -37,6 +39,7 @@ import {
   saveAdminCollection,
   savePublicLocalCollection,
   setAdminAuthMemory,
+  setCustomerAuthToken,
 } from '../../storage/serverSync';
 import { storeEvents } from '../../storage/storeEvents';
 
@@ -213,7 +216,7 @@ export class LocalCustomerDirectoryService implements ICustomerDirectoryService 
     defaultCity?: string;
   }): Promise<RegisteredCustomer> {
     try {
-      const res = await apiRequest<{ account: CustomerDemoAccount }>(
+      const res = await apiRequest<{ account: CustomerDemoAccount; customerToken?: string }>(
         '/api/public/customers/signin',
         {
           method: 'POST',
@@ -225,6 +228,9 @@ export class LocalCustomerDirectoryService implements ICustomerDirectoryService 
           },
         }
       );
+      if (typeof res.customerToken === 'string' && res.customerToken.trim()) {
+        setCustomerAuthToken(res.customerToken);
+      }
       const now = new Date().toISOString();
       return {
         id: res.account.id,
@@ -358,6 +364,8 @@ export class LocalCustomerAuthService implements ICustomerAuthService {
   }
 
   async signOut(): Promise<void> {
+    clearCustomerAuthToken();
+    clearPrivateLocalCache();
     removeStorage(STORAGE_KEYS.CUSTOMER_DEMO_ACCOUNT, 'auth');
   }
 }
@@ -672,6 +680,7 @@ export class LocalAdminAuthService implements IAdminAuthService {
       }
     }
     clearAdminAuthMemory();
+    clearPrivateLocalCache();
     writeStaticAdminSession(null);
     storeEvents.emit('auth');
   }

@@ -494,6 +494,7 @@ export function ProductDetailPage() {
                   priceInr={product.priceInr}
                   compareAtPriceInr={product.compareAtPriceInr}
                   size="lg"
+                  showSavings
                 />
               </div>
               <p className="mt-1 text-xs text-[#6E5B85]">

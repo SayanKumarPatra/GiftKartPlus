@@ -44,6 +44,7 @@ import {
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
 import { resolveOrderReceipt } from '../../utils/orderReceiptPdf';
+import { calculateItemPricing, roundInr } from '../../utils/pricing';
 
 function generateLocalOrderNumber(sequence: number): string {
   const year = new Date().getFullYear();
@@ -383,24 +384,41 @@ export class LocalOrderService implements IOrderService {
         customerAccountId,
         customer: { ...input.customer },
         items: input.items.map((item) => {
-          const unitPrice = Number(item.unitPriceInrSnapshot) || 0;
-          const qty = Math.max(1, Number(item.quantity) || 1);
+          const calc = calculateItemPricing({
+            sellingUnitPriceInr: Number(item.unitPriceInrSnapshot) || 0,
+            originalUnitPriceInr: item.originalUnitPriceInrSnapshot,
+            quantity: Math.max(1, Number(item.quantity) || 1),
+          });
           return {
             ...item,
-            unitPriceInrSnapshot: unitPrice,
-            quantity: qty,
-            lineTotalInr: unitPrice * qty,
+            unitPriceInrSnapshot: calc.sellingUnitPriceInr,
+            originalUnitPriceInrSnapshot: calc.hasDiscount
+              ? calc.originalUnitPriceInr
+              : undefined,
+            discountPercentSnapshot: calc.hasDiscount ? calc.discountPercent : undefined,
+            discountAmountInrSnapshot: calc.hasDiscount ? calc.lineDiscountInr : undefined,
+            quantity: calc.quantity,
+            lineTotalInr: calc.lineSellingTotalInr,
           };
         }),
         giftWrap: {
           ...input.giftWrap,
           chargeInrSnapshot: wrapCharge,
         },
-        subtotalInr: Number(input.subtotalInr) || 0,
+        subtotalInr: roundInr(input.subtotalInr),
+        originalSubtotalInr:
+          input.originalSubtotalInr && roundInr(input.originalSubtotalInr) > roundInr(input.subtotalInr)
+            ? roundInr(input.originalSubtotalInr)
+            : undefined,
+        productDiscountInr:
+          input.productDiscountInr && roundInr(input.productDiscountInr) > 0
+            ? roundInr(input.productDiscountInr)
+            : undefined,
+        couponDiscountInr: roundInr(input.couponDiscountInr ?? input.discountInr),
         giftWrapChargeInr: wrapCharge,
-        discountInr: Number(input.discountInr) || 0,
-        deliveryChargeInr: Number(input.deliveryChargeInr) || 0,
-        grandTotalInr: Number(input.grandTotalInr) || 0,
+        discountInr: roundInr(input.discountInr),
+        deliveryChargeInr: roundInr(input.deliveryChargeInr),
+        grandTotalInr: roundInr(input.grandTotalInr),
         couponCode: input.couponCode,
         paymentMethod: input.paymentMethod || 'Cash on Delivery (COD)',
         paymentStatus: mapCanonicalPaymentToLegacyRecord(canonicalPay),

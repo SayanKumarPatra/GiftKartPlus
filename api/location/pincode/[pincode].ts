@@ -2,12 +2,41 @@ interface VercelRequestLike {
   method?: string;
   url?: string;
   query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 interface VercelResponseLike {
   statusCode: number;
   setHeader(name: string, value: string): void;
   end(body?: string): void;
+}
+
+const PIN_RATE_WINDOW_MS = 60_000;
+const PIN_RATE_MAX_REQUESTS = 45;
+const pinRateBuckets = new Map<string, number[]>();
+
+function getClientIp(req: VercelRequestLike): string {
+  const fwd = req.headers?.['x-forwarded-for'] ?? req.headers?.['x-real-ip'];
+  const raw = Array.isArray(fwd) ? fwd[0] : fwd;
+  return (String(raw || '').split(',')[0] || 'unknown').trim().slice(0, 80);
+}
+
+function isPinRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const cutoff = now - PIN_RATE_WINDOW_MS;
+  const recent = (pinRateBuckets.get(ip) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= PIN_RATE_MAX_REQUESTS) {
+    pinRateBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  pinRateBuckets.set(ip, recent);
+  if (pinRateBuckets.size > 1000) {
+    for (const [k, list] of pinRateBuckets.entries()) {
+      if (list.every((ts) => ts <= cutoff)) pinRateBuckets.delete(k);
+    }
+  }
+  return false;
 }
 
 interface PincodeSuggestion {
@@ -53,6 +82,8 @@ function sendJson(
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.end(JSON.stringify(body));
 }
 
@@ -104,6 +135,15 @@ export default async function handler(
 ): Promise<void> {
   if (req.method && req.method !== 'GET') {
     sendJson(res, 405, { code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed.' });
+    return;
+  }
+
+  if (isPinRateLimited(getClientIp(req))) {
+    res.setHeader('Retry-After', '60');
+    sendJson(res, 429, {
+      code: 'RATE_LIMITED',
+      error: 'Too many PIN lookup requests. Please wait a moment and try again.',
+    });
     return;
   }
 

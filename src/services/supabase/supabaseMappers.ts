@@ -25,6 +25,10 @@ import type {
   StoreSettings,
   Subcategory,
 } from '../../types';
+import {
+  calculateItemPricing,
+  extractOrderPricingSnapshotFromGiftWrap,
+} from '../../utils/pricing';
 
 const DEFAULT_SUPPORT_EMAIL = 'hello.giftkart@gmail.com';
 const DEFAULT_SUPPORT_PHONE = '+91 9239505791';
@@ -321,12 +325,36 @@ export function mapStoreSettingsRows(
 }
 
 export function mapOrderItemRow(row: Record<string, unknown>): OrderItemSnapshot {
+  const unitPrice = Number(row.unit_price_inr_snapshot ?? 0);
+  const qty = Math.max(1, Number(row.quantity ?? 1));
+  const rawOriginal =
+    row.original_unit_price_inr_snapshot !== null &&
+    row.original_unit_price_inr_snapshot !== undefined
+      ? Number(row.original_unit_price_inr_snapshot)
+      : undefined;
+  const rawDiscountPct =
+    row.discount_percent_snapshot !== null &&
+    row.discount_percent_snapshot !== undefined
+      ? Number(row.discount_percent_snapshot)
+      : undefined;
+  const rawDiscountAmt =
+    row.discount_amount_inr_snapshot !== null &&
+    row.discount_amount_inr_snapshot !== undefined
+      ? Number(row.discount_amount_inr_snapshot)
+      : undefined;
+
   return {
     productId: String(row.product_id ?? ''),
     productNameSnapshot: String(row.product_name_snapshot ?? 'Gift Item'),
     productSkuSnapshot: String(row.product_sku_snapshot ?? ''),
-    unitPriceInrSnapshot: Number(row.unit_price_inr_snapshot ?? 0),
-    quantity: Math.max(1, Number(row.quantity ?? 1)),
+    unitPriceInrSnapshot: unitPrice,
+    originalUnitPriceInrSnapshot:
+      rawOriginal && rawOriginal > unitPrice ? rawOriginal : undefined,
+    discountPercentSnapshot:
+      rawDiscountPct && rawDiscountPct > 0 ? rawDiscountPct : undefined,
+    discountAmountInrSnapshot:
+      rawDiscountAmt && rawDiscountAmt > 0 ? rawDiscountAmt : undefined,
+    quantity: qty,
     lineTotalInr: Number(row.line_total_inr ?? 0),
     selectedVariants: asRecord(row.selected_variants) as Record<string, string>,
     personalizationDetails: String(row.personalization_details ?? ''),
@@ -449,12 +477,52 @@ export function mapOrderRow(
 
   const customerDetails = asRecord(row.customer_details);
   const giftWrapRaw = asRecord(row.gift_wrap);
+  const { pricingSnapshot } = extractOrderPricingSnapshotFromGiftWrap(giftWrapRaw);
   const shippingDetails = asRecord(row.shipping_details) as OrderShippingDetails;
   const paymentDetails = asRecord(row.payment_details);
   const receiptRaw =
     row.receipt && typeof row.receipt === 'object'
       ? (row.receipt as OrderReceiptRecord)
       : undefined;
+
+  const mappedItems = rawItems.map((itemRow, idx) => {
+    const baseItem = mapOrderItemRow(itemRow);
+    if (baseItem.originalUnitPriceInrSnapshot) {
+      return baseItem;
+    }
+    const snapEntry =
+      pricingSnapshot?.items[idx]?.productId === baseItem.productId
+        ? pricingSnapshot.items[idx]
+        : pricingSnapshot?.items.find((s) => s.productId === baseItem.productId);
+    if (!snapEntry || snapEntry.originalUnitPriceInr <= baseItem.unitPriceInrSnapshot) {
+      return baseItem;
+    }
+    const calc = calculateItemPricing({
+      sellingUnitPriceInr: baseItem.unitPriceInrSnapshot,
+      originalUnitPriceInr: snapEntry.originalUnitPriceInr,
+      quantity: baseItem.quantity,
+    });
+    return {
+      ...baseItem,
+      originalUnitPriceInrSnapshot: calc.originalUnitPriceInr,
+      discountPercentSnapshot: snapEntry.discountPercent || calc.discountPercent,
+      discountAmountInrSnapshot: calc.lineDiscountInr,
+    };
+  });
+
+  const subtotalInr = Number(row.subtotal_inr ?? 0);
+  const rowOriginalSubtotal =
+    row.original_subtotal_inr !== null && row.original_subtotal_inr !== undefined
+      ? Number(row.original_subtotal_inr)
+      : pricingSnapshot?.originalSubtotalInr;
+  const rowProductDiscount =
+    row.product_discount_inr !== null && row.product_discount_inr !== undefined
+      ? Number(row.product_discount_inr)
+      : pricingSnapshot?.productDiscountInr;
+  const couponDiscountInr =
+    row.coupon_discount_inr !== null && row.coupon_discount_inr !== undefined
+      ? Number(row.coupon_discount_inr)
+      : Number(row.discount_inr ?? 0);
 
   return {
     id: String(row.id ?? ''),
@@ -479,7 +547,7 @@ export function mapOrderRow(
       state: String(customerDetails.state ?? 'West Bengal'),
       pincode: String(customerDetails.pincode ?? ''),
     },
-    items: rawItems.map(mapOrderItemRow),
+    items: mappedItems,
     giftWrap: {
       enabled: Boolean(giftWrapRaw.enabled),
       styleId: typeof giftWrapRaw.styleId === 'string' ? giftWrapRaw.styleId : null,
@@ -490,7 +558,14 @@ export function mapOrderRow(
       recipientName: String(giftWrapRaw.recipientName ?? ''),
       giftMessage: String(giftWrapRaw.giftMessage ?? ''),
     },
-    subtotalInr: Number(row.subtotal_inr ?? 0),
+    subtotalInr,
+    originalSubtotalInr:
+      rowOriginalSubtotal && rowOriginalSubtotal > subtotalInr
+        ? rowOriginalSubtotal
+        : undefined,
+    productDiscountInr:
+      rowProductDiscount && rowProductDiscount > 0 ? rowProductDiscount : undefined,
+    couponDiscountInr,
     giftWrapChargeInr: Number(row.gift_wrap_charge_inr ?? 0),
     discountInr: Number(row.discount_inr ?? 0),
     deliveryChargeInr: Number(row.delivery_charge_inr ?? 0),

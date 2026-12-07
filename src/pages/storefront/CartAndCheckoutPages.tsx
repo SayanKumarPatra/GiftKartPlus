@@ -68,6 +68,11 @@ import { Button } from '../../components/ui/Button';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
 import { playMobileOrderSuccessSound } from '../../utils/orderSuccessSound';
+import {
+  calculateCartPricing,
+  calculateItemPricing,
+  calculateOrderPricing,
+} from '../../utils/pricing';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 
@@ -148,24 +153,22 @@ function DesktopCartPage() {
   );
 
   const pricing = useMemo(() => {
-    let totalMrp = 0;
-    for (const item of items) {
-      const matched = productById.get(item.productId);
-      const mrp =
-        matched?.compareAtPriceInr && matched.compareAtPriceInr > item.unitPriceInr
-          ? matched.compareAtPriceInr
-          : item.unitPriceInr;
-      totalMrp += mrp * item.quantity;
-    }
-    const productSavings = Math.max(0, totalMrp - subtotalInr);
-    const totalPayable = Math.max(0, subtotalInr - couponDiscount);
+    const calc = calculateCartPricing({
+      items,
+      productById,
+      couponDiscountInr: couponDiscount,
+      giftWrapChargeInr: 0,
+      deliveryChargeInr: 0,
+    });
     return {
-      totalMrp,
-      productSavings,
-      totalSavings: productSavings + couponDiscount,
-      totalPayable,
+      totalMrp: calc.originalSubtotalInr,
+      productSavings: calc.productDiscountInr,
+      productDiscountPercent: calc.productDiscountPercent,
+      totalSavings: calc.totalDiscountInr,
+      totalDiscountPercent: calc.totalDiscountPercent,
+      totalPayable: calc.grandTotalInr,
     };
-  }, [items, productById, subtotalInr, couponDiscount]);
+  }, [items, productById, couponDiscount]);
 
   async function applyCouponCode(codeToApply: string) {
     const trimmed = codeToApply.trim().toUpperCase();
@@ -230,10 +233,11 @@ function DesktopCartPage() {
                 <div className="divide-y divide-[#EFE3FF] border-b border-[#EFE3FF]">
                   {items.map((item) => {
                     const matchedProduct = productById.get(item.productId);
+                    const effectiveMrp =
+                      matchedProduct?.compareAtPriceInr ?? item.compareAtPriceInr;
                     const unitMrp =
-                      matchedProduct?.compareAtPriceInr &&
-                      matchedProduct.compareAtPriceInr > item.unitPriceInr
-                        ? matchedProduct.compareAtPriceInr
+                      effectiveMrp && effectiveMrp > item.unitPriceInr
+                        ? effectiveMrp
                         : undefined;
                     return (
                       <div
@@ -636,24 +640,23 @@ export function CheckoutPage() {
   );
 
   const pricing = useMemo(() => {
-    let totalMrp = 0;
-    for (const item of items) {
-      const matched = productById.get(item.productId);
-      const mrp =
-        matched?.compareAtPriceInr && matched.compareAtPriceInr > item.unitPriceInr
-          ? matched.compareAtPriceInr
-          : item.unitPriceInr;
-      totalMrp += mrp * item.quantity;
-    }
-    const productSavings = Math.max(0, totalMrp - subtotalInr);
-    const grandTotalInr = Math.max(0, subtotalInr + giftWrapChargeInr - couponDiscount);
+    const calc = calculateCartPricing({
+      items,
+      productById,
+      couponDiscountInr: couponDiscount,
+      giftWrapChargeInr,
+      deliveryChargeInr: 0,
+    });
     return {
-      totalMrp,
-      productSavings,
-      totalSavings: productSavings + couponDiscount,
-      grandTotalInr,
+      totalMrp: calc.originalSubtotalInr,
+      productSavings: calc.productDiscountInr,
+      productDiscountPercent: calc.productDiscountPercent,
+      totalSavings: calc.totalDiscountInr,
+      totalDiscountPercent: calc.totalDiscountPercent,
+      grandTotalInr: calc.grandTotalInr,
+      calc,
     };
-  }, [items, productById, subtotalInr, giftWrapChargeInr, couponDiscount]);
+  }, [items, productById, giftWrapChargeInr, couponDiscount]);
 
   const {
     loading: pinLoading,
@@ -819,20 +822,45 @@ export function CheckoutPage() {
           state: zoneState,
           pincode: pincode.trim(),
         },
-        items: items.map((item) => ({
-          productId: item.productId,
-          productNameSnapshot: item.productName,
-          productSkuSnapshot: item.productSku,
-          unitPriceInrSnapshot: item.unitPriceInr,
-          quantity: item.quantity,
-          lineTotalInr: item.unitPriceInr * item.quantity,
-          selectedVariants: { ...item.selectedVariants },
-          personalizationDetails: item.personalizationDetails,
-          customPhotoFileName: item.customPhotoFileName,
-          imageSnapshot: item.image,
-        })),
+        items: items.map((item) => {
+          const matched = productById.get(item.productId);
+          const itemCalc = calculateItemPricing({
+            sellingUnitPriceInr: matched ? matched.priceInr : item.unitPriceInr,
+            originalUnitPriceInr:
+              matched?.compareAtPriceInr ?? item.compareAtPriceInr,
+            quantity: item.quantity,
+          });
+          return {
+            productId: item.productId,
+            productNameSnapshot: item.productName,
+            productSkuSnapshot: item.productSku,
+            unitPriceInrSnapshot: itemCalc.sellingUnitPriceInr,
+            originalUnitPriceInrSnapshot: itemCalc.hasDiscount
+              ? itemCalc.originalUnitPriceInr
+              : undefined,
+            discountPercentSnapshot: itemCalc.hasDiscount
+              ? itemCalc.discountPercent
+              : undefined,
+            discountAmountInrSnapshot: itemCalc.hasDiscount
+              ? itemCalc.lineDiscountInr
+              : undefined,
+            quantity: itemCalc.quantity,
+            lineTotalInr: itemCalc.lineSellingTotalInr,
+            selectedVariants: { ...item.selectedVariants },
+            personalizationDetails: item.personalizationDetails,
+            customPhotoFileName: item.customPhotoFileName,
+            imageSnapshot: item.image,
+          };
+        }),
         giftWrap,
-        subtotalInr,
+        subtotalInr: pricing.calc.sellingSubtotalInr,
+        originalSubtotalInr: pricing.calc.hasProductDiscount
+          ? pricing.calc.originalSubtotalInr
+          : undefined,
+        productDiscountInr: pricing.calc.hasProductDiscount
+          ? pricing.calc.productDiscountInr
+          : undefined,
+        couponDiscountInr: couponDiscount,
         giftWrapChargeInr,
         discountInr: couponDiscount,
         deliveryChargeInr: 0,
@@ -1535,43 +1563,74 @@ export function CheckoutPage() {
                 </h2>
 
                 <ul className="divide-y divide-[#F3EAFF] text-xs">
-                  {items.map((item) => (
-                    <li key={item.cartItemId} className="flex items-center gap-3 py-2.5 first:pt-0">
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#EFE3FF] bg-[#FAF6FF]">
-                        <ProductImage
-                          src={item.image}
-                          alt={item.productName}
-                          aspectClass="aspect-square"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-bold text-[#1E1035]">
-                          {localizeEntity(item.productName, 'name')}
-                        </p>
-                        <p className="text-[11px] text-[#685782]">
-                          {t('qtyShort')}: {item.quantity}
-                        </p>
-                      </div>
-                      <span className="font-mono font-bold tabular-nums text-[#6A11CB]">
-                        {formatInr(item.unitPriceInr * item.quantity)}
-                      </span>
-                    </li>
-                  ))}
+                  {items.map((item) => {
+                    const matched = productById.get(item.productId);
+                    const itemCalc = calculateItemPricing({
+                      sellingUnitPriceInr: matched ? matched.priceInr : item.unitPriceInr,
+                      originalUnitPriceInr:
+                        matched?.compareAtPriceInr ?? item.compareAtPriceInr,
+                      quantity: item.quantity,
+                    });
+                    return (
+                      <li key={item.cartItemId} className="flex items-center gap-3 py-2.5 first:pt-0">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#EFE3FF] bg-[#FAF6FF]">
+                          <ProductImage
+                            src={item.image}
+                            alt={item.productName}
+                            aspectClass="aspect-square"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-bold text-[#1E1035]">
+                            {localizeEntity(item.productName, 'name')}
+                          </p>
+                          <p className="text-[11px] text-[#685782]">
+                            {t('qtyShort')}: {item.quantity}
+                            {itemCalc.hasDiscount && (
+                              <span className="ml-1.5 font-semibold text-emerald-700">
+                                · {itemCalc.discountPercent}% OFF (Save {formatInr(itemCalc.lineDiscountInr)})
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          {itemCalc.hasDiscount && (
+                            <p className="font-mono text-[10.5px] tabular-nums text-[#8E8899] line-through">
+                              {formatInr(itemCalc.lineOriginalTotalInr)}
+                            </p>
+                          )}
+                          <span className="font-mono font-bold tabular-nums text-[#6A11CB]">
+                            {formatInr(itemCalc.lineSellingTotalInr)}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 <dl className="space-y-2 border-t border-[#EFE3FF] pt-3.5 text-sm">
                   {pricing.productSavings > 0 && (
-                    <div className="flex justify-between text-emerald-700">
-                      <span>{t('productDiscount')}</span>
-                      <span className="font-mono font-bold tabular-nums">
-                        -{formatInr(pricing.productSavings)}
-                      </span>
-                    </div>
+                    <>
+                      <div className="flex justify-between text-[#594A6B]">
+                        <span>Original Price</span>
+                        <span className="font-mono font-semibold tabular-nums text-[#7B6496] line-through">
+                          {formatInr(pricing.totalMrp)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-emerald-700">
+                        <span>
+                          {t('productDiscount')} ({pricing.productDiscountPercent}%)
+                        </span>
+                        <span className="font-mono font-bold tabular-nums">
+                          -{formatInr(pricing.productSavings)}
+                        </span>
+                      </div>
+                    </>
                   )}
                   <div className="flex justify-between text-[#594A6B]">
                     <span>{t('subtotal')}</span>
                     <span className="font-mono font-bold tabular-nums text-[#1E1035]">
-                      {formatInr(subtotalInr)}
+                      {formatInr(pricing.calc.sellingSubtotalInr)}
                     </span>
                   </div>
                   {couponDiscount > 0 && (
@@ -1579,6 +1638,14 @@ export function CheckoutPage() {
                       <span>{t('couponDiscount')} ({appliedCouponCode})</span>
                       <span className="font-mono font-bold tabular-nums">
                         -{formatInr(couponDiscount)}
+                      </span>
+                    </div>
+                  )}
+                  {giftWrapChargeInr > 0 && (
+                    <div className="flex justify-between text-[#594A6B]">
+                      <span>Gift Wrap</span>
+                      <span className="font-mono font-bold tabular-nums text-[#1E1035]">
+                        +{formatInr(giftWrapChargeInr)}
                       </span>
                     </div>
                   )}
@@ -1597,7 +1664,10 @@ export function CheckoutPage() {
                 {pricing.totalSavings > 0 && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-800">
                     <BadgePercent className="h-4 w-4 shrink-0" />
-                    <span>{t('discount')}: {formatInr(pricing.totalSavings)}</span>
+                    <span>
+                      You Save: {formatInr(pricing.totalSavings)}
+                      {pricing.totalDiscountPercent > 0 ? ` (${pricing.totalDiscountPercent}% OFF)` : ''}
+                    </span>
                   </div>
                 )}
               </aside>
@@ -1687,10 +1757,8 @@ export function OrderConfirmationPage() {
     );
   }
 
-  const totalProductCount = order.items.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
+  const orderPricing = calculateOrderPricing(order);
+  const totalProductCount = orderPricing.itemCount;
 
   const addressParts = [
     order.customer.addressLine1,
@@ -1789,34 +1857,49 @@ export function OrderConfirmationPage() {
 
           {/* Order Items List (Compact Single-Row Product Items) */}
           <ul className="divide-y divide-[#F1EBF8] px-3 lg:px-4">
-            {order.items.map((item, idx) => (
-              <li
-                key={`${item.productSkuSnapshot}-${idx}`}
-                className="flex items-center gap-2.5 py-2.5 lg:gap-3.5 lg:py-3.5"
-              >
-                <div className="h-11 w-12 shrink-0 overflow-hidden rounded-[8px] border border-[#EFEAF6] bg-[#F7F6FA] lg:h-[62px] lg:w-[68px] lg:rounded-[10px]">
-                  <ProductImage
-                    src={item.imageSnapshot}
-                    alt={item.productNameSnapshot}
-                    aspectClass="h-full w-full"
-                    eager
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 lg:block">
-                    <p className="text-[12.5px] font-bold leading-snug text-[#230B44] lg:line-clamp-2 lg:text-[14.5px]">
-                      {localizeEntity(item.productNameSnapshot, 'name')}
-                    </p>
-                    <span className="shrink-0 text-[11px] font-medium text-[#655B7A] lg:mt-1 lg:block lg:text-[13px]">
-                      {t('qtyShort')}: {item.quantity}
+            {orderPricing.items.map((entry, idx) => {
+              const { item } = entry;
+              return (
+                <li
+                  key={`${item.productSkuSnapshot}-${idx}`}
+                  className="flex items-center gap-2.5 py-2.5 lg:gap-3.5 lg:py-3.5"
+                >
+                  <div className="h-11 w-12 shrink-0 overflow-hidden rounded-[8px] border border-[#EFEAF6] bg-[#F7F6FA] lg:h-[62px] lg:w-[68px] lg:rounded-[10px]">
+                    <ProductImage
+                      src={item.imageSnapshot}
+                      alt={item.productNameSnapshot}
+                      aspectClass="h-full w-full"
+                      eager
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 lg:block">
+                      <p className="text-[12.5px] font-bold leading-snug text-[#230B44] lg:line-clamp-2 lg:text-[14.5px]">
+                        {localizeEntity(item.productNameSnapshot, 'name')}
+                      </p>
+                      <span className="shrink-0 text-[11px] font-medium text-[#655B7A] lg:mt-1 lg:block lg:text-[13px]">
+                        {t('qtyShort')}: {item.quantity}
+                        {entry.hasDiscount && (
+                          <span className="ml-1.5 font-bold text-[#15803D]">
+                            · {entry.discountPercent}% OFF (Save {formatInr(entry.lineDiscountInr)})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 pl-1 text-right">
+                    {entry.hasDiscount && (
+                      <p className="text-[11px] font-semibold tabular-nums text-[#8E8899] line-through">
+                        {formatInr(entry.lineOriginalTotalInr)}
+                      </p>
+                    )}
+                    <span className="text-[13.5px] font-extrabold tabular-nums text-[#F0127A] lg:text-[15.5px]">
+                      {formatInr(entry.lineSellingTotalInr)}
                     </span>
                   </div>
-                </div>
-                <span className="shrink-0 pl-1 text-right text-[13.5px] font-extrabold tabular-nums text-[#F0127A] lg:text-[15.5px]">
-                  {formatInr(item.lineTotalInr)}
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
 
           {/* Order Information Rows (Compact Single Rows) */}
@@ -1881,8 +1964,63 @@ export function OrderConfirmationPage() {
             </div>
           </div>
 
-          {/* Grand Total Highlighted Lavender Row */}
-          <div className="px-2.5 pb-2.5 pt-1.5 lg:px-3.5 lg:pb-3.5 lg:pt-2">
+          {/* Price & Discount Breakdown */}
+          <div className="border-t border-[#EFE8FA] px-3 pb-2.5 pt-2.5 lg:px-4 lg:pb-3.5 lg:pt-3">
+            <dl className="mb-2 space-y-1 text-[12px] lg:text-[13px]">
+              {orderPricing.hasProductDiscount && (
+                <>
+                  <div className="flex items-center justify-between text-[#5C5170]">
+                    <dt>Original Price</dt>
+                    <dd className="font-semibold tabular-nums text-[#8E8899] line-through">
+                      {formatInr(orderPricing.originalSubtotalInr)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between font-semibold text-[#15803D]">
+                    <dt>
+                      {t('productDiscount')} ({orderPricing.productDiscountPercent}%)
+                    </dt>
+                    <dd className="tabular-nums">
+                      - {formatInr(orderPricing.productDiscountInr)}
+                    </dd>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between text-[#5C5170]">
+                <dt>{t('subtotal')}</dt>
+                <dd className="font-bold tabular-nums text-[#230B44]">
+                  {formatInr(orderPricing.sellingSubtotalInr)}
+                </dd>
+              </div>
+              {orderPricing.hasCouponDiscount && (
+                <div className="flex items-center justify-between font-semibold text-[#15803D]">
+                  <dt>
+                    {t('couponDiscount')}
+                    {order.couponCode ? ` (${order.couponCode})` : ''}
+                  </dt>
+                  <dd className="tabular-nums">
+                    - {formatInr(orderPricing.couponDiscountInr)}
+                  </dd>
+                </div>
+              )}
+              {orderPricing.giftWrapChargeInr > 0 && (
+                <div className="flex items-center justify-between text-[#5C5170]">
+                  <dt>Gift Wrap</dt>
+                  <dd className="font-bold tabular-nums text-[#230B44]">
+                    + {formatInr(orderPricing.giftWrapChargeInr)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-[#5C5170]">
+                <dt>{t('deliveryCharge')}</dt>
+                <dd className="font-bold tabular-nums text-[#15803D]">
+                  {orderPricing.deliveryChargeInr === 0
+                    ? t('free')
+                    : formatInr(orderPricing.deliveryChargeInr)}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Grand Total Highlighted Lavender Row */}
             <div className="flex items-center justify-between gap-2 rounded-[10px] bg-[#F2E7FB] px-3 py-2.5 lg:gap-3 lg:rounded-[12px] lg:px-4 lg:py-3.5">
               <div className="flex items-center gap-2 lg:gap-2.5">
                 <Tag
@@ -1894,9 +2032,21 @@ export function OrderConfirmationPage() {
                 </span>
               </div>
               <span className="text-[17.5px] font-extrabold leading-none tabular-nums text-[#F0127A] lg:text-[21px]">
-                {formatInr(order.grandTotalInr)}
+                {formatInr(orderPricing.grandTotalInr)}
               </span>
             </div>
+
+            {orderPricing.hasAnyDiscount && (
+              <div className="mt-2 flex items-center justify-center gap-1.5 rounded-[10px] bg-[#DCFCE7] px-3 py-1.5 text-[12px] font-bold text-[#15803D] lg:text-[13px]">
+                <BadgePercent className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  You Save: {formatInr(orderPricing.totalDiscountInr)}
+                  {orderPricing.totalDiscountPercent > 0
+                    ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                    : ''}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

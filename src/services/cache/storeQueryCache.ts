@@ -274,6 +274,31 @@ export const storeQueryCache = {
         }
       }
     }
+    if (typeof window !== 'undefined') {
+      try {
+        const privateKeyFragments = [
+          'order',
+          'customer',
+          'notif',
+          'activity',
+          'admin',
+          'address',
+          'subscriber',
+        ];
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const storageKey = window.localStorage.key(i);
+          if (!storageKey || !storageKey.startsWith(PERSIST_PREFIX)) continue;
+          const lowerSuffix = storageKey.slice(PERSIST_PREFIX.length).toLowerCase();
+          if (privateKeyFragments.some((frag) => lowerSuffix.includes(frag))) {
+            keysToRemove.push(storageKey);
+          }
+        }
+        keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+    }
   },
 
   invalidateKey(key: string): void {

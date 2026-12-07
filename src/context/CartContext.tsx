@@ -369,6 +369,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const next = [...prev];
         next[existingIdx] = {
           ...next[existingIdx],
+          unitPriceInr: product.priceInr,
+          compareAtPriceInr: product.compareAtPriceInr,
           quantity: next[existingIdx].quantity + qty,
         };
         return next;
@@ -380,6 +382,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         productName: product.name,
         productSku: product.sku,
         unitPriceInr: product.priceInr,
+        compareAtPriceInr: product.compareAtPriceInr,
         quantity: qty,
         selectedVariants,
         personalizationDetails,

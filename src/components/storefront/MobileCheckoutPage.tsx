@@ -51,6 +51,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { STORAGE_KEYS, readStorage } from '../../storage/localStorageEngine';
 import type { SavedAddress } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
+import { ProductPrice } from '../ui/ProductPrice';
 import { EmptyCartView } from './EmptyCartView';
 import {
   CONTINUE_ACTION_BUTTON_CLASS,
@@ -63,6 +64,10 @@ import {
   preloadMobileOrderSuccessAssets,
   primeMobileOrderSuccessSound,
 } from '../../utils/orderSuccessSound';
+import {
+  calculateCartPricing,
+  calculateItemPricing,
+} from '../../utils/pricing';
 import { formatInr } from '../../utils/format';
 import {
   validateEmail,
@@ -372,36 +377,26 @@ export function MobileCheckoutPage() {
     return byCustomerCity ?? activeZones[0] ?? null;
   }, [activeZones, savedAddresses, activeAddressId, customerAccount?.defaultCity]);
 
-  // Real catalog prices and real discount math
+  // Real catalog prices and real discount math from single source of truth
   const pricing = useMemo(() => {
-    let totalProductPriceInr = 0;
-    let catalogDiscountInr = 0;
-
-    for (const item of items) {
-      const catalogProduct = productById.get(item.productId);
-      const compareAt =
-        catalogProduct?.compareAtPriceInr &&
-        catalogProduct.compareAtPriceInr > item.unitPriceInr
-          ? catalogProduct.compareAtPriceInr
-          : item.unitPriceInr;
-
-      totalProductPriceInr += compareAt * item.quantity;
-      catalogDiscountInr += (compareAt - item.unitPriceInr) * item.quantity;
-    }
-
-    const totalDiscountInr = catalogDiscountInr + couponDiscount;
-    const orderTotalInr = Math.max(
-      0,
-      subtotalInr + giftWrapChargeInr - couponDiscount
-    );
-
+    const calc = calculateCartPricing({
+      items,
+      productById,
+      couponDiscountInr: couponDiscount,
+      giftWrapChargeInr,
+      deliveryChargeInr: 0,
+    });
     return {
-      totalProductPriceInr,
-      catalogDiscountInr,
-      totalDiscountInr,
-      orderTotalInr,
+      totalProductPriceInr: calc.originalSubtotalInr,
+      catalogDiscountInr: calc.productDiscountInr,
+      productDiscountPercent: calc.productDiscountPercent,
+      totalDiscountInr: calc.totalDiscountInr,
+      totalDiscountPercent: calc.totalDiscountPercent,
+      sellingSubtotalInr: calc.sellingSubtotalInr,
+      orderTotalInr: calc.grandTotalInr,
+      calc,
     };
-  }, [items, productById, couponDiscount, subtotalInr, giftWrapChargeInr]);
+  }, [items, productById, couponDiscount, giftWrapChargeInr]);
 
   function handleBack() {
     if (step === 3) {
@@ -689,20 +684,47 @@ export function MobileCheckoutPage() {
           state: zoneState,
           pincode: pincode.trim(),
         },
-        items: items.map((item) => ({
-          productId: item.productId,
-          productNameSnapshot: item.productName,
-          productSkuSnapshot: item.productSku,
-          unitPriceInrSnapshot: item.unitPriceInr,
-          quantity: item.quantity,
-          lineTotalInr: item.unitPriceInr * item.quantity,
-          selectedVariants: { ...item.selectedVariants },
-          personalizationDetails: item.personalizationDetails,
-          customPhotoFileName: item.customPhotoFileName,
-          imageSnapshot: item.image,
-        })),
+        items: items.map((item) => {
+          const catalogProduct = productById.get(item.productId);
+          const itemCalc = calculateItemPricing({
+            sellingUnitPriceInr: catalogProduct
+              ? catalogProduct.priceInr
+              : item.unitPriceInr,
+            originalUnitPriceInr:
+              catalogProduct?.compareAtPriceInr ?? item.compareAtPriceInr,
+            quantity: item.quantity,
+          });
+          return {
+            productId: item.productId,
+            productNameSnapshot: item.productName,
+            productSkuSnapshot: item.productSku,
+            unitPriceInrSnapshot: itemCalc.sellingUnitPriceInr,
+            originalUnitPriceInrSnapshot: itemCalc.hasDiscount
+              ? itemCalc.originalUnitPriceInr
+              : undefined,
+            discountPercentSnapshot: itemCalc.hasDiscount
+              ? itemCalc.discountPercent
+              : undefined,
+            discountAmountInrSnapshot: itemCalc.hasDiscount
+              ? itemCalc.lineDiscountInr
+              : undefined,
+            quantity: itemCalc.quantity,
+            lineTotalInr: itemCalc.lineSellingTotalInr,
+            selectedVariants: { ...item.selectedVariants },
+            personalizationDetails: item.personalizationDetails,
+            customPhotoFileName: item.customPhotoFileName,
+            imageSnapshot: item.image,
+          };
+        }),
         giftWrap,
-        subtotalInr,
+        subtotalInr: pricing.sellingSubtotalInr,
+        originalSubtotalInr: pricing.catalogDiscountInr > 0
+          ? pricing.totalProductPriceInr
+          : undefined,
+        productDiscountInr: pricing.catalogDiscountInr > 0
+          ? pricing.catalogDiscountInr
+          : undefined,
+        couponDiscountInr: couponDiscount,
         giftWrapChargeInr,
         discountInr: couponDiscount,
         deliveryChargeInr: 0,
@@ -1418,9 +1440,21 @@ export function MobileCheckoutPage() {
                     </p>
 
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <p className="text-[15px] font-extrabold leading-tight tabular-nums text-[#FF1F7A]">
-                        {formatInr(item.unitPriceInr * item.quantity)}
-                      </p>
+                      {(() => {
+                        const effectiveOriginal =
+                          catalogProduct?.compareAtPriceInr ?? item.compareAtPriceInr;
+                        const lineMrp =
+                          effectiveOriginal && effectiveOriginal > item.unitPriceInr
+                            ? effectiveOriginal * item.quantity
+                            : undefined;
+                        return (
+                          <ProductPrice
+                            priceInr={item.unitPriceInr * item.quantity}
+                            compareAtPriceInr={lineMrp}
+                            size="xs"
+                          />
+                        );
+                      })()}
                       <div
                         className="inline-flex h-[28px] shrink-0 items-center rounded-full border border-[#E5D3FF] bg-[#F6EEFF] px-0.5"
                         aria-label={`${t('qtyShort')} ${displayProductName}`}
@@ -1622,6 +1656,9 @@ export function MobileCheckoutPage() {
               <div className="flex items-center justify-between gap-2">
                 <dt className="font-semibold text-[#16A34A]">
                   {t('productDiscount')}
+                  {pricing.productDiscountPercent > 0
+                    ? ` (${pricing.productDiscountPercent}%)`
+                    : ''}
                 </dt>
                 <dd className="font-bold tabular-nums text-[#16A34A]">
                   - {formatInr(pricing.catalogDiscountInr)}
@@ -1658,7 +1695,10 @@ export function MobileCheckoutPage() {
                   className="h-[17px] w-[17px] shrink-0 fill-[#16A34A] text-white"
                 />
                 <span>
-                  {t('discount')}: {formatInr(pricing.totalDiscountInr)}
+                  You Save: {formatInr(pricing.totalDiscountInr)}
+                  {pricing.totalDiscountPercent > 0
+                    ? ` (${pricing.totalDiscountPercent}% OFF)`
+                    : ''}
                 </span>
               </div>
             )}
@@ -1716,11 +1756,24 @@ export function MobileCheckoutPage() {
                     {formatInr(pricing.totalProductPriceInr)}
                   </span>
                 </div>
-                {pricing.totalDiscountInr > 0 && (
+                {pricing.catalogDiscountInr > 0 && (
                   <div className="flex justify-between font-semibold text-[#16A34A]">
-                    <span>{t('discount')}</span>
+                    <span>
+                      {t('productDiscount')} ({pricing.productDiscountPercent}%)
+                    </span>
                     <span className="tabular-nums">
-                      - {formatInr(pricing.totalDiscountInr)}
+                      - {formatInr(pricing.catalogDiscountInr)}
+                    </span>
+                  </div>
+                )}
+                {couponDiscount > 0 && (
+                  <div className="flex justify-between font-semibold text-[#16A34A]">
+                    <span>
+                      {t('couponDiscount')}
+                      {appliedCouponCode ? ` (${appliedCouponCode})` : ''}
+                    </span>
+                    <span className="tabular-nums">
+                      - {formatInr(couponDiscount)}
                     </span>
                   </div>
                 )}
@@ -1730,6 +1783,14 @@ export function MobileCheckoutPage() {
                     {formatInr(pricing.orderTotalInr)}
                   </span>
                 </div>
+                {pricing.totalDiscountInr > 0 && (
+                  <p className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-center text-[11.5px] font-bold text-[#15803D]">
+                    You Save: {formatInr(pricing.totalDiscountInr)}
+                    {pricing.totalDiscountPercent > 0
+                      ? ` (${pricing.totalDiscountPercent}% OFF)`
+                      : ''}
+                  </p>
+                )}
               </div>
             )}
           </div>

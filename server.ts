@@ -36,8 +36,15 @@ const DELIVERY_SIGNING_KEY = crypto
   .update(`${SESSION_SIGNING_KEY}:giftkart-delivery-portal-v1`)
   .digest('hex');
 
+// Distinct signing key for Customer session tokens (strictly isolated from Admin & Delivery tokens)
+const CUSTOMER_SIGNING_KEY = crypto
+  .createHash('sha256')
+  .update(`${SESSION_SIGNING_KEY}:giftkart-customer-session-v1`)
+  .digest('hex');
+
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const DELIVERY_TOKEN_TTL_MS = 1000 * 60 * 60 * 8; // 8 hours
+const CUSTOMER_TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const revokedTokenIds = new Set<string>();
 
 interface AdminAuthRecord {
@@ -53,6 +60,13 @@ interface AdminSessionPayload {
   email: string;
   displayName: string;
   signedInAt: string;
+  exp: number;
+}
+
+interface CustomerSessionPayload {
+  jti: string;
+  customerId: string;
+  email: string;
   exp: number;
 }
 
@@ -527,6 +541,169 @@ function extractBearerToken(req: Request): string | null {
   return authHeader.slice(7).trim() || null;
 }
 
+function signCustomerToken(payload: CustomerSessionPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', CUSTOMER_SIGNING_KEY)
+    .update(encoded)
+    .digest('base64url');
+  return `cust.${encoded}.${sig}`;
+}
+
+function verifyCustomerToken(token: string): CustomerSessionPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'cust') return null;
+  const [, encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', CUSTOMER_SIGNING_KEY)
+    .update(encoded)
+    .digest('base64url');
+  if (!timingSafeStringEqual(sig, expectedSig)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8')
+    ) as CustomerSessionPayload;
+    if (
+      !payload ||
+      typeof payload.customerId !== 'string' ||
+      !payload.customerId.trim() ||
+      typeof payload.email !== 'string' ||
+      typeof payload.exp !== 'number' ||
+      payload.exp < Date.now() ||
+      revokedTokenIds.has(payload.jti)
+    ) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function resolveRequestAuth(req: Request): {
+  admin: AdminSessionPayload | null;
+  customer: CustomerSessionPayload | null;
+} {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return { admin: null, customer: null };
+  }
+  if (token.startsWith('cust.')) {
+    return { admin: null, customer: verifyCustomerToken(token) };
+  }
+  return { admin: verifyAdminToken(token), customer: null };
+}
+
+function getClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  const first = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
+  return (first || req.ip || req.socket?.remoteAddress || 'unknown').trim().slice(0, 80);
+}
+
+function createRateLimiter(options: {
+  windowMs: number;
+  maxRequests: number;
+  errorMessage: string;
+}) {
+  const buckets = new Map<string, number[]>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    const cutoff = now - options.windowMs;
+    const recent = (buckets.get(ip) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= options.maxRequests) {
+      buckets.set(ip, recent);
+      const retryAfterSec = Math.max(1, Math.ceil(options.windowMs / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({ error: options.errorMessage });
+      return;
+    }
+    recent.push(now);
+    buckets.set(ip, recent);
+    if (buckets.size > 2000) {
+      for (const [k, timestamps] of buckets.entries()) {
+        if (timestamps.every((ts) => ts <= cutoff)) {
+          buckets.delete(k);
+        }
+      }
+    }
+    next();
+  };
+}
+
+function roundInrServer(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num);
+}
+
+function maskCustomerName(rawName: unknown): string {
+  const parts = String(rawName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'GiftKart Customer';
+  return parts
+    .map((part, idx) => (idx === 0 ? `${part.slice(0, 2)}${part.length > 2 ? '***' : ''}` : `${part[0]}***`))
+    .join(' ');
+}
+
+function buildRedactedPublicTrackingOrder(order: Record<string, unknown>): Record<string, unknown> {
+  const rawCust =
+    order.customer && typeof order.customer === 'object'
+      ? (order.customer as Record<string, unknown>)
+      : {};
+  const rawShip =
+    order.shippingDetails && typeof order.shippingDetails === 'object'
+      ? (order.shippingDetails as Record<string, unknown>)
+      : {};
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    mode: order.mode,
+    customer: {
+      fullName: maskCustomerName(rawCust.fullName),
+      email: '',
+      phone: '',
+      addressLine1: '',
+      addressLine2: '',
+      city: String(rawCust.city || ''),
+      state: String(rawCust.state || ''),
+      pincode: String(rawCust.pincode || ''),
+    },
+    items: Array.isArray(order.items) ? order.items : [],
+    giftWrap: order.giftWrap,
+    subtotalInr: order.subtotalInr,
+    originalSubtotalInr: order.originalSubtotalInr,
+    productDiscountInr: order.productDiscountInr,
+    couponDiscountInr: order.couponDiscountInr,
+    giftWrapChargeInr: order.giftWrapChargeInr,
+    discountInr: order.discountInr,
+    deliveryChargeInr: order.deliveryChargeInr,
+    grandTotalInr: order.grandTotalInr,
+    couponCode: order.couponCode,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    paymentGatewayStatus: order.paymentGatewayStatus,
+    fulfillmentStatus: order.fulfillmentStatus,
+    shippingDetails: {
+      courierName: rawShip.courierName,
+      trackingId: rawShip.trackingId,
+      shippedDate: rawShip.shippedDate,
+      expectedDeliveryDate: rawShip.expectedDeliveryDate,
+      outForDeliveryDate: rawShip.outForDeliveryDate,
+      deliveredAt: rawShip.deliveredAt,
+    },
+    statusHistory: Array.isArray(order.statusHistory) ? order.statusHistory : [],
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    piiRedacted: true,
+  };
+}
+
 function buildAdminSessionResponse(payload: AdminSessionPayload) {
   return {
     id: 'admin-giftkart-primary',
@@ -771,8 +948,10 @@ async function dispatchWebPushAlert(
     customerEmail: input.customerEmail?.trim().toLowerCase(),
   };
 
-  // Always push live frame to connected storefront tabs/PWAs for instant chime + heads-up banner
-  broadcastLivePushSse(payload);
+  // Broadcast over public SSE ONLY for store-wide public notifications (never leak customer-targeted PII)
+  if (!targetCustomerOnly && !payload.customerAccountId && !payload.customerEmail) {
+    broadcastLivePushSse(payload);
+  }
 
   const normalizedEmail = (input.customerEmail || '').trim().toLowerCase();
   const targetAccountId = (input.customerAccountId || '').trim();
@@ -942,7 +1121,48 @@ const COLLECTION_TOPICS: Record<string, { topic: string; expectArray: boolean }>
 async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '50mb' }));
+  app.set('trust proxy', 1);
+
+  // Global iframe-safe security headers (preserves AI Studio iframe preview & OAuth popups)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
+
+  // Scoped JSON payload limits: 12MB ONLY for authenticated admin collection saves, 2MB everywhere else
+  const adminCollectionJsonParser = express.json({ limit: '12mb' });
+  const defaultJsonParser = express.json({ limit: '2mb' });
+  app.use((req, res, next) => {
+    if (req.method === 'PUT' && req.path.startsWith('/api/admin/store/')) {
+      adminCollectionJsonParser(req, res, next);
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
+
+  const adminAuthRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 8,
+    errorMessage: 'Too many admin authentication attempts. Please wait 15 minutes and try again.',
+  });
+  const publicOrderRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 20,
+    errorMessage: 'Too many order requests. Please wait a few minutes and try again.',
+  });
+  const publicTrackRateLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    maxRequests: 30,
+    errorMessage: 'Too many order tracking lookups. Please wait a moment and try again.',
+  });
+  const publicWriteRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 20,
+    errorMessage: 'Too many requests. Please slow down and try again shortly.',
+  });
 
   // Prevent browser/proxy caching of dynamic API responses
   app.use('/api', (_req, res, next) => {
@@ -1019,7 +1239,7 @@ async function startServer(): Promise<void> {
     res.json({ blocked: found?.status === 'BLOCKED' });
   });
 
-  app.post('/api/public/customers/signin', (req, res) => {
+  app.post('/api/public/customers/signin', publicWriteRateLimiter, (req, res) => {
     const body = req.body as Record<string, unknown>;
     const fullName = String(body?.fullName || '').trim();
     const email = String(body?.email || '').trim().toLowerCase();
@@ -1051,7 +1271,15 @@ async function startServer(): Promise<void> {
     });
     commitStoreChange(['customers']);
 
+    const customerToken = signCustomerToken({
+      jti: crypto.randomBytes(16).toString('hex'),
+      customerId: String(synced.id || ''),
+      email: String(synced.email || email).toLowerCase(),
+      exp: Date.now() + CUSTOMER_TOKEN_TTL_MS,
+    });
+
     res.json({
+      customerToken,
       account: {
         id: synced.id,
         fullName: synced.fullName,
@@ -1064,7 +1292,8 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/public/orders', (req, res) => {
+  app.post('/api/public/orders', publicOrderRateLimiter, (req, res) => {
+    const auth = resolveRequestAuth(req);
     const input = sanitizeDeepStrings(req.body) as Record<string, unknown>;
     const customer = (input?.customer || {}) as Record<string, unknown>;
     const items = Array.isArray(input?.items) ? (input.items as Record<string, unknown>[]) : [];
@@ -1074,15 +1303,23 @@ async function startServer(): Promise<void> {
     const customerName = String(customer.fullName || '').trim();
     const customerPhone = String(customer.phone || '').trim();
 
-    const customerAccountId =
-      typeof input.customerAccountId === 'string' ? input.customerAccountId.trim() : '';
+    if (!auth.customer && !auth.admin) {
+      res.status(401).json({ error: 'Please log in to your GiftKart account to place an order.' });
+      return;
+    }
+
+    const customerAccountId = auth.customer
+      ? auth.customer.customerId
+      : typeof input.customerAccountId === 'string'
+        ? input.customerAccountId.trim()
+        : '';
 
     if (!customerAccountId) {
       res.status(401).json({ error: 'Please log in to your GiftKart account to place an order.' });
       return;
     }
 
-    if (!customerName || !customerPhone || items.length === 0) {
+    if (!customerName || !customerPhone || items.length === 0 || items.length > 50) {
       res.status(400).json({ error: 'Order requires customer name, phone, and at least one item.' });
       return;
     }
@@ -1090,7 +1327,7 @@ async function startServer(): Promise<void> {
     const existingCustomer = storeDb.registeredCustomers.find(
       (c) =>
         c.id === customerAccountId ||
-        (customerEmail && String(c.email || '').toLowerCase() === customerEmail)
+        (auth.customer?.email && String(c.email || '').toLowerCase() === auth.customer.email)
     );
     if (!existingCustomer) {
       res.status(401).json({ error: 'Please log in to your GiftKart account to place an order.' });
@@ -1103,55 +1340,193 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    const authoritativeEmail = String(existingCustomer.email || auth.customer?.email || customerEmail)
+      .trim()
+      .toLowerCase();
+
     const syncedCustomer = upsertCustomerRecord({
       id: String(existingCustomer.id || customerAccountId),
       fullName: customerName,
-      email: customerEmail || String(existingCustomer.email || '').toLowerCase(),
+      email: authoritativeEmail,
       phone: customerPhone,
       defaultCity: String(customer.city || 'Jalchak'),
     });
 
-    const now = new Date().toISOString();
-    const sequence = storeDb.orders.length + 1;
-    const orderNumber = generateOrderNumber(sequence);
+    // Authoritative server-side pricing & discount recalculation from storeDb.products
+    const productById = new Map<string, Record<string, unknown>>();
+    for (const rawProduct of storeDb.products) {
+      if (rawProduct && typeof rawProduct === 'object') {
+        const prod = rawProduct as Record<string, unknown>;
+        const pid = String(prod.id || '').trim();
+        if (pid) productById.set(pid, prod);
+      }
+    }
 
-    const frozenItems = items.map((item) => {
-      const unitPrice = Number(item.unitPriceInrSnapshot) || 0;
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      return {
-        productId: String(item.productId || ''),
-        productNameSnapshot: String(item.productNameSnapshot || 'Gift Item'),
-        productSkuSnapshot: String(item.productSkuSnapshot || ''),
-        unitPriceInrSnapshot: unitPrice,
+    const frozenItems: Record<string, unknown>[] = [];
+    let originalSubtotalInr = 0;
+    let sellingSubtotalInr = 0;
+
+    for (const item of items) {
+      const productId = String(item.productId || '').trim();
+      const qty = Math.min(99, Math.max(1, Math.floor(Number(item.quantity) || 1)));
+      const catalogProduct = productById.get(productId);
+
+      if (!catalogProduct || catalogProduct.isActive === false) {
+        res.status(400).json({
+          error: `Product "${String(item.productNameSnapshot || productId || 'Item')}" is no longer available.`,
+        });
+        return;
+      }
+
+      const sellingUnitPriceInr = roundInrServer(catalogProduct.priceInr);
+      const rawCompareAt = roundInrServer(catalogProduct.compareAtPriceInr);
+      const hasDiscount = rawCompareAt > sellingUnitPriceInr && sellingUnitPriceInr > 0;
+      const originalUnitPriceInr = hasDiscount ? rawCompareAt : sellingUnitPriceInr;
+      const discountPercent = hasDiscount
+        ? Math.round(((originalUnitPriceInr - sellingUnitPriceInr) / originalUnitPriceInr) * 100)
+        : 0;
+      const lineOriginalTotalInr = roundInrServer(originalUnitPriceInr * qty);
+      const lineSellingTotalInr = roundInrServer(sellingUnitPriceInr * qty);
+      const lineDiscountInr = Math.max(0, lineOriginalTotalInr - lineSellingTotalInr);
+
+      originalSubtotalInr += lineOriginalTotalInr;
+      sellingSubtotalInr += lineSellingTotalInr;
+
+      const productImages = Array.isArray(catalogProduct.images) ? catalogProduct.images : [];
+      frozenItems.push({
+        productId,
+        productNameSnapshot: String(catalogProduct.name || item.productNameSnapshot || 'Gift Item'),
+        productSkuSnapshot: String(catalogProduct.sku || item.productSkuSnapshot || ''),
+        unitPriceInrSnapshot: sellingUnitPriceInr,
+        ...(hasDiscount
+          ? {
+              originalUnitPriceInrSnapshot: originalUnitPriceInr,
+              discountPercentSnapshot: discountPercent,
+              discountAmountInrSnapshot: lineDiscountInr,
+            }
+          : {}),
         quantity: qty,
-        lineTotalInr: unitPrice * qty,
+        lineTotalInr: lineSellingTotalInr,
         selectedVariants:
           item.selectedVariants && typeof item.selectedVariants === 'object'
             ? item.selectedVariants
             : {},
         personalizationDetails: item.personalizationDetails,
         customPhotoFileName: item.customPhotoFileName,
-        imageSnapshot: item.imageSnapshot,
-      };
-    });
+        imageSnapshot:
+          typeof productImages[0] === 'string' && productImages[0]
+            ? productImages[0]
+            : item.imageSnapshot,
+      });
+    }
 
-    const wrapEnabled = Boolean(giftWrap.enabled);
-    const wrapCharge = wrapEnabled ? Number(giftWrap.chargeInrSnapshot) || 0 : 0;
+    const productDiscountInr = Math.max(0, originalSubtotalInr - sellingSubtotalInr);
+
+    // Authoritative coupon validation against storeDb.coupons
+    const rawCouponCode =
+      typeof input.couponCode === 'string' ? input.couponCode.trim().toUpperCase() : '';
+    let couponDiscountInr = 0;
+    let verifiedCouponCode: string | undefined;
+
+    if (rawCouponCode) {
+      const matchedCoupon = storeDb.coupons.find((raw) => {
+        if (!raw || typeof raw !== 'object') return false;
+        const c = raw as Record<string, unknown>;
+        return String(c.code || '').trim().toUpperCase() === rawCouponCode;
+      }) as Record<string, unknown> | undefined;
+
+      if (matchedCoupon && matchedCoupon.isActive !== false) {
+        const nowMs = Date.now();
+        const startsAtMs = matchedCoupon.startsAt ? Date.parse(String(matchedCoupon.startsAt)) : NaN;
+        const expiresAtMs = matchedCoupon.expiresAt
+          ? Date.parse(String(matchedCoupon.expiresAt))
+          : NaN;
+        const minOrderInr = roundInrServer(matchedCoupon.minOrderInr);
+        const withinDates =
+          (Number.isNaN(startsAtMs) || nowMs >= startsAtMs) &&
+          (Number.isNaN(expiresAtMs) || nowMs <= expiresAtMs);
+
+        if (withinDates && sellingSubtotalInr >= minOrderInr) {
+          const couponType = String(matchedCoupon.type || '').toUpperCase();
+          const couponVal = Number(matchedCoupon.value) || 0;
+          let computed = 0;
+          if (couponType === 'PERCENT') {
+            computed = Math.round((sellingSubtotalInr * Math.min(100, Math.max(0, couponVal))) / 100);
+            const maxCap = roundInrServer(matchedCoupon.maxDiscountInr);
+            if (maxCap > 0) {
+              computed = Math.min(computed, maxCap);
+            }
+          } else if (couponType === 'FLAT') {
+            computed = roundInrServer(couponVal);
+          }
+          couponDiscountInr = Math.min(sellingSubtotalInr, Math.max(0, computed));
+          if (couponDiscountInr > 0) {
+            verifiedCouponCode = rawCouponCode;
+          }
+        }
+      }
+    }
+
+    // Authoritative gift wrap charge from storeDb.giftWrapConfig
+    const wrapConfig = storeDb.giftWrapConfig as Record<string, unknown>;
+    const wrapStyles = Array.isArray(wrapConfig?.styles)
+      ? (wrapConfig.styles as Array<Record<string, unknown>>)
+      : [];
+    const wrapEnabled = Boolean(giftWrap.enabled) && wrapConfig?.globallyEnabled !== false;
+    let wrapCharge = 0;
+    let resolvedStyleId: unknown = undefined;
+    let resolvedStyleName: unknown = undefined;
+    if (wrapEnabled) {
+      const requestedStyleId = String(giftWrap.styleId || '').trim();
+      const matchedStyle =
+        wrapStyles.find((s) => String(s.id || '') === requestedStyleId && s.isActive !== false) ??
+        wrapStyles.find((s) => s.isActive !== false);
+      if (matchedStyle) {
+        wrapCharge = roundInrServer(matchedStyle.chargeInr);
+        resolvedStyleId = matchedStyle.id;
+        resolvedStyleName = matchedStyle.name;
+      } else {
+        wrapCharge = roundInrServer(wrapConfig?.defaultChargeInr ?? 0);
+      }
+    }
+
     const frozenGiftWrap = {
       enabled: wrapEnabled,
-      styleId: giftWrap.styleId,
-      styleNameSnapshot: giftWrap.styleNameSnapshot,
+      styleId: resolvedStyleId,
+      styleNameSnapshot: resolvedStyleName,
       chargeInrSnapshot: wrapCharge,
-      recipientName: giftWrap.recipientName,
-      giftMessage: giftWrap.giftMessage,
+      recipientName: wrapEnabled ? giftWrap.recipientName : undefined,
+      giftMessage: wrapEnabled ? giftWrap.giftMessage : undefined,
     };
 
-    const isPrepaidPaid =
-      input.paymentStatus === 'PAID' ||
-      input.paymentStatus === 'Paid' ||
-      input.paymentStatus === 'SUCCESS';
-    const canonicalPaymentStatus = isPrepaidPaid ? 'Paid' : 'Unpaid';
-    const paymentStatus = isPrepaidPaid ? 'PAID' : 'UNPAID';
+    // Authoritative delivery charge from storeDb.storeSettings.deliveryZones
+    const deliveryZones = Array.isArray(storeDb.storeSettings?.deliveryZones)
+      ? (storeDb.storeSettings.deliveryZones as Array<Record<string, unknown>>)
+      : [];
+    const requestedCity = String(customer.city || '').trim().toLowerCase();
+    const matchedZone =
+      deliveryZones.find(
+        (z) => z.isActive !== false && String(z.name || '').trim().toLowerCase() === requestedCity
+      ) ?? deliveryZones.find((z) => z.isActive !== false);
+    let deliveryChargeInr = 0;
+    if (matchedZone) {
+      const freeThreshold = roundInrServer(matchedZone.freeDeliveryAboveInr);
+      const zoneCharge = roundInrServer(matchedZone.chargeInr);
+      deliveryChargeInr =
+        freeThreshold > 0 && sellingSubtotalInr >= freeThreshold ? 0 : zoneCharge;
+    }
+
+    const grandTotalInr = roundInrServer(
+      Math.max(0, sellingSubtotalInr - couponDiscountInr) + wrapCharge + deliveryChargeInr
+    );
+
+    const now = new Date().toISOString();
+    const sequence = storeDb.orders.length + 1;
+    const orderNumber = generateOrderNumber(sequence);
+
+    // Security rule: never allow client to forge PAID status while online gateway is unconnected
+    const canonicalPaymentStatus = 'Unpaid';
+    const paymentStatus = 'UNPAID';
     const orderId = `ord-${Date.now()}-${sequence}`;
     const initialNotifId = `notif-${Date.now()}-${sequence}`;
     const initialNotification = {
@@ -1159,7 +1534,7 @@ async function startServer(): Promise<void> {
       orderId,
       orderNumber,
       customerAccountId: syncedCustomer.id,
-      customerEmail,
+      customerEmail: authoritativeEmail,
       eventKey: 'STATUS:New Order',
       status: 'New Order',
       title: `Order ${orderNumber} • New Order`,
@@ -1174,15 +1549,25 @@ async function startServer(): Promise<void> {
       orderNumber,
       mode: 'LIVE_ORDER',
       customerAccountId: syncedCustomer.id,
-      customer: { ...customer },
+      customer: {
+        ...customer,
+        email: authoritativeEmail,
+      },
       items: frozenItems,
       giftWrap: frozenGiftWrap,
-      subtotalInr: Number(input.subtotalInr) || 0,
+      subtotalInr: sellingSubtotalInr,
+      ...(productDiscountInr > 0
+        ? {
+            originalSubtotalInr,
+            productDiscountInr,
+          }
+        : {}),
+      couponDiscountInr,
       giftWrapChargeInr: wrapCharge,
-      discountInr: Number(input.discountInr) || 0,
-      deliveryChargeInr: Number(input.deliveryChargeInr) || 0,
-      grandTotalInr: Number(input.grandTotalInr) || 0,
-      couponCode: input.couponCode,
+      discountInr: couponDiscountInr,
+      deliveryChargeInr,
+      grandTotalInr,
+      couponCode: verifiedCouponCode,
       paymentMethod: String(input.paymentMethod || 'Cash on Delivery (COD)'),
       paymentStatus,
       paymentReference: `TXN-${orderNumber.replace(/[^A-Z0-9]/g, '')}`,
@@ -1191,23 +1576,10 @@ async function startServer(): Promise<void> {
       shippingDetails: {},
       paymentDetails: {
         status: canonicalPaymentStatus,
-        collectedAmountInr: isPrepaidPaid ? Number(input.grandTotalInr) || 0 : 0,
-        collectionDate: isPrepaidPaid ? now : undefined,
-        confirmedAt: isPrepaidPaid ? now : undefined,
-        note: isPrepaidPaid ? 'Prepaid at checkout.' : 'Awaiting Cash on Delivery payment collection.',
+        collectedAmountInr: 0,
+        note: 'Awaiting Cash on Delivery payment collection.',
       },
-      paymentHistory: isPrepaidPaid
-        ? [
-            {
-              id: `pay-${Date.now()}-1`,
-              status: 'Paid',
-              amountInr: Number(input.grandTotalInr) || 0,
-              timestamp: now,
-              collectionDate: now,
-              note: 'Prepaid at checkout.',
-            },
-          ]
-        : [],
+      paymentHistory: [],
       notifications: [initialNotification],
       statusHistory: [
         {
@@ -1237,7 +1609,7 @@ async function startServer(): Promise<void> {
     res.status(201).json({ order: newOrder });
   });
 
-  app.get('/api/public/orders/track', (req, res) => {
+  app.get('/api/public/orders/track', publicTrackRateLimiter, (req, res) => {
     const orderNumber = String(req.query.orderNumber || '').trim().toUpperCase();
     if (!orderNumber) {
       res.json({ order: null });
@@ -1246,12 +1618,40 @@ async function startServer(): Promise<void> {
     const found =
       storeDb.orders.find((o) => String(o.orderNumber || '').toUpperCase() === orderNumber) ??
       null;
-    res.json({ order: found });
+    if (!found) {
+      res.json({ order: null });
+      return;
+    }
+    const auth = resolveRequestAuth(req);
+    const cust = (found.customer || {}) as Record<string, unknown>;
+    const orderEmail = String(cust.email || '').trim().toLowerCase();
+    const isOwner = Boolean(
+      auth.customer &&
+        (found.customerAccountId === auth.customer.customerId ||
+          (orderEmail && orderEmail === auth.customer.email))
+    );
+    if (auth.admin || isOwner) {
+      res.json({ order: found });
+      return;
+    }
+    // Redact PII for unauthenticated guest tracking lookups
+    res.json({ order: buildRedactedPublicTrackingOrder(found) });
   });
 
   app.get('/api/public/orders/customer', (req, res) => {
-    const accountId = String(req.query.accountId || '').trim();
-    const email = String(req.query.email || '').trim().toLowerCase();
+    const auth = resolveRequestAuth(req);
+    if (!auth.customer && !auth.admin) {
+      res.status(401).json({ error: 'Please sign in to view your orders.' });
+      return;
+    }
+
+    const accountId = auth.customer
+      ? auth.customer.customerId
+      : String(req.query.accountId || '').trim();
+    const email = auth.customer
+      ? auth.customer.email
+      : String(req.query.email || '').trim().toLowerCase();
+
     if (!accountId && !email) {
       res.json({ orders: [] });
       return;
@@ -1270,8 +1670,19 @@ async function startServer(): Promise<void> {
   });
 
   app.get('/api/public/notifications/customer', (req, res) => {
-    const accountId = String(req.query.accountId || '').trim();
-    const email = String(req.query.email || '').trim().toLowerCase();
+    const auth = resolveRequestAuth(req);
+    if (!auth.customer && !auth.admin) {
+      res.status(401).json({ error: 'Please sign in to view your order notifications.' });
+      return;
+    }
+
+    const accountId = auth.customer
+      ? auth.customer.customerId
+      : String(req.query.accountId || '').trim();
+    const email = auth.customer
+      ? auth.customer.email
+      : String(req.query.email || '').trim().toLowerCase();
+
     if (!accountId && !email) {
       res.json({ notifications: [] });
       return;
@@ -1296,10 +1707,15 @@ async function startServer(): Promise<void> {
     res.json({ notifications });
   });
 
-  app.post('/api/public/orders/:orderId/cancel', (req, res) => {
+  app.post('/api/public/orders/:orderId/cancel', publicWriteRateLimiter, (req, res) => {
+    const auth = resolveRequestAuth(req);
+    if (!auth.customer && !auth.admin) {
+      res.status(401).json({ error: 'Please sign in to cancel your order.' });
+      return;
+    }
+
     const orderId = String(req.params.orderId || '');
-    const reason = String((req.body as Record<string, unknown>)?.reason || '').trim();
-    const accountId = String((req.body as Record<string, unknown>)?.customerAccountId || '').trim();
+    const reason = String((req.body as Record<string, unknown>)?.reason || '').trim().slice(0, 300);
 
     const idx = storeDb.orders.findIndex((o) => o.id === orderId);
     if (idx < 0) {
@@ -1307,9 +1723,17 @@ async function startServer(): Promise<void> {
       return;
     }
     const target = storeDb.orders[idx];
-    if (target.customerAccountId && target.customerAccountId !== accountId) {
-      res.status(403).json({ error: 'You do not have permission to cancel this order.' });
-      return;
+    const targetCust = (target.customer || {}) as Record<string, unknown>;
+    const targetEmail = String(targetCust.email || '').trim().toLowerCase();
+
+    if (auth.customer) {
+      const ownsOrder =
+        target.customerAccountId === auth.customer.customerId ||
+        (targetEmail && targetEmail === auth.customer.email);
+      if (!ownsOrder) {
+        res.status(403).json({ error: 'You do not have permission to cancel this order.' });
+        return;
+      }
     }
     const currentStatus = String(target.fulfillmentStatus || '');
     if (
@@ -1383,7 +1807,7 @@ async function startServer(): Promise<void> {
     res.json({ order: updated });
   });
 
-  app.post('/api/public/newsletter', (req, res) => {
+  app.post('/api/public/newsletter', publicWriteRateLimiter, (req, res) => {
     const clean = String((req.body as Record<string, unknown>)?.email || '')
       .trim()
       .toLowerCase();
@@ -1408,7 +1832,13 @@ async function startServer(): Promise<void> {
     res.status(201).json({ added: true, subscriber });
   });
 
-  app.post('/api/public/reviews', (req, res) => {
+  app.post('/api/public/reviews', publicWriteRateLimiter, (req, res) => {
+    const auth = resolveRequestAuth(req);
+    if (!auth.customer && !auth.admin) {
+      res.status(401).json({ error: 'Please sign in to submit a verified review.' });
+      return;
+    }
+
     const rawBody = (req.body ?? {}) as Record<string, unknown>;
     const cleanText = (val: unknown, maxLen: number): string =>
       typeof val === 'string'
@@ -1417,8 +1847,12 @@ async function startServer(): Promise<void> {
 
     const productId = cleanText(rawBody.productId, 120);
     const orderId = cleanText(rawBody.orderId, 120);
-    const customerId = cleanText(rawBody.customerId, 120);
-    const customerEmail = cleanText(rawBody.customerEmail, 160).toLowerCase();
+    const customerId = auth.customer
+      ? auth.customer.customerId
+      : cleanText(rawBody.customerId, 120);
+    const customerEmail = auth.customer
+      ? auth.customer.email
+      : cleanText(rawBody.customerEmail, 160).toLowerCase();
     const customerPhone = cleanText(rawBody.customerPhone, 30).replace(/\D/g, '').slice(-10);
     const comment = cleanText(rawBody.comment, 500);
     const ratingNum = Number(rawBody.rating);
@@ -1432,7 +1866,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    // Verify order exists, belongs to this customer, is Delivered, and contains this product
+    // Verify order exists, belongs to this authenticated customer, is Delivered, and contains this product
     const matchedOrder = storeDb.orders.find((o) => String(o.id || '') === orderId);
     if (!matchedOrder) {
       res.status(404).json({ error: 'Order not found for review verification.' });
@@ -1455,9 +1889,9 @@ async function startServer(): Promise<void> {
     const orderPhone = String(orderCustomer.phone || '').replace(/\D/g, '').slice(-10);
 
     const ownsOrder =
+      Boolean(auth.admin) ||
       (Boolean(customerId) && Boolean(orderCustomerId) && customerId === orderCustomerId) ||
-      (Boolean(customerEmail) && Boolean(orderEmail) && customerEmail === orderEmail) ||
-      (Boolean(customerPhone) && Boolean(orderPhone) && customerPhone === orderPhone);
+      (Boolean(customerEmail) && Boolean(orderEmail) && customerEmail === orderEmail);
 
     if (!ownsOrder) {
       res.status(403).json({ error: 'Only the customer who received this order can review it.' });
@@ -1542,7 +1976,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/admin/auth/setup', (req, res) => {
+  app.post('/api/admin/auth/setup', adminAuthRateLimiter, (req, res) => {
     const body = req.body as Record<string, unknown>;
     const email = String(body?.email || '').trim().toLowerCase();
     const passcode = String(body?.passcode || '').trim();
@@ -1591,7 +2025,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/admin/auth/login', (req, res) => {
+  app.post('/api/admin/auth/login', adminAuthRateLimiter, (req, res) => {
     const body = req.body as Record<string, unknown>;
     const email = String(body?.email || '').trim().toLowerCase();
     const passcode = String(body?.passcode || '').trim();
@@ -2174,14 +2608,12 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/push/subscribe', (req, res) => {
+  app.post('/api/push/subscribe', publicWriteRateLimiter, (req, res) => {
     const body = req.body as {
       subscription?: {
         endpoint?: unknown;
         keys?: { p256dh?: unknown; auth?: unknown };
       };
-      customerAccountId?: unknown;
-      customerEmail?: unknown;
     };
 
     const endpoint = String(body?.subscription?.endpoint || '').trim();
@@ -2193,14 +2625,10 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const customerAccountId =
-      typeof body?.customerAccountId === 'string'
-        ? body.customerAccountId.trim().slice(0, 80)
-        : undefined;
-    const customerEmail =
-      typeof body?.customerEmail === 'string'
-        ? body.customerEmail.trim().toLowerCase().slice(0, 120)
-        : undefined;
+    // Bind customer identity ONLY from verified customer session token (prevents push account hijacking)
+    const reqAuth = resolveRequestAuth(req);
+    const customerAccountId = reqAuth.customer ? reqAuth.customer.customerId : undefined;
+    const customerEmail = reqAuth.customer ? reqAuth.customer.email : undefined;
     const userAgent = String(req.headers['user-agent'] || '').slice(0, 180);
     const now = new Date().toISOString();
 
@@ -2210,8 +2638,8 @@ async function startServer(): Promise<void> {
       pushDb.subscriptions[existingIdx] = {
         ...prev,
         keys: { p256dh, auth },
-        customerAccountId: customerAccountId || prev.customerAccountId,
-        customerEmail: customerEmail || prev.customerEmail,
+        customerAccountId: customerAccountId ?? prev.customerAccountId,
+        customerEmail: customerEmail ?? prev.customerEmail,
         userAgent: userAgent || prev.userAgent,
         updatedAt: now,
       };
@@ -3876,6 +4304,29 @@ async function startServer(): Promise<void> {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  // Safe generic error handler (never exposes stack traces, DB schemas, or secrets)
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      err && typeof err === 'object' && 'status' in err
+        ? Number((err as { status?: number }).status)
+        : 500;
+    const errType =
+      err && typeof err === 'object' && 'type' in err
+        ? String((err as { type?: string }).type)
+        : '';
+
+    if (status === 413 || errType === 'entity.too.large') {
+      res.status(413).json({ error: 'Request payload is too large.' });
+      return;
+    }
+    if (status === 400 || errType === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Invalid JSON request payload.' });
+      return;
+    }
+    console.error('[GiftKart Server] Unhandled request error:', err instanceof Error ? err.message : 'Unexpected error');
+    res.status(500).json({ error: 'Internal server error.' });
+  });
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[GiftKart Server] Live sync server running on http://0.0.0.0:${PORT}`);

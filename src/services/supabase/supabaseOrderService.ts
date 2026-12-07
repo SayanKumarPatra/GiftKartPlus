@@ -39,6 +39,7 @@ import {
   normalizePaymentStatus,
 } from '../../utils/orderLifecycle';
 import { resolveOrderReceipt } from '../../utils/orderReceiptPdf';
+import { buildOrderPricingSnapshotPayload } from '../../utils/pricing';
 import { LocalOrderService } from '../local/localOrderService';
 import {
   SCHEMA_MIGRATION_HINT,
@@ -722,12 +723,23 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error('Please log in to your GiftKart account to place an order.');
     }
 
-    const verifiedPayload: CreateDemoOrderInput = {
+    const pricingSnapshot = buildOrderPricingSnapshotPayload({
+      items: input.items,
+      originalSubtotalInr: input.originalSubtotalInr,
+      productDiscountInr: input.productDiscountInr,
+      couponDiscountInr: input.couponDiscountInr ?? input.discountInr,
+    });
+
+    const verifiedPayload = {
       ...input,
       customerAccountId: sessionUser.id,
       customer: {
         ...input.customer,
         email: input.customer.email?.trim() || sessionUser.email || '',
+      },
+      giftWrap: {
+        ...input.giftWrap,
+        pricingSnapshot,
       },
     };
 

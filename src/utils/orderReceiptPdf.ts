@@ -5,6 +5,7 @@ import {
   normalizePaymentStatus,
 } from './orderLifecycle';
 import { normalizeOfficialContactFields } from './storefrontHelpers';
+import { calculateOrderPricing } from './pricing';
 
 /**
  * Official GiftKart Master Receipt Constants (strictly matching Reference Template)
@@ -449,14 +450,15 @@ function drawVectorRupeeSymbol(
   x: number,
   baselineY: number,
   fontSizePt: number,
-  bold: boolean
+  bold: boolean,
+  color: [number, number, number] = [17, 17, 17]
 ): number {
   const h = fontSizePt * 0.258;
   const w = h * 0.62;
   const top = baselineY - h;
   const lw = h * (bold ? 0.135 : 0.105);
 
-  doc.setDrawColor(17, 17, 17);
+  doc.setDrawColor(color[0], color[1], color[2]);
   doc.setLineWidth(lw);
   doc.setLineCap('round');
   doc.setLineJoin('round');
@@ -497,12 +499,19 @@ function drawInrAmount(
     bold?: boolean;
     align?: 'left' | 'center' | 'right';
     negative?: boolean;
+    color?: [number, number, number];
   }
 ): void {
-  const { fontSize, bold = false, align = 'left', negative = false } = options;
+  const {
+    fontSize,
+    bold = false,
+    align = 'left',
+    negative = false,
+    color = [17, 17, 17],
+  } = options;
   doc.setFont('helvetica', bold ? 'bold' : 'normal');
   doc.setFontSize(fontSize);
-  doc.setTextColor(17, 17, 17);
+  doc.setTextColor(color[0], color[1], color[2]);
 
   const numStr = formatInrNumber(amount);
   const numWidth = doc.getTextWidth(numStr);
@@ -522,7 +531,7 @@ function drawInrAmount(
     doc.text(minusStr, startX, baselineY);
     startX += minusWidth;
   }
-  const consumed = drawVectorRupeeSymbol(doc, startX, baselineY, fontSize, bold);
+  const consumed = drawVectorRupeeSymbol(doc, startX, baselineY, fontSize, bold, color);
   doc.text(numStr, startX + consumed, baselineY);
 }
 
@@ -875,8 +884,11 @@ export async function downloadOrderReceiptPdf(
     doc.roundedRect(marginX, topY, contentWidth, bottomY - topY, 2.4, 2.4, 'S');
   };
 
-  for (let i = 0; i < order.items.length; i += 1) {
-    const item = order.items[i];
+  const orderPricing = calculateOrderPricing(order);
+
+  for (let i = 0; i < orderPricing.items.length; i += 1) {
+    const entry = orderPricing.items[i];
+    const item = entry.item;
     const thumb = itemThumbs[i];
 
     const thumbBoxW = 20;
@@ -993,30 +1005,91 @@ export async function downloadOrderReceiptPdf(
       align: 'center',
     });
 
-    // Unit Price
-    drawInrAmount(doc, item.unitPriceInrSnapshot, colX.unit + colW.unit / 2, rowCenterBaselineY, {
-      fontSize: 9.8,
-      bold: false,
-      align: 'center',
-    });
+    // Unit Price (show Original + Selling when discounted, else Selling)
+    if (entry.hasDiscount) {
+      drawInrAmount(
+        doc,
+        entry.originalUnitPriceInr,
+        colX.unit + colW.unit / 2,
+        rowCenterBaselineY - 2.1,
+        {
+          fontSize: 7.8,
+          bold: false,
+          align: 'center',
+          color: [120, 120, 126],
+        }
+      );
+      drawInrAmount(
+        doc,
+        entry.sellingUnitPriceInr,
+        colX.unit + colW.unit / 2,
+        rowCenterBaselineY + 2.3,
+        {
+          fontSize: 9.6,
+          bold: true,
+          align: 'center',
+        }
+      );
+    } else {
+      drawInrAmount(
+        doc,
+        entry.sellingUnitPriceInr,
+        colX.unit + colW.unit / 2,
+        rowCenterBaselineY,
+        {
+          fontSize: 9.8,
+          bold: false,
+          align: 'center',
+        }
+      );
+    }
 
-    // Per-item Discount (real difference between unit*qty and lineTotal, never fabricated)
-    const rawLine =
-      Math.max(0, Number(item.unitPriceInrSnapshot) || 0) *
-      Math.max(1, Number(item.quantity) || 1);
-    const itemDiscount = Math.max(0, Math.round(rawLine - (Number(item.lineTotalInr) || 0)));
-    drawInrAmount(doc, itemDiscount, colX.disc + colW.disc / 2, rowCenterBaselineY, {
-      fontSize: 9.8,
-      bold: false,
-      align: 'center',
-    });
+    // Per-item Discount from single source of truth
+    if (entry.hasDiscount) {
+      drawInrAmount(
+        doc,
+        entry.lineDiscountInr,
+        colX.disc + colW.disc / 2,
+        rowCenterBaselineY - 1.7,
+        {
+          fontSize: 9.2,
+          bold: true,
+          align: 'center',
+          negative: true,
+          color: [21, 128, 61],
+        }
+      );
+      if (entry.discountPercent > 0) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.4);
+        doc.setTextColor(21, 128, 61);
+        doc.text(
+          `(${entry.discountPercent}% OFF)`,
+          colX.disc + colW.disc / 2,
+          rowCenterBaselineY + 2.5,
+          { align: 'center' }
+        );
+      }
+    } else {
+      drawInrAmount(doc, 0, colX.disc + colW.disc / 2, rowCenterBaselineY, {
+        fontSize: 9.8,
+        bold: false,
+        align: 'center',
+      });
+    }
 
     // Line Total (bold)
-    drawInrAmount(doc, item.lineTotalInr, colX.total + colW.total / 2, rowCenterBaselineY, {
-      fontSize: 10.1,
-      bold: true,
-      align: 'center',
-    });
+    drawInrAmount(
+      doc,
+      entry.lineSellingTotalInr,
+      colX.total + colW.total / 2,
+      rowCenterBaselineY,
+      {
+        fontSize: 10.1,
+        bold: true,
+        align: 'center',
+      }
+    );
 
     y += rowH;
   }
@@ -1028,8 +1101,20 @@ export async function downloadOrderReceiptPdf(
   // 4. THANK YOU & BILLING SUMMARY + GOOGLE REVIEW + FOOTER
   // =========================================================================
   // Ensure the bottom trio never gets clipped at page bottom
-  const hasGiftWrap = order.giftWrapChargeInr > 0;
-  const totalsCardH = (hasGiftWrap ? 50.5 : 43.2);
+  const hasGiftWrap = orderPricing.giftWrapChargeInr > 0;
+  const billingRowCount =
+    (orderPricing.hasProductDiscount ? 2 : 0) +
+    1 + // Subtotal
+    (hasGiftWrap ? 1 : 0) +
+    1 + // Delivery Charge
+    (orderPricing.hasCouponDiscount || !orderPricing.hasProductDiscount ? 1 : 0);
+  const totalsCardH =
+    6.4 +
+    billingRowCount * 7.2 -
+    4.4 +
+    10.6 +
+    (orderPricing.hasAnyDiscount ? 7.2 : 0) +
+    8.2;
   const reviewBoxH = 38.5;
   const footerBlockH = 18;
   const neededBottomH = 8 + totalsCardH + 8 + reviewBoxH + 8 + footerBlockH + 4;
@@ -1060,11 +1145,13 @@ export async function downloadOrderReceiptPdf(
   const drawBillingRow = (
     label: string,
     drawRight: () => void,
-    withBottomBorder = true
+    withBottomBorder = true,
+    labelColor: [number, number, number] = [17, 17, 17],
+    labelBold = false
   ) => {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10.3);
-    doc.setTextColor(17, 17, 17);
+    doc.setFont('helvetica', labelBold ? 'bold' : 'normal');
+    doc.setFontSize(10.1);
+    doc.setTextColor(labelColor[0], labelColor[1], labelColor[2]);
     doc.text(label, padL, ty);
     drawRight();
     if (withBottomBorder) {
@@ -1075,10 +1162,41 @@ export async function downloadOrderReceiptPdf(
     ty += 7.2;
   };
 
+  if (orderPricing.hasProductDiscount) {
+    drawBillingRow(
+      'Original Price',
+      () => {
+        drawInrAmount(doc, orderPricing.originalSubtotalInr, padR, ty, {
+          fontSize: 10.1,
+          bold: false,
+          align: 'right',
+          color: [95, 95, 102],
+        });
+      },
+      true,
+      [95, 95, 102]
+    );
+    drawBillingRow(
+      `Product Discount (${orderPricing.productDiscountPercent}%)`,
+      () => {
+        drawInrAmount(doc, orderPricing.productDiscountInr, padR, ty, {
+          fontSize: 10.1,
+          bold: true,
+          align: 'right',
+          negative: true,
+          color: [21, 128, 61],
+        });
+      },
+      true,
+      [21, 128, 61],
+      true
+    );
+  }
+
   // Subtotal
   drawBillingRow('Subtotal', () => {
-    drawInrAmount(doc, order.subtotalInr, padR, ty, {
-      fontSize: 10.3,
+    drawInrAmount(doc, orderPricing.sellingSubtotalInr, padR, ty, {
+      fontSize: 10.1,
       bold: false,
       align: 'right',
     });
@@ -1087,8 +1205,8 @@ export async function downloadOrderReceiptPdf(
   // Gift Wrap Charge (only if real order has gift wrap charge > 0)
   if (hasGiftWrap) {
     drawBillingRow('Gift Wrap', () => {
-      drawInrAmount(doc, order.giftWrapChargeInr, padR, ty, {
-        fontSize: 10.3,
+      drawInrAmount(doc, orderPricing.giftWrapChargeInr, padR, ty, {
+        fontSize: 10.1,
         bold: false,
         align: 'right',
       });
@@ -1096,37 +1214,60 @@ export async function downloadOrderReceiptPdf(
   }
 
   // Delivery Charge
-  drawBillingRow('Delivery Charge', () => {
-    if (order.deliveryChargeInr > 0) {
-      drawInrAmount(doc, order.deliveryChargeInr, padR, ty, {
-        fontSize: 10.3,
-        bold: false,
-        align: 'right',
-      });
-    } else {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10.3);
-      doc.setTextColor(17, 17, 17);
-      doc.text('FREE', padR, ty, { align: 'right' });
-    }
-  });
-
-  // Discount
-  const discountLabel = order.couponCode
-    ? `Discount (${order.couponCode})`
-    : 'Discount';
+  const hasDiscountRowAfterDelivery =
+    orderPricing.hasCouponDiscount || !orderPricing.hasProductDiscount;
   drawBillingRow(
-    discountLabel,
+    'Delivery Charge',
     () => {
-      drawInrAmount(doc, order.discountInr, padR, ty, {
-        fontSize: 10.3,
-        bold: false,
-        align: 'right',
-        negative: order.discountInr > 0,
-      });
+      if (orderPricing.deliveryChargeInr > 0) {
+        drawInrAmount(doc, orderPricing.deliveryChargeInr, padR, ty, {
+          fontSize: 10.1,
+          bold: false,
+          align: 'right',
+        });
+      } else {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.1);
+        doc.setTextColor(17, 17, 17);
+        doc.text('FREE', padR, ty, { align: 'right' });
+      }
     },
-    false
+    hasDiscountRowAfterDelivery
   );
+
+  // Coupon Discount or Zero Discount Row
+  if (orderPricing.hasCouponDiscount) {
+    const discountLabel = order.couponCode
+      ? `Coupon Discount (${order.couponCode})`
+      : 'Coupon Discount';
+    drawBillingRow(
+      discountLabel,
+      () => {
+        drawInrAmount(doc, orderPricing.couponDiscountInr, padR, ty, {
+          fontSize: 10.1,
+          bold: true,
+          align: 'right',
+          negative: true,
+          color: [21, 128, 61],
+        });
+      },
+      false,
+      [21, 128, 61],
+      true
+    );
+  } else if (!orderPricing.hasProductDiscount) {
+    drawBillingRow(
+      'Discount',
+      () => {
+        drawInrAmount(doc, 0, padR, ty, {
+          fontSize: 10.1,
+          bold: false,
+          align: 'right',
+        });
+      },
+      false
+    );
+  }
 
   // Highlighted Grand Total bar (#EFEFF0)
   const grandTop = ty - 4.4;
@@ -1146,14 +1287,48 @@ export async function downloadOrderReceiptPdf(
   doc.setFontSize(14.5);
   doc.setTextColor(17, 17, 17);
   doc.text('Grand Total', padL, grandTextY);
-  drawInrAmount(doc, order.grandTotalInr, padR, grandTextY, {
+  drawInrAmount(doc, orderPricing.grandTotalInr, padR, grandTextY, {
     fontSize: 14.5,
     bold: true,
     align: 'right',
   });
 
+  // Total Savings strip when any discount applies
+  let nextRowY = grandTop + grandH + 5.8;
+  if (orderPricing.hasAnyDiscount) {
+    const saveTop = grandTop + grandH + 1.2;
+    doc.setFillColor(236, 253, 245);
+    doc.roundedRect(
+      summaryRightX + 1.2,
+      saveTop,
+      summaryRightW - 2.4,
+      6.4,
+      1.8,
+      1.8,
+      'F'
+    );
+    const saveTextY = saveTop + 4.4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    doc.setTextColor(21, 128, 61);
+    doc.text(
+      orderPricing.totalDiscountPercent > 0
+        ? `You Save (${orderPricing.totalDiscountPercent}% OFF)`
+        : 'You Save',
+      padL,
+      saveTextY
+    );
+    drawInrAmount(doc, orderPricing.totalDiscountInr, padR, saveTextY, {
+      fontSize: 9.2,
+      bold: true,
+      align: 'right',
+      color: [21, 128, 61],
+    });
+    nextRowY = saveTop + 6.4 + 5.2;
+  }
+
   // Payment Method row
-  const payTextY = grandTop + grandH + 5.8;
+  const payTextY = nextRowY;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(17, 17, 17);
@@ -1342,15 +1517,11 @@ export async function printOrderReceipt(
   const fullAddress = buildCleanDeliveryAddress(order);
   const qrDataUrl = await generateGoogleReviewQrDataUrl();
 
-  const itemsHtml = order.items
-    .map((item) => {
-      const rawLine =
-        Math.max(0, Number(item.unitPriceInrSnapshot) || 0) *
-        Math.max(1, Number(item.quantity) || 1);
-      const itemDiscount = Math.max(
-        0,
-        Math.round(rawLine - (Number(item.lineTotalInr) || 0))
-      );
+  const orderPricing = calculateOrderPricing(order);
+
+  const itemsHtml = orderPricing.items
+    .map((entry) => {
+      const { item } = entry;
       const variants = Object.entries(item.selectedVariants || {})
         .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
         .join(' | ');
@@ -1359,6 +1530,22 @@ export async function printOrderReceipt(
             item.productNameSnapshot
           )}" />`
         : '';
+
+      const unitPriceCell = entry.hasDiscount
+        ? `<span style="display:block;font-size:12px;color:#777;text-decoration:line-through;">&#8377;${escapeHtml(
+            formatInrNumber(entry.originalUnitPriceInr)
+          )}</span><b>&#8377;${escapeHtml(formatInrNumber(entry.sellingUnitPriceInr))}</b>`
+        : `&#8377;${escapeHtml(formatInrNumber(entry.sellingUnitPriceInr))}`;
+
+      const discountCell = entry.hasDiscount
+        ? `<span style="color:#15803d;font-weight:700;">-&#8377;${escapeHtml(
+            formatInrNumber(entry.lineDiscountInr)
+          )}${
+            entry.discountPercent > 0
+              ? `<small style="display:block;font-size:11.5px;">(${entry.discountPercent}% OFF)</small>`
+              : ''
+          }</span>`
+        : '&#8377;0';
 
       return `
         <tr>
@@ -1382,9 +1569,9 @@ export async function printOrderReceipt(
           </td>
           <td>${escapeHtml(item.productSkuSnapshot || '—')}</td>
           <td>${escapeHtml(item.quantity)}</td>
-          <td>&#8377;${escapeHtml(formatInrNumber(item.unitPriceInrSnapshot))}</td>
-          <td>&#8377;${escapeHtml(formatInrNumber(itemDiscount))}</td>
-          <td class="total">&#8377;${escapeHtml(formatInrNumber(item.lineTotalInr))}</td>
+          <td>${unitPriceCell}</td>
+          <td>${discountCell}</td>
+          <td class="total">&#8377;${escapeHtml(formatInrNumber(entry.lineSellingTotalInr))}</td>
         </tr>
       `;
     })
@@ -1556,31 +1743,58 @@ export async function printOrderReceipt(
       <p>We truly appreciate your order and hope your personalized gift brings a warm smile. Keep this official receipt for your records.</p>
     </div>
     <div class="totals">
-      <div><span>Subtotal</span><span>&#8377;${escapeHtml(formatInrNumber(order.subtotalInr))}</span></div>
       ${
-        order.giftWrapChargeInr > 0
+        orderPricing.hasProductDiscount
+          ? `<div style="color:#555"><span>Original Price</span><span style="text-decoration:line-through">&#8377;${escapeHtml(
+              formatInrNumber(orderPricing.originalSubtotalInr)
+            )}</span></div>
+             <div style="color:#15803d;font-weight:700"><span>Product Discount (${orderPricing.productDiscountPercent}%)</span><span>-&#8377;${escapeHtml(
+              formatInrNumber(orderPricing.productDiscountInr)
+            )}</span></div>`
+          : ''
+      }
+      <div><span>Subtotal</span><span>&#8377;${escapeHtml(
+        formatInrNumber(orderPricing.sellingSubtotalInr)
+      )}</span></div>
+      ${
+        orderPricing.giftWrapChargeInr > 0
           ? `<div><span>Gift Wrap</span><span>&#8377;${escapeHtml(
-              formatInrNumber(order.giftWrapChargeInr)
+              formatInrNumber(orderPricing.giftWrapChargeInr)
             )}</span></div>`
           : ''
       }
       <div><span>Delivery Charge</span><span class="${
-        order.deliveryChargeInr > 0 ? '' : 'free'
+        orderPricing.deliveryChargeInr > 0 ? '' : 'free'
       }">${
-    order.deliveryChargeInr > 0
-      ? `&#8377;${escapeHtml(formatInrNumber(order.deliveryChargeInr))}`
+    orderPricing.deliveryChargeInr > 0
+      ? `&#8377;${escapeHtml(formatInrNumber(orderPricing.deliveryChargeInr))}`
       : 'FREE'
   }</span></div>
-      <div><span>Discount${
-        order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''
-      }</span><span>${
-    order.discountInr > 0
-      ? `-&#8377;${escapeHtml(formatInrNumber(order.discountInr))}`
-      : '&#8377;0'
-  }</span></div>
+      ${
+        orderPricing.hasCouponDiscount
+          ? `<div style="color:#15803d;font-weight:700"><span>Coupon Discount${
+              order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''
+            }</span><span>-&#8377;${escapeHtml(
+              formatInrNumber(orderPricing.couponDiscountInr)
+            )}</span></div>`
+          : !orderPricing.hasProductDiscount
+            ? `<div><span>Discount</span><span>&#8377;0</span></div>`
+            : ''
+      }
       <div class="grand"><span>Grand Total</span><span>&#8377;${escapeHtml(
-        formatInrNumber(order.grandTotalInr)
+        formatInrNumber(orderPricing.grandTotalInr)
       )}</span></div>
+      ${
+        orderPricing.hasAnyDiscount
+          ? `<div style="background:#ecfdf5;border-radius:8px;color:#15803d;font-weight:700;font-size:14.5px;margin:2px 0;"><span>You Save</span><span>&#8377;${escapeHtml(
+              formatInrNumber(orderPricing.totalDiscountInr)
+            )}${
+              orderPricing.totalDiscountPercent > 0
+                ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                : ''
+            }</span></div>`
+          : ''
+      }
       <div class="pay"><span>Payment Method</span><span>${escapeHtml(
         receipt.paymentMethod
       )}</span></div>

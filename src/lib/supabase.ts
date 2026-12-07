@@ -84,23 +84,59 @@ export const AVATAR_ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'image/gif',
 ]);
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const BLOCKED_UPLOAD_EXTENSIONS = new Set([
+  'svg',
+  'svgz',
+  'html',
+  'htm',
+  'js',
+  'mjs',
+  'cjs',
+  'php',
+  'exe',
+  'sh',
+  'bat',
+]);
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // 5 MB (matches giftkart-media bucket limit)
+export const ADMIN_ASSET_MAX_BYTES = 10 * 1024 * 1024; // 10 MB max for catalog/banner assets
 
-export function validateAvatarImageFile(file: File): string | null {
-  const mime = (file.type || '').toLowerCase();
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const validExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
+function validateRasterImageFile(
+  file: File,
+  maxBytes: number,
+  noun: string
+): string | null {
+  const mime = (file.type || '').trim().toLowerCase();
+  const ext = (file.name.split('.').pop() || '').trim().toLowerCase();
 
-  if (!AVATAR_ALLOWED_MIME_TYPES.has(mime) && !validExt) {
-    return 'Please choose a valid JPG, PNG, WebP, or GIF image.';
+  if (
+    BLOCKED_UPLOAD_EXTENSIONS.has(ext) ||
+    mime.includes('svg') ||
+    mime.includes('html') ||
+    mime.includes('javascript')
+  ) {
+    return `SVG, HTML, and script files are not allowed. Please choose a valid JPG, PNG, WebP, or GIF ${noun}.`;
+  }
+
+  const validExt = ALLOWED_IMAGE_EXTENSIONS.has(ext);
+  const validMime = AVATAR_ALLOWED_MIME_TYPES.has(mime);
+
+  // Require BOTH an allowed raster MIME type and an allowed file extension
+  if (!validMime || !validExt) {
+    return `Please choose a valid JPG, PNG, WebP, or GIF ${noun}.`;
   }
   if (file.size <= 0) {
-    return 'The selected image file appears to be empty.';
+    return `The selected ${noun} file appears to be empty.`;
   }
-  if (file.size > AVATAR_MAX_BYTES) {
-    return 'Profile photo must be 5 MB or smaller.';
+  if (file.size > maxBytes) {
+    const mb = Math.round(maxBytes / (1024 * 1024));
+    return `File must be ${mb} MB or smaller.`;
   }
   return null;
+}
+
+export function validateAvatarImageFile(file: File): string | null {
+  return validateRasterImageFile(file, AVATAR_MAX_BYTES, 'image');
 }
 
 /**
@@ -144,20 +180,7 @@ export async function removeOldCustomerAvatar(
 export const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB max per review photo
 
 export function validateReviewImageFile(file: File): string | null {
-  const mime = (file.type || '').toLowerCase();
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const validExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
-
-  if (!AVATAR_ALLOWED_MIME_TYPES.has(mime) && !validExt) {
-    return 'Please choose a valid JPG, PNG, WebP, or GIF photo.';
-  }
-  if (file.size <= 0) {
-    return 'The selected photo file appears to be empty.';
-  }
-  if (file.size > REVIEW_PHOTO_MAX_BYTES) {
-    return 'Each photo must be 5 MB or smaller.';
-  }
-  return null;
+  return validateRasterImageFile(file, REVIEW_PHOTO_MAX_BYTES, 'photo');
 }
 
 /**
@@ -179,20 +202,28 @@ export async function uploadImageToSupabaseStorage(
     if (validationError) {
       throw new Error(validationError);
     }
+  } else {
+    const validationError = validateRasterImageFile(file, ADMIN_ASSET_MAX_BYTES, 'image');
+    if (validationError) {
+      throw new Error(validationError);
+    }
   }
 
   const client = getSupabaseClient();
-  const safeExt = (file.name.split('.').pop() || 'jpg')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 6);
-  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt || 'jpg'}`;
-  const path = ownerScope ? `${folder}/${ownerScope}/${uniqueName}` : `${folder}/${uniqueName}`;
+  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const safeExt = ALLOWED_IMAGE_EXTENSIONS.has(rawExt) ? rawExt : 'jpg';
+  const safeOwnerScope = ownerScope ? ownerScope.replace(/[^a-zA-Z0-9_-]/g, '') : undefined;
+  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+  const path = safeOwnerScope
+    ? `${folder}/${safeOwnerScope}/${uniqueName}`
+    : `${folder}/${uniqueName}`;
 
   const { error } = await client.storage.from(SUPABASE_MEDIA_BUCKET).upload(path, file, {
     cacheControl: '31536000',
     upsert: folder !== 'avatars' && folder !== 'reviews',
-    contentType: file.type || 'image/jpeg',
+    contentType: AVATAR_ALLOWED_MIME_TYPES.has((file.type || '').toLowerCase())
+      ? file.type.toLowerCase()
+      : 'image/jpeg',
   });
   if (error) {
     throw new Error(error.message || 'Image upload to Supabase Storage failed.');

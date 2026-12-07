@@ -5,6 +5,7 @@ export interface CartItem {
   productName: string;
   productSku: string;
   unitPriceInr: number;
+  compareAtPriceInr?: number;
   quantity: number;
   selectedVariants: Record<string, string>;
   personalizationDetails: string;

@@ -25,6 +25,7 @@ import { ProductImage } from '../ui/ProductImage';
 import { EmptyOrdersView } from './EmptyOrdersView';
 import { MobileOrderDetailsView } from './MobileOrderDetailsView';
 import { formatInr } from '../../utils/format';
+import { calculateItemPricing, calculateOrderPricing } from '../../utils/pricing';
 import { normalizeOrderStatus } from '../../utils/orderLifecycle';
 import type { TranslationKey } from '../../i18n/translations';
 
@@ -336,7 +337,7 @@ export function MobileOrdersPage() {
                           ? ` +${order.extraItemsCount}`
                           : ''}
                       </h2>
-                      <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
                         <span className="font-medium text-[#5F5473]">
                           {t('qtyShort')}:{' '}
                           <span className="font-extrabold text-[#230B44]">
@@ -347,9 +348,26 @@ export function MobileOrdersPage() {
                           aria-hidden="true"
                           className="h-3 w-px shrink-0 bg-[#D8CCE8]"
                         />
-                        <span className="font-extrabold tabular-nums text-[#230B44]">
-                          {formatInr(order.grandTotalInr)}
-                        </span>
+                        {(() => {
+                          const orderPricing = calculateOrderPricing(order.rawOrder);
+                          return (
+                            <>
+                              {orderPricing.hasProductDiscount && (
+                                <span className="text-[11px] font-semibold tabular-nums text-[#8E8899] line-through">
+                                  {formatInr(orderPricing.originalSubtotalInr)}
+                                </span>
+                              )}
+                              <span className="font-extrabold tabular-nums text-[#230B44]">
+                                {formatInr(order.grandTotalInr)}
+                              </span>
+                              {orderPricing.hasAnyDiscount && (
+                                <span className="text-[10.5px] font-bold text-[#15803D]">
+                                  Saved {formatInr(orderPricing.totalDiscountInr)}
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -410,7 +428,7 @@ export function MobileOrdersPage() {
                         <h2 className="line-clamp-2 break-words text-[13px] font-extrabold leading-[1.28] text-[#230B44] min-[390px]:text-[13.5px]">
                           {localizedItemName}
                         </h2>
-                        <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] leading-none min-[390px]:text-[12.5px]">
                           <span className="font-medium text-[#5F5473]">
                             {t('qtyShort')}:{' '}
                             <span className="font-extrabold text-[#230B44]">
@@ -421,9 +439,41 @@ export function MobileOrdersPage() {
                             aria-hidden="true"
                             className="h-3 w-px shrink-0 bg-[#D8CCE8]"
                           />
-                          <span className="font-extrabold tabular-nums text-[#230B44]">
-                            {formatInr(displayPriceInr)}
-                          </span>
+                          {(() => {
+                            const orderPricing = calculateOrderPricing(order.rawOrder);
+                            const itemPricing = calculateItemPricing({
+                              sellingUnitPriceInr: item.unitPriceInrSnapshot,
+                              originalUnitPriceInr: item.originalUnitPriceInrSnapshot,
+                              quantity: item.quantity,
+                            });
+                            const showOriginal = isSingleItemOrder
+                              ? orderPricing.hasProductDiscount
+                                ? orderPricing.originalSubtotalInr
+                                : 0
+                              : itemPricing.hasDiscount
+                                ? itemPricing.lineOriginalTotalInr
+                                : 0;
+                            const savedAmount = isSingleItemOrder
+                              ? orderPricing.totalDiscountInr
+                              : itemPricing.lineDiscountInr;
+                            return (
+                              <>
+                                {showOriginal > displayPriceInr && (
+                                  <span className="text-[11px] font-semibold tabular-nums text-[#8E8899] line-through">
+                                    {formatInr(showOriginal)}
+                                  </span>
+                                )}
+                                <span className="font-extrabold tabular-nums text-[#230B44]">
+                                  {formatInr(displayPriceInr)}
+                                </span>
+                                {savedAmount > 0 && (
+                                  <span className="text-[10.5px] font-bold text-[#15803D]">
+                                    Saved {formatInr(savedAmount)}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 

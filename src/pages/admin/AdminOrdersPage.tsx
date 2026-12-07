@@ -48,6 +48,7 @@ import { storeEvents } from '../../storage/storeEvents';
 import { storeQueryCache } from '../../services/cache/storeQueryCache';
 import type { PaginatedOrdersResult } from '../../services/interfaces';
 import { formatDateTime, formatInr } from '../../utils/format';
+import { calculateOrderPricing } from '../../utils/pricing';
 import {
   getStatusDisplayLabel,
   normalizeOrderStatus,
@@ -1832,6 +1833,8 @@ export function AdminOrdersPage() {
     );
 
     // 6. PRODUCT INFORMATION CARD
+    const selectedOrderPricing = calculateOrderPricing(selectedOrder);
+
     const productInfoCard = (
       <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_4px_18px_-14px_rgba(8,122,85,0.22)] lg:p-5">
         <div className="flex items-center justify-between gap-2">
@@ -1847,7 +1850,9 @@ export function AdminOrdersPage() {
         </div>
 
         <div className="mt-3 divide-y divide-[#EDF3F0]">
-          {selectedOrder.items.map((item, idx) => (
+          {selectedOrderPricing.items.map((entry, idx) => {
+            const { item } = entry;
+            return (
             <div
               key={`${item.productId}-${idx}`}
               className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
@@ -1880,8 +1885,19 @@ export function AdminOrdersPage() {
                     </span>
                   </p>
                   <p className="mt-0.5 text-[11px] font-semibold text-[#4A5C56]">
-                    Unit Price: <span className="tabular-nums">{formatInr(item.unitPriceInrSnapshot)}</span>
+                    Unit Price:{' '}
+                    {entry.hasDiscount && (
+                      <span className="mr-1 tabular-nums text-[#8B9B95] line-through">
+                        {formatInr(entry.originalUnitPriceInr)}
+                      </span>
+                    )}
+                    <span className="tabular-nums">{formatInr(entry.sellingUnitPriceInr)}</span>
                   </p>
+                  {entry.hasDiscount && (
+                    <p className="mt-0.5 text-[11px] font-bold text-[#087A55]">
+                      Discount: {entry.discountPercent}% · Save {formatInr(entry.lineDiscountInr)}
+                    </p>
+                  )}
                   {Object.keys(item.selectedVariants || {}).length > 0 && (
                     <p className="mt-0.5 text-[11px] font-semibold text-[#087A55]">
                       {Object.entries(item.selectedVariants)
@@ -1901,17 +1917,25 @@ export function AdminOrdersPage() {
                 <span className="rounded-lg bg-[#F0F6F3] px-2.5 py-1 text-[11.5px] font-bold text-[#172B25]">
                   Qty: {item.quantity}
                 </span>
-                <span className="text-[15px] font-extrabold tabular-nums text-[#087A55]">
-                  {formatInr(item.lineTotalInr)}
-                </span>
+                <div className="text-right">
+                  {entry.hasDiscount && (
+                    <p className="text-[11px] font-semibold tabular-nums text-[#8B9B95] line-through">
+                      {formatInr(entry.lineOriginalTotalInr)}
+                    </p>
+                  )}
+                  <span className="text-[15px] font-extrabold tabular-nums text-[#087A55]">
+                    {formatInr(entry.lineSellingTotalInr)}
+                  </span>
+                </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     );
 
-    // 7. ORDER SUMMARY CARD (Strictly Existing Order Amounts — Zero Recalculation)
+    // 7. ORDER SUMMARY CARD (Strictly Existing Order Amounts & Snapshot Breakdown)
     const orderSummaryCard = (
       <section className="rounded-2xl border border-[#E1EAE5] bg-white p-3.5 shadow-[0_4px_18px_-14px_rgba(8,122,85,0.22)] lg:p-5">
         <div className="flex items-center gap-2">
@@ -1922,44 +1946,83 @@ export function AdminOrdersPage() {
         </div>
 
         <div className="mt-3 space-y-2 text-[13px]">
+          {selectedOrderPricing.hasProductDiscount && (
+            <>
+              <div className="flex items-center justify-between text-[#4A5C56]">
+                <span>Original Price</span>
+                <span className="font-semibold tabular-nums text-[#8B9B95] line-through">
+                  {formatInr(selectedOrderPricing.originalSubtotalInr)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[#087A55]">
+                <span>
+                  Product Discount ({selectedOrderPricing.productDiscountPercent}%)
+                </span>
+                <span className="font-bold tabular-nums">
+                  - {formatInr(selectedOrderPricing.productDiscountInr)}
+                </span>
+              </div>
+            </>
+          )}
+
           <div className="flex items-center justify-between text-[#4A5C56]">
             <span>Subtotal</span>
             <span className="font-bold tabular-nums text-[#172B25]">
-              {formatInr(selectedOrder.subtotalInr)}
+              {formatInr(selectedOrderPricing.sellingSubtotalInr)}
             </span>
           </div>
 
           <div className="flex items-center justify-between text-[#4A5C56]">
             <span>Delivery Charge</span>
             <span className="font-bold tabular-nums text-[#172B25]">
-              {formatInr(selectedOrder.deliveryChargeInr)}
+              {formatInr(selectedOrderPricing.deliveryChargeInr)}
             </span>
           </div>
 
-          {selectedOrder.giftWrapChargeInr > 0 && (
+          {selectedOrderPricing.giftWrapChargeInr > 0 && (
             <div className="flex items-center justify-between text-[#4A5C56]">
               <span>Gift Wrap</span>
               <span className="font-bold tabular-nums text-[#172B25]">
-                {formatInr(selectedOrder.giftWrapChargeInr)}
+                {formatInr(selectedOrderPricing.giftWrapChargeInr)}
               </span>
             </div>
           )}
 
-          <div className="flex items-center justify-between text-[#4A5C56]">
-            <span>
-              Discount{selectedOrder.couponCode ? ` (${selectedOrder.couponCode})` : ''}
-            </span>
-            <span className="font-bold tabular-nums text-[#087A55]">
-              - {formatInr(selectedOrder.discountInr)}
-            </span>
-          </div>
+          {selectedOrderPricing.hasCouponDiscount && (
+            <div className="flex items-center justify-between text-[#087A55]">
+              <span>
+                Coupon Discount{selectedOrder.couponCode ? ` (${selectedOrder.couponCode})` : ''}
+              </span>
+              <span className="font-bold tabular-nums">
+                - {formatInr(selectedOrderPricing.couponDiscountInr)}
+              </span>
+            </div>
+          )}
+
+          {!selectedOrderPricing.hasAnyDiscount && (
+            <div className="flex items-center justify-between text-[#4A5C56]">
+              <span>Discount</span>
+              <span className="font-bold tabular-nums text-[#087A55]">
+                - {formatInr(0)}
+              </span>
+            </div>
+          )}
 
           <div className="mt-2 flex items-center justify-between rounded-xl bg-[#E8F7F0] px-3 py-2.5 text-[15px] font-extrabold text-[#172B25]">
             <span>Grand Total</span>
             <span className="tabular-nums text-[#075B43]">
-              {formatInr(selectedOrder.grandTotalInr)}
+              {formatInr(selectedOrderPricing.grandTotalInr)}
             </span>
           </div>
+
+          {selectedOrderPricing.hasAnyDiscount && (
+            <div className="rounded-xl bg-[#ECFDF5] px-3 py-2 text-center text-[12px] font-bold text-[#047857]">
+              Customer Saved: {formatInr(selectedOrderPricing.totalDiscountInr)}
+              {selectedOrderPricing.totalDiscountPercent > 0
+                ? ` (${selectedOrderPricing.totalDiscountPercent}% OFF)`
+                : ''}
+            </div>
+          )}
         </div>
       </section>
     );

@@ -783,11 +783,7 @@ export async function handleTelegramWebhookRequest(
     return jsonResponse(
       {
         ok: false,
-        error: 'supabase_env_not_configured',
-        diagnostic: {
-          supabaseUrlPresent: Boolean(supabaseUrl),
-          secretKeysDiagnostics: resolvedSecretKey.diagnostics,
-        },
+        error: 'service_not_configured',
       },
       500
     );
@@ -1025,9 +1021,8 @@ export async function handleTelegramWebhookRequest(
         return jsonResponse(
           {
             ok: false,
-            error: 'supabase_rest_lookup_failed',
+            error: 'upstream_lookup_failed',
             eventKey,
-            diagnostic: err.diagnostic,
           },
           500
         );

@@ -35,6 +35,7 @@ import { useCustomerOrders } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import type { DemoOrder } from '../../types';
 import { formatDateTime, formatInr } from '../../utils/format';
+import { calculateOrderPricing } from '../../utils/pricing';
 import {
   canCustomerCancelOrder,
   getCustomerOrderStatusLabel,
@@ -1600,9 +1601,30 @@ function DesktopMyOrdersPage() {
                             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#7A6894]">
                               {t('total')}
                             </p>
-                            <p className="font-mono font-extrabold tabular-nums text-[#1E1035]">
-                              {formatInr(order.grandTotalInr)}
-                            </p>
+                            {(() => {
+                              const orderPricing = calculateOrderPricing(order);
+                              return (
+                                <div className="flex flex-wrap items-baseline gap-1.5">
+                                  {orderPricing.hasProductDiscount && (
+                                    <span className="font-mono text-xs tabular-nums text-[#8E8899] line-through">
+                                      {formatInr(orderPricing.originalSubtotalInr)}
+                                    </span>
+                                  )}
+                                  <p className="font-mono font-extrabold tabular-nums text-[#1E1035]">
+                                    {formatInr(orderPricing.grandTotalInr)}
+                                  </p>
+                                  {orderPricing.hasAnyDiscount && (
+                                    <span className="text-[11px] font-bold text-emerald-700">
+                                      (Saved {formatInr(orderPricing.totalDiscountInr)}
+                                      {orderPricing.totalDiscountPercent > 0
+                                        ? ` · ${orderPricing.totalDiscountPercent}%`
+                                        : ''}
+                                      )
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
 

@@ -713,6 +713,7 @@ export function MobileProductDetailPage({
             priceInr={product.priceInr}
             compareAtPriceInr={product.compareAtPriceInr}
             size="md"
+            showSavings
           />
         </div>
 
