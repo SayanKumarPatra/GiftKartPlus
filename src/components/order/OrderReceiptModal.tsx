@@ -65,7 +65,14 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   const [printing, setPrinting] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
+  const isAuthorizedAdminAccess =
+    accessRole === 'admin' &&
+    canAdminAccessOrderInvoice(order, Boolean(adminSession));
+  const isAccessPermitted =
+    isAuthorizedAdminAccess || isOrderReceiptAvailable(order);
+
   useEffect(() => {
+    if (!order || !isAccessPermitted) return;
     let active = true;
     generateGoogleReviewQrDataUrl()
       .then((url) => {
@@ -77,13 +84,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     return () => {
       active = false;
     };
-  }, []);
-
-  const isAuthorizedAdminAccess =
-    accessRole === 'admin' &&
-    canAdminAccessOrderInvoice(order, Boolean(adminSession));
-  const isAccessPermitted =
-    isAuthorizedAdminAccess || isOrderReceiptAvailable(order);
+  }, [order, isAccessPermitted]);
 
   useHistoryOverlay(Boolean(order && isAccessPermitted), onClose, 'order-receipt');
 

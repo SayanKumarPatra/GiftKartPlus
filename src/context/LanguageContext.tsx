@@ -237,10 +237,26 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };
 
+const FALLBACK_LANGUAGE_CONTEXT: LanguageContextValue = {
+  language: DEFAULT_LANGUAGE,
+  languages: SUPPORTED_LANGUAGES,
+  setLanguage: () => {},
+  t: (key: TranslationKey) => EN_TRANSLATIONS[key],
+  translateCategory: (name, translations) =>
+    translateCategoryLabel(name, DEFAULT_LANGUAGE, translations),
+  translateOccasion: (occasion) => translateOccasionLabel(occasion, DEFAULT_LANGUAGE),
+  localizeEntity: (fallback, field, translations) =>
+    getLocalizedEntityField(fallback, field, DEFAULT_LANGUAGE, translations),
+  translateOrderStatus: (status) => translateOrderStatusLabel(status, DEFAULT_LANGUAGE),
+  translatePaymentStatus: (status) => translatePaymentStatusLabel(status, DEFAULT_LANGUAGE),
+  translatePaymentMethod: (method) => translatePaymentMethodLabel(method, DEFAULT_LANGUAGE),
+  translateVariant: (text) => translateVariantText(text, DEFAULT_LANGUAGE),
+  translatePlace: (text) => translatePlaceText(text, DEFAULT_LANGUAGE),
+  formatDate: (iso, options) => formatLocalizedDate(iso, DEFAULT_LANGUAGE, options),
+};
+
 export function useLanguage(): LanguageContextValue {
   const ctx = useContext(LanguageContext);
-  if (!ctx) {
-    throw new Error('useLanguage must be used inside LanguageProvider');
-  }
-  return ctx;
+  return ctx ?? FALLBACK_LANGUAGE_CONTEXT;
 }
+
