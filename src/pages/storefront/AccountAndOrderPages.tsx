@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -56,10 +56,29 @@ import {
   GoogleBadgeIcon,
 } from '../../components/ui/AuthActionButtons';
 import { ProductImage } from '../../components/ui/ProductImage';
-import { MobileOrdersPage } from '../../components/storefront/MobileOrdersPage';
 import { EmptyOrdersView } from '../../components/storefront/EmptyOrdersView';
-import { MobileAccountAuthPages } from '../../components/storefront/MobileAccountAuthPages';
 import { LanguageSelector } from '../../components/storefront/LanguageSelector';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const LazyMobileOrdersPage = lazyWithRetry(() =>
+  import('../../components/storefront/MobileOrdersPage').then((m) => ({
+    default: m.MobileOrdersPage,
+  }))
+);
+const LazyMobileAccountAuthPages = lazyWithRetry(() =>
+  import('../../components/storefront/MobileAccountAuthPages').then((m) => ({
+    default: m.MobileAccountAuthPages,
+  }))
+);
+
+function AccountViewportFallback() {
+  return (
+    <div className="flex min-h-[50vh] w-full items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#6A11CB]" />
+    </div>
+  );
+}
 
 const DESKTOP_LOGIN_ILLUSTRATION =
   '/assets/aistudio/Vibrant_Purple_Shopping_Bag_Scene_2fb63564.webp';
@@ -91,6 +110,20 @@ function getInitials(name: string): string {
 }
 
 export function CustomerAccountPage() {
+  const isDesktop = useIsDesktop();
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<AccountViewportFallback />}>
+          <LazyMobileAccountAuthPages />
+        </Suspense>
+      </div>
+    );
+  }
+  return <DesktopCustomerAccountPage />;
+}
+
+function DesktopCustomerAccountPage() {
   const {
     customerAccount,
     isAuthReady,
@@ -480,14 +513,7 @@ export function CustomerAccountPage() {
         : DESKTOP_LOGIN_ILLUSTRATION;
 
   return (
-    <>
-      {/* Normal Mobile (< 900px): Premium 4-Screen Auth & My Account Experience */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileAccountAuthPages />
-      </div>
-
-      {/* Desktop & Laptop (>= 900px): Full Feature Parity with Mobile Auth & Account */}
-      <div className="mx-auto hidden max-w-5xl lg:block">
+    <div className="mx-auto max-w-5xl">
         {!isAuthReady ? (
           <div className="h-80 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ) : !customerAccount ? (
@@ -1289,7 +1315,6 @@ export function CustomerAccountPage() {
           </div>
         )}
       </div>
-    </>
   );
 }
 
@@ -1305,6 +1330,20 @@ const ORDER_FILTER_TABS: Array<'All' | CustomerOrderDisplayStatus> = [
 const PROGRESS_STAGES = ['Order Placed', 'Processing', 'Shipped', 'Delivered'] as const;
 
 export function MyOrdersPage() {
+  const isDesktop = useIsDesktop();
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<AccountViewportFallback />}>
+          <LazyMobileOrdersPage />
+        </Suspense>
+      </div>
+    );
+  }
+  return <DesktopMyOrdersPage />;
+}
+
+function DesktopMyOrdersPage() {
   const { customerAccount, isAuthReady } = useAuth();
   const { data: orders } = useCustomerOrders(
     customerAccount?.id,
@@ -1400,14 +1439,7 @@ export function MyOrdersPage() {
   }
 
   return (
-    <>
-      {/* Normal Mobile (< 900px): Premium Mobile Orders Page UI */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileOrdersPage />
-      </div>
-
-      {/* Desktop & Laptop (>= 900px): Full Feature Parity with Mobile Orders */}
-      <div className="mx-auto hidden max-w-5xl lg:block">
+    <div className="mx-auto max-w-5xl">
         {!isAuthReady ? (
           <div className="h-72 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ) : customerOrders.length === 0 ? (
@@ -1767,6 +1799,5 @@ export function MyOrdersPage() {
           </div>
         )}
       </div>
-    </>
   );
 }

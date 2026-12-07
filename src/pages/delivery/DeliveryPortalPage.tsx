@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import QRCode from 'qrcode';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import {
   AlertCircle,
   ArrowLeft,
@@ -32,9 +32,19 @@ import {
   X,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../../config/appConfig';
-import { DeliveryBarcodeScannerModal } from '../../components/delivery/DeliveryBarcodeScannerModal';
-import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
 import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
+
+const LazyDeliveryBarcodeScannerModal = lazyWithRetry(() =>
+  import('../../components/delivery/DeliveryBarcodeScannerModal').then((m) => ({
+    default: m.DeliveryBarcodeScannerModal,
+  }))
+);
+
+const LazyMobileOrderSuccessLottie = lazyWithRetry(() =>
+  import('../../components/storefront/MobileOrderSuccessLottie').then((m) => ({
+    default: m.MobileOrderSuccessLottie,
+  }))
+);
 import {
   loadDeliveryScanSoundEnabled,
   playScanSuccessBeep,
@@ -309,15 +319,18 @@ export function DeliveryPortalPage() {
       return;
     }
 
-    QRCode.toDataURL(upiPaymentUri, {
-      width: 260,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#2D115B',
-        light: '#FFFFFF',
-      },
-    })
+    void import('qrcode')
+      .then((mod) =>
+        mod.default.toDataURL(upiPaymentUri, {
+          width: 260,
+          margin: 2,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#2D115B',
+            light: '#FFFFFF',
+          },
+        })
+      )
       .then((url) => {
         if (!cancelled) {
           setUpiQrDataUrl(url);
@@ -926,12 +939,20 @@ export function DeliveryPortalPage() {
         <main className="mx-auto w-full max-w-[460px] px-4 py-5 sm:py-8">
           <div className="overflow-hidden rounded-2xl border border-[#CBE4D8] bg-white">
             <div className="flex flex-col items-center border-b border-[#E3F3EA] bg-[#F4FBF7] px-5 pt-5 pb-5 text-center">
-              <MobileOrderSuccessLottie
-                orderKey={completedResult.orderNumber}
-                label={copy.completedTitle}
-                showOnAllViewports
-                sizeClassName="-my-4 h-[118px] w-[118px]"
-              />
+              <Suspense
+                fallback={
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#22B51E] text-white">
+                    <Check className="h-7 w-7 stroke-[3.2]" />
+                  </div>
+                }
+              >
+                <LazyMobileOrderSuccessLottie
+                  orderKey={completedResult.orderNumber}
+                  label={copy.completedTitle}
+                  showOnAllViewports
+                  sizeClassName="-my-4 h-[118px] w-[118px]"
+                />
+              </Suspense>
               <h1 className="mt-2 text-xl font-extrabold tracking-tight text-[#087A55]">
                 {copy.completedTitle}
               </h1>
@@ -1577,6 +1598,8 @@ export function DeliveryPortalPage() {
                           <img
                             src={item.imageUrl}
                             alt={item.productName}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
                           />
@@ -1778,18 +1801,22 @@ export function DeliveryPortalPage() {
           </div>
         </main>
 
-        {/* Page 3: Compact Bottom-Sheet Barcode & QR Scanner */}
-        <DeliveryBarcodeScannerModal
-          open={scannerOpen}
-          copy={copy}
-          soundEnabled={scanSoundEnabled}
-          onClose={() => setScannerOpen(false)}
-          onScanned={handleBarcodeScanned}
-          onFallbackManual={() => {
-            setScannerOpen(false);
-            window.setTimeout(() => searchInputRef.current?.focus(), 60);
-          }}
-        />
+        {/* Page 3: Compact Bottom-Sheet Barcode & QR Scanner (Lazy-loaded ONLY when scanner is opened) */}
+        {scannerOpen && (
+          <Suspense fallback={null}>
+            <LazyDeliveryBarcodeScannerModal
+              open={scannerOpen}
+              copy={copy}
+              soundEnabled={scanSoundEnabled}
+              onClose={() => setScannerOpen(false)}
+              onScanned={handleBarcodeScanned}
+              onFallbackManual={() => {
+                setScannerOpen(false);
+                window.setTimeout(() => searchInputRef.current?.focus(), 60);
+              }}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -1874,6 +1901,8 @@ export function DeliveryPortalPage() {
               <img
                 src={DELIVERY_SCOOTER_IMAGE}
                 alt="GiftKart Delivery Scooter"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
                 className="h-auto w-full max-w-[235px] object-contain sm:max-w-[260px]"
               />

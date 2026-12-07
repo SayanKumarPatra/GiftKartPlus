@@ -1,7 +1,7 @@
 import { Check, Globe } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
-import { TRANSLATIONS, type LanguageCode } from '../../i18n/translations';
+import { LANGUAGE_UPDATED_LABELS, type LanguageCode } from '../../i18n/translations';
 
 interface LanguageSelectorProps {
   compact?: boolean;
@@ -19,7 +19,7 @@ export function LanguageSelector({
     if (code === language) return;
     setLanguage(code);
     const chosen = languages.find((item) => item.code === code);
-    const updatedLabel = TRANSLATIONS[code].languageUpdated;
+    const updatedLabel = LANGUAGE_UPDATED_LABELS[code];
     pushToast({
       title: chosen ? `${updatedLabel}: ${chosen.nativeName}` : updatedLabel,
       variant: 'success',

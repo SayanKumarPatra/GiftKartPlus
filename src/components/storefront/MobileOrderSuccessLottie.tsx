@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import lottie, { type AnimationItem } from 'lottie-web';
+import type { AnimationItem } from 'lottie-web';
 import {
   getCachedMobileOrderSuccessLottieData,
   loadMobileOrderSuccessLottieData,
@@ -15,7 +15,7 @@ interface MobileOrderSuccessLottieProps {
 
 /**
  * Compact, smooth 60fps vector Lottie animation player for Order & Delivery Confirmation.
- * Initializes synchronously when preloaded and explicitly starts playback from frame 0.
+ * Dynamically imports lottie-web on mount so unused pages never download the Lottie runtime.
  */
 export function MobileOrderSuccessLottie({
   orderKey,
@@ -31,14 +31,22 @@ export function MobileOrderSuccessLottie({
     let anim: AnimationItem | null = null;
     setFailed(false);
 
-    const mountAnimation = (animationData: Record<string, unknown> | null) => {
-      if (!active || !containerRef.current) return;
-      if (!animationData) {
-        setFailed(true);
-        return;
-      }
-
+    const init = async () => {
       try {
+        const [lottieMod, animationData] = await Promise.all([
+          import('lottie-web'),
+          getCachedMobileOrderSuccessLottieData()
+            ? Promise.resolve(getCachedMobileOrderSuccessLottieData())
+            : loadMobileOrderSuccessLottieData(),
+        ]);
+
+        if (!active || !containerRef.current) return;
+        if (!animationData) {
+          setFailed(true);
+          return;
+        }
+
+        const lottie = lottieMod.default;
         containerRef.current.innerHTML = '';
         anim = lottie.loadAnimation({
           container: containerRef.current,
@@ -69,12 +77,7 @@ export function MobileOrderSuccessLottie({
       }
     };
 
-    const cached = getCachedMobileOrderSuccessLottieData();
-    if (cached) {
-      mountAnimation(cached);
-    } else {
-      void loadMobileOrderSuccessLottieData().then(mountAnimation);
-    }
+    void init();
 
     return () => {
       active = false;

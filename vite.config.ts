@@ -33,6 +33,7 @@ export default defineConfig(() => {
     },
     build: {
       target: ['es2020', 'chrome87', 'safari14'],
+      cssCodeSplit: true,
       rollupOptions: {
         output: {
           manualChunks(id) {

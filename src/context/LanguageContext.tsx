@@ -1,13 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_LANGUAGE,
+  EN_TRANSLATIONS,
   SUPPORTED_LANGUAGES,
-  TRANSLATIONS,
+  getLoadedLanguageDictionary,
   getLocalizedEntityField,
+  loadLanguageDictionary,
   translateCategoryLabel,
   translateOccasionLabel,
   type LanguageCode,
   type LanguageOption,
+  type TranslationDictionary,
   type TranslationKey,
 } from '../i18n/translations';
 import {
@@ -59,6 +62,31 @@ function readSavedLanguage(): LanguageCode {
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { customerAccount } = useAuth();
   const [language, setLanguageState] = useState<LanguageCode>(() => readSavedLanguage());
+  const [activeDict, setActiveDict] = useState<TranslationDictionary>(() =>
+    getLoadedLanguageDictionary(readSavedLanguage())
+  );
+
+  // Lazy-load non-English dictionary chunk (bn / hi) only when selected or saved
+  useEffect(() => {
+    let cancelled = false;
+    if (language === 'en') {
+      setActiveDict(EN_TRANSLATIONS);
+      return;
+    }
+    const alreadyLoaded = getLoadedLanguageDictionary(language);
+    if (alreadyLoaded !== EN_TRANSLATIONS) {
+      setActiveDict(alreadyLoaded);
+      return;
+    }
+    void loadLanguageDictionary(language).then((dict) => {
+      if (!cancelled) {
+        setActiveDict(dict);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   // Sync per-user saved language preference when a registered user signs in
   useEffect(() => {
@@ -88,6 +116,13 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (nextLang: LanguageCode) => {
       if (!isValidLanguage(nextLang)) return;
       setLanguageState(nextLang);
+      if (nextLang !== 'en') {
+        void loadLanguageDictionary(nextLang).then((dict) => {
+          setActiveDict(dict);
+        });
+      } else {
+        setActiveDict(EN_TRANSLATIONS);
+      }
       if (typeof document !== 'undefined') {
         document.documentElement.lang = nextLang;
         document.documentElement.classList.toggle('lang-bn', nextLang === 'bn');
@@ -111,9 +146,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const t = useCallback(
     (key: TranslationKey): string => {
-      return TRANSLATIONS[language][key] ?? TRANSLATIONS.en[key];
+      return activeDict[key] ?? EN_TRANSLATIONS[key];
     },
-    [language]
+    [activeDict]
   );
 
   const translateCategory = useCallback(

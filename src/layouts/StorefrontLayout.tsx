@@ -1,21 +1,51 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
 import { AnnouncementBar } from '../components/storefront/AnnouncementBar';
-import { DesktopHeader } from '../components/storefront/DesktopHeader';
-import { MobileHeader } from '../components/storefront/MobileHeader';
-import { MobileBottomNav } from '../components/storefront/MobileBottomNav';
-import { SearchOverlay } from '../components/storefront/SearchOverlay';
-import { CartDrawer } from '../components/storefront/CartDrawer';
-import { ProductShareHost } from '../components/storefront/ProductShareModal';
 import { StorefrontFooter } from '../components/storefront/StorefrontFooter';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { useStoreSettings } from '../hooks/useStoreData';
+import { useIsDesktop } from '../hooks/useMediaQuery';
+import { useCart } from '../context/CartContext';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const LazyDesktopHeader = lazyWithRetry(() =>
+  import('../components/storefront/DesktopHeader').then((m) => ({
+    default: m.DesktopHeader,
+  }))
+);
+const LazyMobileHeader = lazyWithRetry(() =>
+  import('../components/storefront/MobileHeader').then((m) => ({
+    default: m.MobileHeader,
+  }))
+);
+const LazyMobileBottomNav = lazyWithRetry(() =>
+  import('../components/storefront/MobileBottomNav').then((m) => ({
+    default: m.MobileBottomNav,
+  }))
+);
+const LazySearchOverlay = lazyWithRetry(() =>
+  import('../components/storefront/SearchOverlay').then((m) => ({
+    default: m.SearchOverlay,
+  }))
+);
+const LazyCartDrawer = lazyWithRetry(() =>
+  import('../components/storefront/CartDrawer').then((m) => ({
+    default: m.CartDrawer,
+  }))
+);
+const LazyProductShareHost = lazyWithRetry(() =>
+  import('../components/storefront/ProductShareModal').then((m) => ({
+    default: m.ProductShareHost,
+  }))
+);
 
 export function StorefrontLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const isDesktop = useIsDesktop();
+  const { isCartDrawerOpen } = useCart();
   const { data: settings } = useStoreSettings();
 
   useEffect(() => {
@@ -57,8 +87,17 @@ export function StorefrontLayout() {
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-white">
       <AnnouncementBar />
-      <DesktopHeader onOpenSearch={() => setSearchOpen(true)} />
-      <MobileHeader onOpenSearch={() => setSearchOpen(true)} />
+
+      {/* Mount ONLY the active viewport header to avoid simultaneous Mobile + Desktop DOM/hooks */}
+      {isDesktop ? (
+        <Suspense fallback={<div className="h-[68px] w-full bg-white" />}>
+          <LazyDesktopHeader onOpenSearch={() => setSearchOpen(true)} />
+        </Suspense>
+      ) : (
+        <Suspense fallback={<div className="h-[54px] w-full bg-white" />}>
+          <LazyMobileHeader onOpenSearch={() => setSearchOpen(true)} />
+        </Suspense>
+      )}
 
       <main
         className={
@@ -71,11 +110,27 @@ export function StorefrontLayout() {
       </main>
 
       <StorefrontFooter />
-      <MobileBottomNav />
 
-      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <CartDrawer />
-      <ProductShareHost />
+      {!isDesktop && (
+        <Suspense fallback={null}>
+          <LazyMobileBottomNav />
+        </Suspense>
+      )}
+
+      {/* Lazy-load overlays & drawers strictly on demand */}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <LazySearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
+      {isCartDrawerOpen && (
+        <Suspense fallback={null}>
+          <LazyCartDrawer />
+        </Suspense>
+      )}
+      <Suspense fallback={null}>
+        <LazyProductShareHost />
+      </Suspense>
     </div>
   );
 }

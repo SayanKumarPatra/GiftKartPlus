@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Truck } from 'lucide-react';
-import lottie, { type AnimationItem } from 'lottie-web';
+import type { AnimationItem } from 'lottie-web';
 
 export const ORDER_TRACKING_VEHICLE_LOTTIE_URL =
   '/assets/aistudio/IJsZqHzE0D_6e369058.json';
@@ -123,14 +123,15 @@ export function OrderTrackingVehicleLottie({
     let active = true;
     setFailed(false);
 
-    void loadOrderTrackingVehicleLottie().then((animationData) => {
-      if (!active || !containerRef.current) return;
-      if (!animationData) {
-        setFailed(true);
-        return;
-      }
+    void Promise.all([import('lottie-web'), loadOrderTrackingVehicleLottie()])
+      .then(([lottieMod, animationData]) => {
+        if (!active || !containerRef.current) return;
+        if (!animationData) {
+          setFailed(true);
+          return;
+        }
 
-      try {
+        const lottie = lottieMod.default;
         containerRef.current.innerHTML = '';
         const anim = lottie.loadAnimation({
           container: containerRef.current,
@@ -155,14 +156,14 @@ export function OrderTrackingVehicleLottie({
         if (anim.isPaused) {
           anim.goToAndPlay(0, true);
         }
-      } catch (err) {
+      })
+      .catch((err) => {
         console.error(
           '[GiftKart OrderTracking] Failed to initialize vehicle Lottie:',
           err
         );
         if (active) setFailed(true);
-      }
-    });
+      });
 
     return () => {
       active = false;

@@ -32,9 +32,9 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /**
- * Matches Tailwind's `lg:` breakpoint (`min-width: 1024px`) so mobile and desktop
- * views only mount and download assets for the active viewport.
+ * Matches Tailwind's custom `lg:` breakpoint (`--breakpoint-lg: 56.25rem` = 900px)
+ * so mobile and desktop views only mount and download assets for the active viewport.
  */
 export function useIsDesktop(): boolean {
-  return useMediaQuery('(min-width: 1024px)');
+  return useMediaQuery('(min-width: 900px)');
 }

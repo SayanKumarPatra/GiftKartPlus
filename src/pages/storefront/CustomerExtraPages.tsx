@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -59,7 +59,6 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { DeliveryVanTracker } from '../../components/order/DeliveryVanTracker';
 import { OrderReceiptModal } from '../../components/order/OrderReceiptModal';
-import { MobileSavedAddressesPage } from '../../components/storefront/MobileSavedAddressesPage';
 import {
   ProductReviewModal,
   type ReviewModalTarget,
@@ -75,13 +74,34 @@ import {
   isOrderReceiptAvailable,
   resolveOrderReceipt,
 } from '../../utils/orderReceiptPdf';
-import { MobileOrderDetailsView } from '../../components/storefront/MobileOrderDetailsView';
 import { OrderBarcode } from '../../components/order/OrderBarcode';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const LazyMobileOrderDetailsView = lazyWithRetry(() =>
+  import('../../components/storefront/MobileOrderDetailsView').then((m) => ({
+    default: m.MobileOrderDetailsView,
+  }))
+);
+const LazyMobileSavedAddressesPage = lazyWithRetry(() =>
+  import('../../components/storefront/MobileSavedAddressesPage').then((m) => ({
+    default: m.MobileSavedAddressesPage,
+  }))
+);
+
+function CustomerExtraViewportFallback() {
+  return (
+    <div className="flex min-h-[50vh] w-full items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#6A11CB]" />
+    </div>
+  );
+}
 
 /* ============================================================================
  * #14 ORDER DETAILS PAGE (/order/:orderNumber)
  * ========================================================================== */
 export function OrderDetailsPage() {
+  const isDesktop = useIsDesktop();
   const { orderNumber } = useParams<{ orderNumber: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -203,24 +223,27 @@ export function OrderDetailsPage() {
     }
   }
 
-  return (
-    <>
-      {/* Mobile (< 1024px): Redesigned Compact Mobile Order Details View */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileOrderDetailsView
-          order={order}
-          storeSettings={storeSettings}
-          onBack={() => navigate('/my-orders')}
-          onOrderUpdated={(updated) => setCachedOrder(updated)}
-          focusReviewOrderId={reviewOrderIdParam}
-          focusReviewProductId={reviewProductIdParam}
-          focusReviewActive={focusReviewParam}
-          initialReviewRating={initialReviewRatingParam}
-        />
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<CustomerExtraViewportFallback />}>
+          <LazyMobileOrderDetailsView
+            order={order}
+            storeSettings={storeSettings}
+            onBack={() => navigate('/my-orders')}
+            onOrderUpdated={(updated) => setCachedOrder(updated)}
+            focusReviewOrderId={reviewOrderIdParam}
+            focusReviewProductId={reviewProductIdParam}
+            focusReviewActive={focusReviewParam}
+            initialReviewRating={initialReviewRatingParam}
+          />
+        </Suspense>
       </div>
+    );
+  }
 
-      {/* Desktop (>= 1024px): Unchanged Desktop Order Details Page */}
-      <div className="mx-auto hidden max-w-4xl space-y-5 sm:space-y-6 lg:block">
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#6E5B85]">
         <Link to="/" className="hover:text-[#6A11CB]">{t('home')}</Link>
@@ -602,7 +625,6 @@ export function OrderDetailsPage() {
         }}
       />
       </div>
-    </>
   );
 }
 
@@ -620,6 +642,20 @@ const DESKTOP_ADDRESS_TYPES: Array<{
  * #15 SAVED ADDRESSES PAGE (/addresses) — Full Desktop Parity with Mobile
  * ========================================================================== */
 export function SavedAddressesPage() {
+  const isDesktop = useIsDesktop();
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<CustomerExtraViewportFallback />}>
+          <LazyMobileSavedAddressesPage />
+        </Suspense>
+      </div>
+    );
+  }
+  return <DesktopSavedAddressesPage />;
+}
+
+function DesktopSavedAddressesPage() {
   const { customerAccount } = useAuth();
   const { data: addresses } = useSavedAddresses(customerAccount?.id);
   const { data: settings } = useStoreSettings();
@@ -777,14 +813,7 @@ export function SavedAddressesPage() {
   }
 
   return (
-    <>
-      {/* Normal Mobile (< 900px): Reference-Matched Compact One-Screen Address Management */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileSavedAddressesPage />
-      </div>
-
-      {/* Desktop & Laptop (>= 900px): Full 9-Field Parity with Mobile Saved Addresses */}
-      <div className="mx-auto hidden max-w-5xl space-y-5 lg:block">
+    <div className="mx-auto max-w-5xl space-y-5">
         <div className="border-b border-[#EFE3FF] pb-4">
           <nav
             aria-label="Breadcrumb"
@@ -1166,7 +1195,6 @@ export function SavedAddressesPage() {
           </form>
         </div>
       </div>
-    </>
   );
 }
 

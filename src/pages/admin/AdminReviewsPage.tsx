@@ -1077,7 +1077,7 @@ export function AdminReviewsPage() {
                       i === lightbox.index ? 'border-[#10A875]' : 'border-transparent opacity-70'
                     }`}
                   >
-                    <img src={src} alt="" className="h-full w-full object-cover" />
+                    <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   </button>
                 ))}
               </div>

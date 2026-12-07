@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -65,12 +65,35 @@ import type { PincodeSuggestion } from '../../utils/locationHelpers';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
-import { MobileCartPage } from '../../components/storefront/MobileCartPage';
-import { MobileCheckoutPage } from '../../components/storefront/MobileCheckoutPage';
 import { EmptyCartView } from '../../components/storefront/EmptyCartView';
 import { PriceDetailsReceipt } from '../../components/storefront/PriceDetailsReceipt';
-import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
 import { playMobileOrderSuccessSound } from '../../utils/orderSuccessSound';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const LazyMobileCartPage = lazyWithRetry(() =>
+  import('../../components/storefront/MobileCartPage').then((m) => ({
+    default: m.MobileCartPage,
+  }))
+);
+const LazyMobileCheckoutPage = lazyWithRetry(() =>
+  import('../../components/storefront/MobileCheckoutPage').then((m) => ({
+    default: m.MobileCheckoutPage,
+  }))
+);
+const LazyMobileOrderSuccessLottie = lazyWithRetry(() =>
+  import('../../components/storefront/MobileOrderSuccessLottie').then((m) => ({
+    default: m.MobileOrderSuccessLottie,
+  }))
+);
+
+function ViewportLoadingSpinner() {
+  return (
+    <div className="flex min-h-[50vh] w-full items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#6A11CB]" />
+    </div>
+  );
+}
 
 function normalizePhoneDigits(raw?: string): string {
   if (!raw) return '';
@@ -79,6 +102,20 @@ function normalizePhoneDigits(raw?: string): string {
 }
 
 export function CartPage() {
+  const isDesktop = useIsDesktop();
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<ViewportLoadingSpinner />}>
+          <LazyMobileCartPage />
+        </Suspense>
+      </div>
+    );
+  }
+  return <DesktopCartPage />;
+}
+
+function DesktopCartPage() {
   const {
     items,
     subtotalInr,
@@ -162,14 +199,7 @@ export function CartPage() {
   }
 
   return (
-    <>
-      {/* Normal Mobile (< 900px): Dedicated Reference-Matched Mobile Cart Page */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileCartPage />
-      </div>
-
-      {/* Desktop & Laptop (>= 900px): Full Parity with Mobile Cart */}
-      <div className="hidden lg:block">
+    <div>
         {items.length === 0 ? (
           <div className="mx-auto my-6 max-w-2xl rounded-3xl border border-[#EFE3FF] bg-white py-6 shadow-[0_8px_24px_-16px_rgba(106,17,203,0.12)]">
             <EmptyCartView />
@@ -415,7 +445,6 @@ export function CartPage() {
           </div>
         )}
       </div>
-    </>
   );
 }
 
@@ -438,6 +467,7 @@ const DESKTOP_ADDRESS_TYPE_OPTIONS: Array<{
 ];
 
 export function CheckoutPage() {
+  const isDesktop = useIsDesktop();
   const { items, giftWrap, subtotalInr, giftWrapChargeInr, clearCart } = useCart();
   const { customerAccount, isAuthReady } = useAuth();
   const { pushToast } = useToast();
@@ -853,15 +883,18 @@ export function CheckoutPage() {
     return null;
   }
 
-  return (
-    <>
-      {/* Normal Mobile (< 900px): Dedicated Reference-Matched 3-Step Mobile Checkout */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileCheckoutPage />
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense fallback={<ViewportLoadingSpinner />}>
+          <LazyMobileCheckoutPage />
+        </Suspense>
       </div>
+    );
+  }
 
-      {/* Desktop & Laptop (>= 900px): Full 3-Step Checkout Parity with Mobile */}
-      <div className="hidden lg:block">
+  return (
+    <div>
         {items.length === 0 ? (
           <div className="mx-auto my-6 max-w-2xl rounded-3xl border border-[#EFE3FF] bg-white py-6 shadow-[0_8px_24px_-16px_rgba(106,17,203,0.12)]">
             <EmptyCartView />
@@ -1572,11 +1605,11 @@ export function CheckoutPage() {
           </div>
         )}
       </div>
-    </>
   );
 }
 
 export function OrderConfirmationPage() {
+  const isDesktop = useIsDesktop();
   const { orderNumber } = useParams();
   const location = useLocation();
   const navState = location.state as {
@@ -1696,24 +1729,32 @@ export function OrderConfirmationPage() {
   return (
     <div className="-mx-3.5 -my-4 min-h-[calc(100dvh-110px)] bg-white px-3.5 pb-24 pt-4 sm:-mx-6 sm:-my-5 lg:mx-auto lg:my-0 lg:min-h-0 lg:max-w-xl lg:px-0 lg:pb-12 lg:pt-8">
       <div className="mx-auto flex w-full max-w-[460px] flex-col items-center text-center lg:max-w-[540px]">
-        {/* 1. Order Confirmed Section */}
-        {/* Mobile Green Checkmark Lottie Animation (User-Provided Lottie JSON) */}
-        <MobileOrderSuccessLottie
-          orderKey={order.orderNumber}
-          label={t('orderConfirmedTitle')}
-        />
-
-        {/* Desktop Green Success Checkmark (Unchanged for Desktop >= 1024px) */}
-        <div
-          role="img"
-          aria-label={t('orderConfirmedTitle')}
-          className="hidden h-[68px] w-[68px] items-center justify-center rounded-full bg-[#22B51E] ring-[9px] ring-[#EAF8E8] lg:flex"
-        >
-          <Check
-            className="h-9 w-9 text-white stroke-[3.4]"
-            aria-hidden="true"
-          />
-        </div>
+        {/* 1. Order Confirmed Section: Mount Lottie ONLY on Mobile, static icon on Desktop */}
+        {!isDesktop ? (
+          <Suspense
+            fallback={
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#22B51E] ring-[7px] ring-[#EAF8E8]">
+                <Check className="h-7 w-7 text-white stroke-[3.4]" aria-hidden="true" />
+              </div>
+            }
+          >
+            <LazyMobileOrderSuccessLottie
+              orderKey={order.orderNumber}
+              label={t('orderConfirmedTitle')}
+            />
+          </Suspense>
+        ) : (
+          <div
+            role="img"
+            aria-label={t('orderConfirmedTitle')}
+            className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-[#22B51E] ring-[9px] ring-[#EAF8E8]"
+          >
+            <Check
+              className="h-9 w-9 text-white stroke-[3.4]"
+              aria-hidden="true"
+            />
+          </div>
+        )}
 
         <div className="mt-1.5 lg:mt-5">
           <h1 className="text-[20px] font-extrabold leading-tight tracking-[-0.02em] text-[#230B44] min-[390px]:text-[21px] lg:text-[28px]">

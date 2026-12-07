@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -34,8 +34,15 @@ import { useLanguage } from '../../context/LanguageContext';
 import { ProductImage } from '../../components/ui/ProductImage';
 import { ProductPrice } from '../../components/ui/ProductPrice';
 import { ProductCard } from '../../components/storefront/ProductCard';
-import { MobileProductDetailPage } from '../../components/storefront/MobileProductDetailPage';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { DeliveryLocationEditorPanel } from '../../components/storefront/DeliveryLocationEditorPanel';
+
+const LazyMobileProductDetailPage = lazyWithRetry(() =>
+  import('../../components/storefront/MobileProductDetailPage').then((m) => ({
+    default: m.MobileProductDetailPage,
+  }))
+);
 import { openProductShare } from '../../components/storefront/ProductShareModal';
 import { ProductReviewsSection } from '../../components/storefront/ProductReviewsSection';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -60,6 +67,7 @@ function normalizeBestForCustomization(raw?: string | null): string {
 }
 
 export function ProductDetailPage() {
+  const isDesktop = useIsDesktop();
   const { slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -283,21 +291,30 @@ export function ProductDetailPage() {
   const safeActiveImageIdx =
     activeImageIdx >= 0 && activeImageIdx < galleryImages.length ? activeImageIdx : 0;
 
-  return (
-    <>
-      {/* Normal Mobile (< 900px): Universal Premium Mobile Product Details Redesign */}
-      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5 lg:hidden">
-        <MobileProductDetailPage
-          product={product}
-          category={category}
-          categories={categories}
-          products={products}
-          supportPhone={resolvedContact.supportPhone}
-        />
+  if (!isDesktop) {
+    return (
+      <div className="-mx-3.5 -my-4 sm:-mx-6 sm:-my-5">
+        <Suspense
+          fallback={
+            <div className="flex min-h-[55vh] items-center justify-center">
+              <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#6A11CB]" />
+            </div>
+          }
+        >
+          <LazyMobileProductDetailPage
+            product={product}
+            category={category}
+            categories={categories}
+            products={products}
+            supportPhone={resolvedContact.supportPhone}
+          />
+        </Suspense>
       </div>
+    );
+  }
 
-      {/* Desktop & Laptop (>= 900px): Full Feature Parity with Mobile PDP */}
-      <div className="hidden space-y-10 lg:block">
+  return (
+    <div className="space-y-10">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
@@ -868,6 +885,5 @@ export function ProductDetailPage() {
           </section>
         )}
       </div>
-    </>
   );
 }

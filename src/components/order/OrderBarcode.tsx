@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import JsBarcode from 'jsbarcode';
 import { sanitizeOrderBarcodeValue } from '../../utils/orderBarcode';
 
 interface OrderBarcodeProps {
@@ -17,31 +16,40 @@ export function OrderBarcode({ orderNumber, align = 'center' }: OrderBarcodeProp
   const safeValue = sanitizeOrderBarcodeValue(orderNumber);
 
   useEffect(() => {
+    let cancelled = false;
     const svgEl = svgRef.current;
     if (!svgEl || !safeValue) return;
 
-    try {
-      JsBarcode(svgEl, safeValue, {
-        format: 'CODE128',
-        lineColor: '#111111',
-        background: 'transparent',
-        width: 1.55,
-        height: 44,
-        displayValue: false,
-        margin: 0,
-        marginLeft: 10,
-        marginRight: 10,
-        marginTop: 2,
-        marginBottom: 2,
+    void import('jsbarcode')
+      .then((mod) => {
+        if (cancelled || !svgRef.current) return;
+        const JsBarcode = mod.default;
+        JsBarcode(svgRef.current, safeValue, {
+          format: 'CODE128',
+          lineColor: '#111111',
+          background: 'transparent',
+          width: 1.55,
+          height: 44,
+          displayValue: false,
+          margin: 0,
+          marginLeft: 10,
+          marginRight: 10,
+          marginTop: 2,
+          marginBottom: 2,
+        });
+        svgRef.current.setAttribute('role', 'img');
+        svgRef.current.setAttribute('aria-label', `Order barcode ${safeValue}`);
+      })
+      .catch(() => {
+        if (!svgRef.current) return;
+        while (svgRef.current.firstChild) {
+          svgRef.current.removeChild(svgRef.current.firstChild);
+        }
       });
-      svgEl.setAttribute('role', 'img');
-      svgEl.setAttribute('aria-label', `Order barcode ${safeValue}`);
-    } catch {
-      // Fallback: clear SVG if an unexpected character ever slips through
-      while (svgEl.firstChild) {
-        svgEl.removeChild(svgEl.firstChild);
-      }
-    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [safeValue]);
 
   if (!safeValue) return null;
