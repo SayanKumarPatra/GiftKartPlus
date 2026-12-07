@@ -1,32 +1,50 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
 import { storeEvents, type StoreEventTopic } from '../../storage/storeEvents';
 
-const TABLE_TO_TOPIC: Record<string, StoreEventTopic> = {
-  categories: 'catalog',
-  subcategories: 'catalog',
-  products: 'catalog',
-  store_settings: 'settings',
-  hero_banners: 'settings',
-  mobile_animation_banners: 'settings',
-  delivery_zones: 'settings',
-  store_notifications: 'settings',
-  gift_wrap_config: 'giftWrap',
-  gift_wrap_styles: 'giftWrap',
-  coupons: 'coupons',
-  orders: 'orders',
-  order_items: 'orders',
-  order_status_history: 'orders',
-  order_payments: 'orders',
-  order_notifications: 'orders',
-  customers: 'customers',
-  customer_addresses: 'community',
-  customer_wishlists: 'wishlist',
-  product_reviews: 'community',
-  newsletter_subscribers: 'community',
-  admin_activity_logs: 'activity',
+export type RealtimeScope =
+  | 'none'
+  | 'storefront-public'
+  | 'storefront-orders'
+  | 'admin';
+
+const SCOPE_TABLES: Record<Exclude<RealtimeScope, 'none'>, Record<string, StoreEventTopic>> = {
+  'storefront-public': {
+    categories: 'catalog',
+    subcategories: 'catalog',
+    products: 'catalog',
+    store_settings: 'settings',
+    hero_banners: 'settings',
+    mobile_animation_banners: 'settings',
+    store_notifications: 'settings',
+  },
+  'storefront-orders': {
+    orders: 'orders',
+    order_status_history: 'orders',
+    order_payments: 'orders',
+    order_notifications: 'orders',
+    customer_addresses: 'community',
+    product_reviews: 'community',
+  },
+  admin: {
+    orders: 'orders',
+    order_status_history: 'orders',
+    order_payments: 'orders',
+    order_notifications: 'orders',
+    customers: 'customers',
+    customer_addresses: 'community',
+    product_reviews: 'community',
+    products: 'catalog',
+    categories: 'catalog',
+    store_settings: 'settings',
+    coupons: 'coupons',
+    store_notifications: 'settings',
+    admin_activity_logs: 'activity',
+  },
 };
 
-let started = false;
+let activeScope: RealtimeScope = 'none';
+let activeChannel: RealtimeChannel | null = null;
 const debounceTimers = new Map<StoreEventTopic, number>();
 
 function emitDebounced(topic: StoreEventTopic): void {
@@ -41,30 +59,49 @@ function emitDebounced(topic: StoreEventTopic): void {
   const timer = window.setTimeout(() => {
     debounceTimers.delete(topic);
     storeEvents.emit(topic);
-  }, 180);
+  }, 220);
   debounceTimers.set(topic, timer);
 }
 
+function teardownChannel(): void {
+  if (!activeChannel) return;
+  try {
+    const client = getSupabaseClient();
+    void client.removeChannel(activeChannel);
+  } catch {
+    // Ignore teardown errors
+  }
+  activeChannel = null;
+}
+
 /**
- * Starts Supabase Realtime postgres_changes subscriptions and Auth state listener
- * so Admin Panel changes sync immediately to Storefront and new Orders appear live in Admin.
+ * Dynamically scopes Supabase Realtime postgres_changes subscriptions to ONLY the
+ * tables needed by the active panel/page:
+ * - 'none': Delivery Portal, Admin Login, static policy pages (0 subscriptions)
+ * - 'storefront-public': Public storefront catalog/settings (7 tables)
+ * - 'storefront-orders': Customer Orders / Order Details / Checkout / Account (6 tables)
+ * - 'admin': Authenticated Admin Panel (13 tables)
  */
-export function startSupabaseRealtimeSync(): void {
-  if (started || !isSupabaseConfigured() || typeof window === 'undefined') {
+export function setSupabaseRealtimeScope(nextScope: RealtimeScope): void {
+  if (!isSupabaseConfigured() || typeof window === 'undefined') {
     return;
   }
-  started = true;
+  if (nextScope === activeScope) {
+    return;
+  }
 
+  teardownChannel();
+  activeScope = nextScope;
+
+  if (nextScope === 'none') {
+    return;
+  }
+
+  const tables = SCOPE_TABLES[nextScope];
   const client = getSupabaseClient();
+  const channel = client.channel(`giftkart-live-${nextScope}`);
 
-  client.auth.onAuthStateChange((_event, _session) => {
-    emitDebounced('auth');
-    emitDebounced('orders');
-    emitDebounced('community');
-  });
-
-  const channel = client.channel('giftkart-live-sync');
-  for (const [table, topic] of Object.entries(TABLE_TO_TOPIC)) {
+  for (const [table, topic] of Object.entries(tables)) {
     channel.on(
       'postgres_changes',
       { event: '*', schema: 'public', table },
@@ -74,5 +111,19 @@ export function startSupabaseRealtimeSync(): void {
     );
   }
 
+  activeChannel = channel;
   channel.subscribe();
+}
+
+export function getActiveRealtimeScope(): RealtimeScope {
+  return activeScope;
+}
+
+/**
+ * Backwards-compatible helper: activates minimal public storefront scope if called directly.
+ */
+export function startSupabaseRealtimeSync(): void {
+  if (activeScope === 'none') {
+    setSupabaseRealtimeScope('storefront-public');
+  }
 }

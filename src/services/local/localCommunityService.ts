@@ -51,6 +51,8 @@ export interface ICommunityDataService {
   subscribeNewsletter(email: string): Promise<{ added: boolean; subscriber: NewsletterSubscriber }>;
 
   listReviews(productId?: string): Promise<ProductReview[]>;
+  listReviewsByOrder(orderId: string): Promise<ProductReview[]>;
+  getRealReviewsCount(): Promise<number>;
   getCustomerOrderProductReview(
     orderId: string,
     productId: string
@@ -166,6 +168,18 @@ export class LocalCommunityDataService implements ICommunityDataService {
       return all;
     }
     return all.filter((r) => r.productId === productId);
+  }
+
+  async listReviewsByOrder(orderId: string): Promise<ProductReview[]> {
+    const clean = (orderId || '').trim();
+    if (!clean) return [];
+    await ensureServerHydrated();
+    return getLiveStore().productReviews.filter((r) => r.orderId === clean);
+  }
+
+  async getRealReviewsCount(): Promise<number> {
+    await ensureServerHydrated();
+    return getLiveStore().productReviews.filter((r) => !r.isSampleData).length;
   }
 
   async getCustomerOrderProductReview(

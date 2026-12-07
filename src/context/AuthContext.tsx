@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -51,47 +52,132 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const VISIBILITY_HYDRATE_COOLDOWN_MS = 30_000;
+const EVENT_HYDRATE_DEDUPE_MS = 800;
+
+function isSameCustomerAccount(
+  a: CustomerDemoAccount | null,
+  b: CustomerDemoAccount | null
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    a.fullName === b.fullName &&
+    a.email === b.email &&
+    a.emailVerified === b.emailVerified &&
+    a.phone === b.phone &&
+    a.defaultCity === b.defaultCity &&
+    a.avatarUrl === b.avatarUrl &&
+    a.whatsappUpdatesOn === b.whatsappUpdatesOn &&
+    a.orderUpdatesOn === b.orderUpdatesOn &&
+    a.offersOn === b.offersOn
+  );
+}
+
+function isSameAdminSession(
+  a: AdminDemoSession | null,
+  b: AdminDemoSession | null
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    a.email === b.email &&
+    a.displayName === b.displayName &&
+    a.role === b.role
+  );
+}
+
+function isDeliveryPathname(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.toLowerCase().startsWith('/delivery');
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [customerAccount, setCustomerAccount] = useState<CustomerDemoAccount | null>(null);
   const [adminSession, setAdminSession] = useState<AdminDemoSession | null>(null);
-  const [isAdminPasscodeConfigured, setIsAdminPasscodeConfigured] = useState(false);
+  const [isAdminPasscodeConfigured, setIsAdminPasscodeConfigured] = useState<boolean>(() =>
+    isSupabaseConfigured()
+  );
   const [isAuthReady, setIsAuthReady] = useState(false);
+
   const hydrateSeqRef = useRef(0);
+  const inFlightHydrateRef = useRef<Promise<void> | null>(null);
+  const lastHydratedAtRef = useRef(0);
+  const passcodeCheckedRef = useRef(isSupabaseConfigured());
 
-  const hydrate = useCallback(async () => {
+  const hydrate = useCallback(async (options?: { force?: boolean }) => {
+    const force = Boolean(options?.force);
+    const now = Date.now();
+
+    // Coalesce concurrent/rapid duplicate hydration triggers (e.g. INITIAL_SESSION + mount + storeEvents)
+    if (!force && inFlightHydrateRef.current) {
+      return inFlightHydrateRef.current;
+    }
+    if (!force && now - lastHydratedAtRef.current < EVENT_HYDRATE_DEDUPE_MS) {
+      return;
+    }
+
     const seq = ++hydrateSeqRef.current;
+    const task = (async () => {
+      try {
+        const shouldCheckPasscode = !passcodeCheckedRef.current;
+        const [custResult, adminResult, configuredResult] = await Promise.allSettled([
+          services.customerAuth.getCurrentAccount(),
+          services.adminAuth.getSession(),
+          shouldCheckPasscode
+            ? services.adminAuth.isPasscodeConfigured()
+            : Promise.resolve(true),
+        ]);
+
+        // Ignore stale responses if a newer auth update already happened
+        if (seq !== hydrateSeqRef.current) return;
+
+        lastHydratedAtRef.current = Date.now();
+
+        if (custResult.status === 'fulfilled') {
+          setCustomerAccount((prev) =>
+            isSameCustomerAccount(prev, custResult.value) ? prev : custResult.value
+          );
+        }
+        if (adminResult.status === 'fulfilled') {
+          setAdminSession((prev) =>
+            isSameAdminSession(prev, adminResult.value) ? prev : adminResult.value
+          );
+        }
+        if (shouldCheckPasscode && configuredResult.status === 'fulfilled') {
+          passcodeCheckedRef.current = true;
+          setIsAdminPasscodeConfigured(configuredResult.value);
+        }
+      } finally {
+        if (seq === hydrateSeqRef.current) {
+          setIsAuthReady(true);
+        }
+      }
+    })();
+
+    inFlightHydrateRef.current = task;
     try {
-      const [custResult, adminResult, configuredResult] = await Promise.allSettled([
-        services.customerAuth.getCurrentAccount(),
-        services.adminAuth.getSession(),
-        services.adminAuth.isPasscodeConfigured(),
-      ]);
-
-      // Ignore stale responses if a newer auth update already happened
-      if (seq !== hydrateSeqRef.current) return;
-
-      if (custResult.status === 'fulfilled') {
-        setCustomerAccount(custResult.value);
-      }
-      if (adminResult.status === 'fulfilled') {
-        setAdminSession(adminResult.value);
-      }
-      if (configuredResult.status === 'fulfilled') {
-        setIsAdminPasscodeConfigured(configuredResult.value);
-      }
+      await task;
     } finally {
-      if (seq === hydrateSeqRef.current) {
-        setIsAuthReady(true);
+      if (inFlightHydrateRef.current === task) {
+        inFlightHydrateRef.current = null;
       }
     }
   }, []);
 
   useEffect(() => {
-    void hydrate();
+    // Delivery Portal (/Delivery) uses standalone PIN RPC auth — skip eager customer/admin DB queries
+    if (isDeliveryPathname()) {
+      setIsAuthReady(true);
+    } else {
+      void hydrate();
+    }
 
-    // Subscribe to internal store event bus
+    // Subscribe to internal auth events only (avoid re-hydrating auth on unrelated customer table edits)
     const unsubscribeEvents = storeEvents.subscribe((topic) => {
-      if (topic === 'auth' || topic === 'customers' || topic === 'all') {
+      if ((topic === 'auth' || topic === 'all') && !isDeliveryPathname()) {
         void hydrate();
       }
     });
@@ -107,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } = client.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT') {
             hydrateSeqRef.current += 1;
+            lastHydratedAtRef.current = Date.now();
             setCustomerAccount(null);
             setAdminSession(null);
             setIsAuthReady(true);
@@ -121,14 +208,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ) {
             if (!session) {
               hydrateSeqRef.current += 1;
+              lastHydratedAtRef.current = Date.now();
               setCustomerAccount(null);
               setAdminSession(null);
               setIsAuthReady(true);
               return;
             }
+            if (isDeliveryPathname()) {
+              return;
+            }
+            // TOKEN_REFRESHED only refreshes JWT; skip redundant full profile re-fetch unless stale
+            if (
+              event === 'TOKEN_REFRESHED' &&
+              Date.now() - lastHydratedAtRef.current < VISIBILITY_HYDRATE_COOLDOWN_MS
+            ) {
+              return;
+            }
             // Defer Supabase DB queries outside the auth lock callback to prevent deadlocks
             window.setTimeout(() => {
-              void hydrate();
+              void hydrate({ force: event === 'SIGNED_IN' || event === 'USER_UPDATED' });
             }, 0);
           }
         });
@@ -138,20 +236,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // Re-sync session cleanly when returning via browser Back/Forward cache (bfcache) or tab focus
+    // Re-sync session cleanly when returning via browser Back/Forward cache (bfcache) or tab focus (with cooldown)
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        void hydrate();
+      if (event.persisted && !isDeliveryPathname()) {
+        void hydrate({ force: true });
       }
     };
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        !isDeliveryPathname() &&
+        Date.now() - lastHydratedAtRef.current >= VISIBILITY_HYDRATE_COOLDOWN_MS
+      ) {
         void hydrate();
       }
     };
     const handleStorageSync = (event: StorageEvent) => {
-      if (event.key === 'giftkart-supabase-auth' || event.key === null) {
-        void hydrate();
+      if (
+        (event.key === 'giftkart-supabase-auth' || event.key === null) &&
+        !isDeliveryPathname()
+      ) {
+        void hydrate({ force: true });
       }
     };
 
@@ -172,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const result = await services.customerAuth.signUp(input);
     if (result.account) {
       hydrateSeqRef.current += 1;
+      lastHydratedAtRef.current = Date.now();
       setCustomerAccount(result.account);
       setIsAuthReady(true);
     }
@@ -181,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInCustomer = useCallback(async (input: CustomerPasswordSignInInput) => {
     const account = await services.customerAuth.signInWithPassword(input);
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setCustomerAccount(account);
     setIsAuthReady(true);
     return account;
@@ -202,7 +309,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const seq = ++hydrateSeqRef.current;
     const fresh = await services.customerAuth.refreshCurrentAccount();
     if (seq === hydrateSeqRef.current) {
-      setCustomerAccount(fresh);
+      lastHydratedAtRef.current = Date.now();
+      setCustomerAccount((prev) => (isSameCustomerAccount(prev, fresh) ? prev : fresh));
       setIsAuthReady(true);
     }
     return fresh;
@@ -212,6 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (input: CustomerProfileUpdateInput) => {
       const updated = await services.customerAuth.updateProfile(input);
       hydrateSeqRef.current += 1;
+      lastHydratedAtRef.current = Date.now();
       setCustomerAccount(updated);
       return updated;
     },
@@ -221,6 +330,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInCustomerDemo = useCallback(async (input: CustomerSignInInput) => {
     const account = await services.customerAuth.signInDemo(input);
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setCustomerAccount(account);
     return account;
   }, []);
@@ -228,6 +338,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOutCustomer = useCallback(async () => {
     await services.customerAuth.signOut();
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setCustomerAccount(null);
   }, []);
 
@@ -235,6 +346,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (input: AdminSignInInput & { displayName?: string }) => {
       const session = await services.adminAuth.setupPasscode(input);
       hydrateSeqRef.current += 1;
+      lastHydratedAtRef.current = Date.now();
+      passcodeCheckedRef.current = true;
       setAdminSession(session);
       setIsAdminPasscodeConfigured(true);
       return session;
@@ -245,6 +358,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInAdminDemo = useCallback(async (input: AdminSignInInput) => {
     const session = await services.adminAuth.signIn(input);
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setAdminSession(session);
     return session;
   }, []);
@@ -259,6 +373,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateAdminProfile = useCallback(async (displayName: string) => {
     const updated = await services.adminAuth.updateProfile(displayName);
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setAdminSession(updated);
     return updated;
   }, []);
@@ -266,36 +381,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOutAdmin = useCallback(async () => {
     await services.adminAuth.signOut();
     hydrateSeqRef.current += 1;
+    lastHydratedAtRef.current = Date.now();
     setAdminSession(null);
   }, []);
 
+  const contextValue = useMemo<AuthContextValue>(
+    () => ({
+      customerAccount,
+      adminSession,
+      isAuthReady,
+      isAdminPasscodeConfigured,
+      authorizedAdminEmail: services.adminAuth.authorizedEmail,
+      customerAuthProviderLabel: services.customerAuth.providerLabel,
+      adminAuthProviderLabel: services.adminAuth.providerLabel,
+      adminSecurityDisclaimer: services.adminAuth.securityDisclaimer,
+      signUpCustomer,
+      signInCustomer,
+      signInCustomerWithGoogle,
+      sendCustomerPasswordReset,
+      sendCustomerEmailVerification,
+      refreshCustomerAccount,
+      updateCustomerProfile,
+      signInCustomerDemo,
+      signOutCustomer,
+      setupAdminPasscode,
+      signInAdminDemo,
+      changeAdminPasscode,
+      updateAdminProfile,
+      signOutAdmin,
+    }),
+    [
+      customerAccount,
+      adminSession,
+      isAuthReady,
+      isAdminPasscodeConfigured,
+      signUpCustomer,
+      signInCustomer,
+      signInCustomerWithGoogle,
+      sendCustomerPasswordReset,
+      sendCustomerEmailVerification,
+      refreshCustomerAccount,
+      updateCustomerProfile,
+      signInCustomerDemo,
+      signOutCustomer,
+      setupAdminPasscode,
+      signInAdminDemo,
+      changeAdminPasscode,
+      updateAdminProfile,
+      signOutAdmin,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        customerAccount,
-        adminSession,
-        isAuthReady,
-        isAdminPasscodeConfigured,
-        authorizedAdminEmail: services.adminAuth.authorizedEmail,
-        customerAuthProviderLabel: services.customerAuth.providerLabel,
-        adminAuthProviderLabel: services.adminAuth.providerLabel,
-        adminSecurityDisclaimer: services.adminAuth.securityDisclaimer,
-        signUpCustomer,
-        signInCustomer,
-        signInCustomerWithGoogle,
-        sendCustomerPasswordReset,
-        sendCustomerEmailVerification,
-        refreshCustomerAccount,
-        updateCustomerProfile,
-        signInCustomerDemo,
-        signOutCustomer,
-        setupAdminPasscode,
-        signInAdminDemo,
-        changeAdminPasscode,
-        updateAdminProfile,
-        signOutAdmin,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

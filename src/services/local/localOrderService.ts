@@ -1,7 +1,11 @@
 import type {
+  AdminOrderBadgeSummary,
+  AdminOrderFilterTabKey,
+  AdminOrderQueryParams,
   IOrderService,
   OrderPaymentUpdateResult,
   OrderStatusUpdateResult,
+  PaginatedOrdersResult,
 } from '../interfaces';
 import type {
   AdminDemoSession,
@@ -79,6 +83,98 @@ export class LocalOrderService implements IOrderService {
           : [],
       }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getOrderById(orderId: string): Promise<DemoOrder | null> {
+    const orders = await this.listOrders();
+    return orders.find((o) => o.id === orderId) ?? null;
+  }
+
+  async getAdminOrderBadgeSummary(): Promise<AdminOrderBadgeSummary> {
+    const orders = await this.listOrders();
+    let pendingOrdersCount = 0;
+    let pendingAddressChangeCount = 0;
+    for (const o of orders) {
+      if (
+        o.fulfillmentStatus === 'New Order' ||
+        o.fulfillmentStatus === 'New' ||
+        o.fulfillmentStatus === 'Demo Placed'
+      ) {
+        pendingOrdersCount += 1;
+      }
+      if (o.shippingDetails?.addressChangeRequest?.status === 'PENDING') {
+        pendingAddressChangeCount += 1;
+      }
+    }
+    return { pendingOrdersCount, pendingAddressChangeCount };
+  }
+
+  async listOrdersPaginated(params: AdminOrderQueryParams): Promise<PaginatedOrdersResult> {
+    const page = Math.max(1, Math.floor(params.page || 1));
+    const pageSize = Math.max(1, Math.min(100, Math.floor(params.pageSize || 20)));
+    const all = await this.listOrders();
+    const tabCounts: Record<AdminOrderFilterTabKey, number> = {
+      'All Orders': all.length,
+      'New Orders': 0,
+      Processing: 0,
+      Shipped: 0,
+      Delivery: 0,
+      Cancelled: 0,
+    };
+    for (const order of all) {
+      const canonical = normalizeOrderStatus(order.fulfillmentStatus);
+      if (canonical === 'New Order') tabCounts['New Orders'] += 1;
+      else if (canonical === 'Processing' || canonical === 'Packed') tabCounts.Processing += 1;
+      else if (
+        canonical === 'Shipped' ||
+        canonical === 'In Transit' ||
+        canonical === 'Out for Delivery'
+      ) {
+        tabCounts.Shipped += 1;
+      } else if (canonical === 'Delivered') tabCounts.Delivery += 1;
+      else if (canonical === 'Cancelled') tabCounts.Cancelled += 1;
+    }
+
+    const q = (params.searchQuery || '').trim().toLowerCase().replace(/^#/, '');
+    const filtered = all.filter((o) => {
+      if (params.statusTab && params.statusTab !== 'All Orders') {
+        const c = normalizeOrderStatus(o.fulfillmentStatus);
+        if (params.statusTab === 'New Orders' && c !== 'New Order') return false;
+        if (params.statusTab === 'Processing' && c !== 'Processing' && c !== 'Packed') return false;
+        if (
+          params.statusTab === 'Shipped' &&
+          c !== 'Shipped' &&
+          c !== 'In Transit' &&
+          c !== 'Out for Delivery'
+        ) {
+          return false;
+        }
+        if (params.statusTab === 'Delivery' && c !== 'Delivered') return false;
+        if (params.statusTab === 'Cancelled' && c !== 'Cancelled') return false;
+      }
+      if (q) {
+        const matches =
+          o.orderNumber.toLowerCase().includes(q) ||
+          o.customer.fullName.toLowerCase().includes(q) ||
+          o.customer.phone.toLowerCase().includes(q) ||
+          (o.customer.email || '').toLowerCase().includes(q) ||
+          (o.shippingDetails?.trackingId || '').toLowerCase().includes(q) ||
+          o.items.some((i) => i.productNameSnapshot.toLowerCase().includes(q));
+        if (!matches) return false;
+      }
+      return true;
+    });
+
+    const from = (page - 1) * pageSize;
+    const items = filtered.slice(from, from + pageSize);
+    return {
+      items,
+      totalCount: filtered.length,
+      page,
+      pageSize,
+      hasMore: from + items.length < filtered.length,
+      tabCounts,
+    };
   }
 
   async getOrderByNumber(orderNumber: string): Promise<DemoOrder | null> {

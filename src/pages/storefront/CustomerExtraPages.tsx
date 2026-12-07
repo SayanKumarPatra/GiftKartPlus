@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 import { services } from '../../services/registry';
 import {
-  useProductReviews,
+  useOrderByNumber,
+  useOrderReviews,
   useSavedAddresses,
   useStoreSettings,
 } from '../../hooks/useStoreData';
@@ -63,7 +64,6 @@ import {
   ProductReviewModal,
   type ReviewModalTarget,
 } from '../../components/storefront/ProductReviewModal';
-import { storeEvents } from '../../storage/storeEvents';
 import {
   getOrderBadgeClasses,
   getPaymentBadgeClasses,
@@ -106,42 +106,26 @@ export function OrderDetailsPage() {
     translatePlace,
     formatDate,
   } = useLanguage();
-  const { data: allReviews, refresh: refreshReviews } = useProductReviews();
+  const {
+    data: order,
+    isLoading: loading,
+    setCachedOrder,
+  } = useOrderByNumber(orderNumber);
+  const isDeliveredOrder = Boolean(
+    order && getCustomerOrderStatusLabel(order.fulfillmentStatus) === 'Delivered'
+  );
+  const { data: allReviews, refresh: refreshReviews } = useOrderReviews(
+    order?.id,
+    isDeliveredOrder
+  );
   const { data: storeSettings } = useStoreSettings();
   const { pushToast } = useToast();
-  const [order, setOrder] = useState<DemoOrder | null>(null);
-  const [loading, setLoading] = useState(true);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(null);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [downloadingReceipt, setDownloadingReceipt] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    const loadOrder = (showLoader: boolean) => {
-      if (showLoader) setLoading(true);
-      void services.orders
-        .getOrderByNumber(orderNumber ?? '')
-        .then((found) => {
-          if (active) setOrder(found);
-        })
-        .finally(() => {
-          if (active && showLoader) setLoading(false);
-        });
-    };
-    loadOrder(true);
-    const unsubscribe = storeEvents.subscribe((topic) => {
-      if (topic === 'all' || topic === 'orders') {
-        loadOrder(false);
-      }
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [orderNumber]);
 
   async function handleCancelOrder() {
     if (!order || !canCustomerCancelOrder(order.fulfillmentStatus) || cancelling) {
@@ -151,7 +135,7 @@ export function OrderDetailsPage() {
     setCancelError(null);
     try {
       const updated = await services.orders.cancelOrderByCustomer(order.id);
-      setOrder(updated);
+      setCachedOrder(updated);
       setConfirmCancel(false);
     } catch (err) {
       setCancelError(
@@ -227,7 +211,7 @@ export function OrderDetailsPage() {
           order={order}
           storeSettings={storeSettings}
           onBack={() => navigate('/my-orders')}
-          onOrderUpdated={(updated) => setOrder(updated)}
+          onOrderUpdated={(updated) => setCachedOrder(updated)}
           focusReviewOrderId={reviewOrderIdParam}
           focusReviewProductId={reviewProductIdParam}
           focusReviewActive={focusReviewParam}

@@ -347,6 +347,45 @@ export class SupabaseCommunityDataService implements ICommunityDataService {
     return ((data ?? []) as Record<string, unknown>[]).map(mapProductReviewRow);
   }
 
+  async listReviewsByOrder(orderId: string): Promise<ProductReview[]> {
+    const cleanOrderId = (orderId || '').trim();
+    if (!cleanOrderId) return [];
+
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('product_reviews')
+      .select('*')
+      .eq('order_id', cleanOrderId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        reportSchemaNotInitializedOnce('product_reviews');
+        return [];
+      }
+      throw new Error(error.message || 'Failed to load order reviews.');
+    }
+
+    return ((data ?? []) as Record<string, unknown>[]).map(mapProductReviewRow);
+  }
+
+  async getRealReviewsCount(): Promise<number> {
+    const client = getSupabaseClient();
+    const { count, error } = await client
+      .from('product_reviews')
+      .select('id', { count: 'exact', head: true });
+
+    if (error) {
+      if (isSupabaseSchemaMissingError(error)) {
+        reportSchemaNotInitializedOnce('product_reviews');
+        return 0;
+      }
+      return 0;
+    }
+
+    return typeof count === 'number' ? count : 0;
+  }
+
   async getCustomerOrderProductReview(
     orderId: string,
     productId: string

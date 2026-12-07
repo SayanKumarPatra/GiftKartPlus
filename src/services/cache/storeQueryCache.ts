@@ -200,6 +200,53 @@ export const storeQueryCache = {
     return requestPromise;
   },
 
+  /**
+   * Warmly seeds an entry into memory cache (e.g., seeding individual order detail cache
+   * from My Orders list) without overwriting a fresher existing entry.
+   */
+  seed<T>(
+    key: string,
+    data: T,
+    options: { topics: StoreEventTopic[]; fetchedAt?: number; persist?: boolean }
+  ): void {
+    const existing = memoryCache.get(key);
+    const ts = options.fetchedAt ?? Date.now();
+    if (existing && existing.fetchedAt >= ts) {
+      return;
+    }
+    memoryCache.set(key, {
+      data,
+      fetchedAt: ts,
+      topics: options.topics,
+      persist: Boolean(options.persist),
+    });
+  },
+
+  /**
+   * Updates an existing cached entry immediately (e.g., after cancel/status update)
+   * and notifies subscribed hooks without requiring an extra round-trip.
+   */
+  set<T>(
+    key: string,
+    data: T,
+    options?: { topics?: StoreEventTopic[]; persist?: boolean }
+  ): void {
+    const existing = memoryCache.get(key);
+    const now = Date.now();
+    const topics = options?.topics ?? existing?.topics ?? [];
+    const persist = options?.persist ?? existing?.persist ?? false;
+    memoryCache.set(key, {
+      data,
+      fetchedAt: now,
+      topics,
+      persist,
+    });
+    if (persist) {
+      writePersistedSnapshot(key, data, now);
+    }
+    notifyKeyListeners(key, data);
+  },
+
   invalidateKey(key: string): void {
     const entry = memoryCache.get(key);
     if (entry) {

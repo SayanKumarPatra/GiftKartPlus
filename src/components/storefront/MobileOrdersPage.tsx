@@ -167,7 +167,17 @@ export function MobileOrdersPage() {
     customerAccount?.id,
     customerAccount?.email
   );
-  const { data: allReviews } = useProductReviews();
+  const hasDeliveredOrders = useMemo(
+    () =>
+      Boolean(customerAccount) &&
+      rawOrders.some(
+        (order) =>
+          mapFulfillmentToDisplayStatus(order.fulfillmentStatus) === 'Delivered' &&
+          order.items.length > 0
+      ),
+    [customerAccount, rawOrders]
+  );
+  const { data: allReviews } = useProductReviews(undefined, hasDeliveredOrders);
   const { data: storeSettings } = useStoreSettings();
   const { language, t, localizeEntity } = useLanguage();
   const navigate = useNavigate();

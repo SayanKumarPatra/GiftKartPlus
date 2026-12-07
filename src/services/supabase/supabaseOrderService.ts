@@ -1,7 +1,13 @@
 import type {
+  AdminOrderBadgeSummary,
+  AdminOrderDateRangeKey,
+  AdminOrderFilterTabKey,
+  AdminOrderPaymentFilterKey,
+  AdminOrderQueryParams,
   IOrderService,
   OrderPaymentUpdateResult,
   OrderStatusUpdateResult,
+  PaginatedOrdersResult,
 } from '../interfaces';
 import {
   ORDER_ADDRESS_CHANGE_ROW_LABEL,
@@ -90,8 +96,21 @@ export class SupabaseOrderService implements IOrderService {
 
   private async hydrateAddressChangeRequests(orders: DemoOrder[]): Promise<DemoOrder[]> {
     if (orders.length === 0) return orders;
+
+    // Finalized orders cannot have active pending address-change requests; skip extra DB query when none are active
+    const activeOrders = orders.filter((o) => {
+      const canonical = normalizeOrderStatus(o.fulfillmentStatus);
+      return (
+        canonical !== 'Delivered' &&
+        canonical !== 'Cancelled' &&
+        canonical !== 'Returned' &&
+        canonical !== 'Delivery Failed'
+      );
+    });
+    if (activeOrders.length === 0) return orders;
+
     const client = getSupabaseClient();
-    const requestIds = orders.map((o) => `${ORDER_ADDRESS_CHANGE_ROW_PREFIX}${o.id}`);
+    const requestIds = activeOrders.map((o) => `${ORDER_ADDRESS_CHANGE_ROW_PREFIX}${o.id}`);
 
     try {
       const { data, error } = await client
@@ -229,6 +248,232 @@ export class SupabaseOrderService implements IOrderService {
     return this.hydrateAddressChangeRequests(mapped);
   }
 
+  async getOrderById(orderId: string): Promise<DemoOrder | null> {
+    const cleanId = (orderId || '').trim();
+    if (!cleanId) return null;
+    const client = getSupabaseClient();
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData.session) return null;
+    try {
+      return await this.fetchOrderById(cleanId);
+    } catch {
+      return null;
+    }
+  }
+
+  async getAdminOrderBadgeSummary(): Promise<AdminOrderBadgeSummary> {
+    const client = getSupabaseClient();
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData.session) {
+      return { pendingOrdersCount: 0, pendingAddressChangeCount: 0 };
+    }
+
+    try {
+      const [pendingOrdersRes, pendingAddrRes] = await Promise.all([
+        client
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .is('deleted_at', null)
+          .in('fulfillment_status', ['New Order', 'New', 'Demo Placed']),
+        client
+          .from('customer_addresses')
+          .select('id', { count: 'exact', head: true })
+          .eq('label', ORDER_ADDRESS_CHANGE_ROW_LABEL),
+      ]);
+
+      return {
+        pendingOrdersCount:
+          typeof pendingOrdersRes.count === 'number' ? pendingOrdersRes.count : 0,
+        pendingAddressChangeCount:
+          typeof pendingAddrRes.count === 'number' ? pendingAddrRes.count : 0,
+      };
+    } catch {
+      return { pendingOrdersCount: 0, pendingAddressChangeCount: 0 };
+    }
+  }
+
+  async listOrdersPaginated(params: AdminOrderQueryParams): Promise<PaginatedOrdersResult> {
+    const page = Math.max(1, Math.floor(params.page || 1));
+    const pageSize = Math.max(1, Math.min(100, Math.floor(params.pageSize || 20)));
+    const statusTab: AdminOrderFilterTabKey = params.statusTab ?? 'All Orders';
+    const dateRange: AdminOrderDateRangeKey = params.dateRange ?? 'ALL';
+    const paymentFilter: AdminOrderPaymentFilterKey = params.paymentFilter ?? 'ALL';
+    const rawSearch = (params.searchQuery || '').trim();
+
+    const emptyTabCounts: Record<AdminOrderFilterTabKey, number> = {
+      'All Orders': 0,
+      'New Orders': 0,
+      Processing: 0,
+      Shipped: 0,
+      Delivery: 0,
+      Cancelled: 0,
+    };
+
+    const client = getSupabaseClient();
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData.session) {
+      return {
+        items: [],
+        totalCount: 0,
+        page,
+        pageSize,
+        hasMore: false,
+        tabCounts: emptyTabCounts,
+      };
+    }
+
+    const getStatusListForTab = (tab: AdminOrderFilterTabKey): string[] | null => {
+      switch (tab) {
+        case 'New Orders':
+          return ['New Order', 'New', 'Demo Placed'];
+        case 'Processing':
+          return ['Processing', 'Packed'];
+        case 'Shipped':
+          return ['Shipped', 'In Transit', 'Out for Delivery'];
+        case 'Delivery':
+          return ['Delivered'];
+        case 'Cancelled':
+          return ['Cancelled'];
+        default:
+          return null;
+      }
+    };
+
+    const getDateCutoffIso = (range: AdminOrderDateRangeKey): string | null => {
+      if (range === 'ALL') return null;
+      const now = new Date();
+      if (range === 'TODAY') {
+        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return startOfDay.toISOString();
+      }
+      const days = range === '7D' ? 7 : 30;
+      return new Date(now.getTime() - days * 86_400_000).toISOString();
+    };
+
+    const getPaymentStatusesForFilter = (
+      pf: AdminOrderPaymentFilterKey
+    ): string[] | null => {
+      switch (pf) {
+        case 'PAID':
+          return ['PAID', 'Paid', 'COLLECTED', 'CONFIRMED', 'COMPLETED'];
+        case 'FAILED':
+          return ['FAILED', 'Failed'];
+        case 'REFUNDED':
+          return ['REFUNDED', 'Refunded'];
+        case 'UNPAID':
+          return ['UNPAID', 'Unpaid', 'PENDING', 'Pending', 'COD_PENDING'];
+        default:
+          return null;
+      }
+    };
+
+    const computeTabCounts = async (): Promise<Record<AdminOrderFilterTabKey, number>> => {
+      const counts: Record<AdminOrderFilterTabKey, number> = { ...emptyTabCounts };
+      try {
+        const { data: statusRows } = await client
+          .from('orders')
+          .select('fulfillment_status')
+          .is('deleted_at', null);
+
+        for (const row of (statusRows ?? []) as { fulfillment_status?: string }[]) {
+          counts['All Orders'] += 1;
+          const canonical = normalizeOrderStatus(
+            (row.fulfillment_status || 'New Order') as OrderFulfillmentStatus
+          );
+          if (canonical === 'New Order') counts['New Orders'] += 1;
+          else if (canonical === 'Processing' || canonical === 'Packed') counts.Processing += 1;
+          else if (
+            canonical === 'Shipped' ||
+            canonical === 'In Transit' ||
+            canonical === 'Out for Delivery'
+          ) {
+            counts.Shipped += 1;
+          } else if (canonical === 'Delivered') counts.Delivery += 1;
+          else if (canonical === 'Cancelled') counts.Cancelled += 1;
+        }
+      } catch {
+        // Keep zero counts on failure
+      }
+      return counts;
+    };
+
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    // Build server-side filtered paginated query
+    let query = client
+      .from('orders')
+      .select(ORDER_WITH_RELATIONS, { count: 'exact' })
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+
+    const statuses = getStatusListForTab(statusTab);
+    if (statuses) {
+      query = query.in('fulfillment_status', statuses);
+    }
+
+    const cutoffIso = getDateCutoffIso(dateRange);
+    if (cutoffIso) {
+      query = query.gte('created_at', cutoffIso);
+    }
+
+    const paymentStatuses = getPaymentStatusesForFilter(paymentFilter);
+    if (paymentStatuses) {
+      query = query.in('payment_status', paymentStatuses);
+    }
+
+    if (rawSearch) {
+      const safeTerm = rawSearch.replace(/^#/, '').replace(/[,()%*]/g, '').trim();
+      if (safeTerm) {
+        query = query.or(
+          [
+            `order_number.ilike.%${safeTerm}%`,
+            `customer_email.ilike.%${safeTerm}%`,
+            `customer_details->>fullName.ilike.%${safeTerm}%`,
+            `customer_details->>phone.ilike.%${safeTerm}%`,
+            `shipping_details->>trackingId.ilike.%${safeTerm}%`,
+          ].join(',')
+        );
+      }
+    }
+
+    const [pageRes, tabCounts] = await Promise.all([
+      query.range(from, to),
+      computeTabCounts(),
+    ]);
+
+    if (pageRes.error) {
+      if (isSupabaseSchemaMissingError(pageRes.error)) {
+        reportSchemaNotInitializedOnce('orders');
+        return {
+          items: [],
+          totalCount: 0,
+          page,
+          pageSize,
+          hasMore: false,
+          tabCounts,
+        };
+      }
+      throw new Error(pageRes.error.message || 'Failed to load orders from Supabase.');
+    }
+
+    const mapped = ((pageRes.data ?? []) as Record<string, unknown>[])
+      .filter((row) => !row.deleted_at)
+      .map((row) => mapOrderRow(row));
+    const hydrated = await this.hydrateAddressChangeRequests(mapped);
+    const totalCount =
+      typeof pageRes.count === 'number' ? pageRes.count : from + hydrated.length;
+
+    return {
+      items: hydrated,
+      totalCount,
+      page,
+      pageSize,
+      hasMore: from + hydrated.length < totalCount,
+      tabCounts,
+    };
+  }
+
   async getOrderByNumber(orderNumber: string): Promise<DemoOrder | null> {
     const normalized = orderNumber.trim().toUpperCase();
     if (!normalized) return null;
@@ -282,18 +527,40 @@ export class SupabaseOrderService implements IOrderService {
       return [];
     }
 
-    const { data, error } = await client
-      .from('orders')
-      .select(ORDER_WITH_RELATIONS)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false });
+    // Verified against existing schema (orders.customer_id UUID, orders.customer_email TEXT)
+    // and RLS policy orders_own_or_admin_select (customer_id = auth.uid() OR LOWER(customer_email) = LOWER(jwt email)).
+    const canUseOrFilter = Boolean(cleanId && cleanEmail && !/[,()]/.test(cleanEmail));
+    const applyCustomerServerFilter = <T extends { eq: Function; ilike: Function; or: Function }>(
+      q: T
+    ): T => {
+      if (canUseOrFilter) {
+        return q.or(`customer_id.eq.${cleanId},customer_email.ilike.${cleanEmail}`) as T;
+      }
+      if (cleanId) {
+        return q.eq('customer_id', cleanId) as T;
+      }
+      return q.ilike('customer_email', cleanEmail) as T;
+    };
+
+    const baseQuery = applyCustomerServerFilter(
+      client
+        .from('orders')
+        .select(ORDER_WITH_RELATIONS)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+    );
+
+    const { data, error } = await baseQuery;
 
     if (error) {
       if (error.code === '42703' || String(error.message ?? '').includes('deleted_at')) {
-        const legacy = await client
-          .from('orders')
-          .select(ORDER_WITH_RELATIONS)
-          .order('created_at', { ascending: false });
+        const legacyQuery = applyCustomerServerFilter(
+          client
+            .from('orders')
+            .select(ORDER_WITH_RELATIONS)
+            .order('created_at', { ascending: false })
+        );
+        const legacy = await legacyQuery;
         if (legacy.error) {
           if (isSupabaseSchemaMissingError(legacy.error)) {
             reportSchemaNotInitializedOnce('orders');
@@ -304,12 +571,7 @@ export class SupabaseOrderService implements IOrderService {
         const legacyOrders = ((legacy.data ?? []) as Record<string, unknown>[])
           .filter((row) => !row.deleted_at)
           .map((row) => mapOrderRow(row));
-        const legacyFiltered = legacyOrders.filter(
-          (o) =>
-            (cleanId && o.customerAccountId === cleanId) ||
-            (cleanEmail && o.customer.email.trim().toLowerCase() === cleanEmail)
-        );
-        return this.hydrateAddressChangeRequests(legacyFiltered);
+        return this.hydrateAddressChangeRequests(legacyOrders);
       }
       if (isSupabaseSchemaMissingError(error)) {
         reportSchemaNotInitializedOnce('orders');
@@ -321,12 +583,7 @@ export class SupabaseOrderService implements IOrderService {
     const orders = ((data ?? []) as Record<string, unknown>[])
       .filter((row) => !row.deleted_at)
       .map((row) => mapOrderRow(row));
-    const filtered = orders.filter(
-      (o) =>
-        (cleanId && o.customerAccountId === cleanId) ||
-        (cleanEmail && o.customer.email.trim().toLowerCase() === cleanEmail)
-    );
-    return this.hydrateAddressChangeRequests(filtered);
+    return this.hydrateAddressChangeRequests(orders);
   }
 
   async getCustomerOrderNotifications(
@@ -343,10 +600,22 @@ export class SupabaseOrderService implements IOrderService {
       return [];
     }
 
-    const { data, error } = await client
+    const canUseOrFilter = Boolean(cleanId && cleanEmail && !/[,()]/.test(cleanEmail));
+    let query = client
       .from('order_notifications')
       .select('*')
-      .order('sent_at', { ascending: false });
+      .order('sent_at', { ascending: false })
+      .limit(100);
+
+    if (canUseOrFilter) {
+      query = query.or(`customer_id.eq.${cleanId},customer_email.ilike.${cleanEmail}`);
+    } else if (cleanId) {
+      query = query.eq('customer_id', cleanId);
+    } else {
+      query = query.ilike('customer_email', cleanEmail);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       if (isSupabaseSchemaMissingError(error)) {
@@ -356,13 +625,7 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error(error.message || 'Failed to load order notifications.');
     }
 
-    return ((data ?? []) as Record<string, unknown>[])
-      .map(mapOrderNotificationRow)
-      .filter(
-        (n) =>
-          (cleanId && n.customerAccountId === cleanId) ||
-          (cleanEmail && (n.customerEmail || '').trim().toLowerCase() === cleanEmail)
-      );
+    return ((data ?? []) as Record<string, unknown>[]).map(mapOrderNotificationRow);
   }
 
   async createDemoOrder(input: CreateDemoOrderInput): Promise<DemoOrder> {

@@ -34,6 +34,7 @@ interface ResourceCacheOptions {
   cacheKey: string;
   staleTimeMs?: number;
   persist?: boolean;
+  enabled?: boolean;
 }
 
 function useAsyncStoreResource<T>(
@@ -42,36 +43,49 @@ function useAsyncStoreResource<T>(
   topics: StoreEventTopic[],
   options: ResourceCacheOptions
 ): AsyncState<T> {
-  const { cacheKey, staleTimeMs = 30_000, persist = false } = options;
+  const { cacheKey, staleTimeMs = 30_000, persist = false, enabled = true } = options;
 
-  const initialSnapshot = storeQueryCache.peek<T>(cacheKey, persist);
+  const initialSnapshot = enabled ? storeQueryCache.peek<T>(cacheKey, persist) : null;
   const [data, setData] = useState<T>(() =>
     initialSnapshot ? initialSnapshot.data : initialValue
   );
-  const [isLoading, setIsLoading] = useState<boolean>(() => !initialSnapshot);
+  const [isLoading, setIsLoading] = useState<boolean>(() =>
+    enabled ? !initialSnapshot : false
+  );
   const [error, setError] = useState<string | null>(null);
   const hasDataRef = useRef<boolean>(Boolean(initialSnapshot));
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
-  // Sync state immediately if cacheKey changes (e.g., navigating between category filters)
-  const prevKeyRef = useRef(cacheKey);
-  if (prevKeyRef.current !== cacheKey) {
-    prevKeyRef.current = cacheKey;
-    const nextSnap = storeQueryCache.peek<T>(cacheKey, persist);
-    if (nextSnap) {
-      hasDataRef.current = true;
-      setData(nextSnap.data);
-      setIsLoading(false);
-    } else {
+  // Sync state immediately if cacheKey or enabled changes (e.g., navigating between orders/categories)
+  const prevKeyRef = useRef(`${enabled ? '1' : '0'}:${cacheKey}`);
+  const nextCompositeKey = `${enabled ? '1' : '0'}:${cacheKey}`;
+  if (prevKeyRef.current !== nextCompositeKey) {
+    prevKeyRef.current = nextCompositeKey;
+    if (!enabled) {
       hasDataRef.current = false;
       setData(initialValue);
-      setIsLoading(true);
+      setIsLoading(false);
+    } else {
+      const nextSnap = storeQueryCache.peek<T>(cacheKey, persist);
+      if (nextSnap) {
+        hasDataRef.current = true;
+        setData(nextSnap.data);
+        setIsLoading(false);
+      } else {
+        hasDataRef.current = false;
+        setData(initialValue);
+        setIsLoading(true);
+      }
     }
   }
 
   const runFetch = useCallback(
     async (force: boolean) => {
+      if (!enabled) {
+        setIsLoading(false);
+        return;
+      }
       if (!hasDataRef.current) {
         setIsLoading(true);
       }
@@ -95,12 +109,13 @@ function useAsyncStoreResource<T>(
         setIsLoading(false);
       }
     },
-    [cacheKey, persist, staleTimeMs, topics]
+    [cacheKey, enabled, persist, staleTimeMs, topics]
   );
 
   const refresh = useCallback(() => runFetch(true), [runFetch]);
 
   useEffect(() => {
+    if (!enabled) return;
     const unsubKey = storeQueryCache.subscribe<T>(cacheKey, (nextData) => {
       hasDataRef.current = true;
       setData(nextData);
@@ -108,16 +123,17 @@ function useAsyncStoreResource<T>(
     });
     void runFetch(false);
     return unsubKey;
-  }, [cacheKey, runFetch]);
+  }, [cacheKey, enabled, runFetch]);
 
   useEffect(() => {
+    if (!enabled) return;
     return storeEvents.subscribe((topic) => {
       if (topic === 'all' || topics.includes(topic)) {
         // Deduplicated across all mounted hooks sharing the same cacheKey
         void runFetch(false);
       }
     });
-  }, [runFetch, topics]);
+  }, [enabled, runFetch, topics]);
 
   return { data, isLoading, error, refresh };
 }
@@ -132,6 +148,19 @@ const SAVED_ADDRESS_TOPICS: StoreEventTopic[] = ['community', 'auth'];
 const CUSTOMER_TOPICS: StoreEventTopic[] = ['customers', 'orders', 'auth'];
 const DELETE_MGMT_TOPICS: StoreEventTopic[] = ['customers', 'orders', 'auth'];
 const ACTIVITY_TOPICS: StoreEventTopic[] = ['activity', 'auth'];
+const ADMIN_BADGE_TOPICS: StoreEventTopic[] = ['orders', 'community', 'auth'];
+
+export interface AdminNavBadgeSummary {
+  pendingOrdersCount: number;
+  pendingAddressChangeCount: number;
+  realReviewsCount: number;
+}
+
+const EMPTY_ADMIN_NAV_BADGES: AdminNavBadgeSummary = {
+  pendingOrdersCount: 0,
+  pendingAddressChangeCount: 0,
+  realReviewsCount: 0,
+};
 
 const EMPTY_CATEGORIES: Category[] = [];
 const EMPTY_PRODUCTS: Product[] = [];
@@ -255,21 +284,70 @@ export function useCustomerOrders(
   customerAccountId?: string,
   email?: string
 ): AsyncState<DemoOrder[]> {
-  const fetcher = useCallback(
-    () => services.orders.getOrdersByCustomerAccount(customerAccountId, email),
-    [customerAccountId, email]
-  );
+  const hasIdentity = Boolean(customerAccountId?.trim() || email?.trim());
+  const fetcher = useCallback(async () => {
+    const orders = await services.orders.getOrdersByCustomerAccount(
+      customerAccountId,
+      email
+    );
+    const now = Date.now();
+    for (const order of orders) {
+      if (order.orderNumber) {
+        storeQueryCache.seed(`order_detail:${order.orderNumber.toUpperCase()}`, order, {
+          topics: ORDER_TOPICS,
+          fetchedAt: now,
+        });
+      }
+    }
+    return orders;
+  }, [customerAccountId, email]);
   return useAsyncStoreResource(fetcher, EMPTY_ORDERS, ORDER_TOPICS, {
     cacheKey: `customer_orders:${customerAccountId ?? ''}:${(email ?? '').toLowerCase()}`,
-    staleTimeMs: 15_000,
+    staleTimeMs: 30_000,
     persist: false,
+    enabled: hasIdentity,
   });
+}
+
+export function useOrderByNumber(orderNumber?: string): AsyncState<DemoOrder | null> & {
+  setCachedOrder: (order: DemoOrder) => void;
+} {
+  const normalized = (orderNumber || '').trim().toUpperCase();
+  const cacheKey = `order_detail:${normalized}`;
+
+  const fetcher = useCallback(
+    () => services.orders.getOrderByNumber(normalized),
+    [normalized]
+  );
+
+  const resource = useAsyncStoreResource<DemoOrder | null>(
+    fetcher,
+    null,
+    ORDER_TOPICS,
+    {
+      cacheKey,
+      staleTimeMs: 30_000,
+      persist: false,
+      enabled: Boolean(normalized),
+    }
+  );
+
+  const setCachedOrder = useCallback(
+    (nextOrder: DemoOrder) => {
+      const targetKey = `order_detail:${nextOrder.orderNumber.trim().toUpperCase()}`;
+      storeQueryCache.set(targetKey, nextOrder, { topics: ORDER_TOPICS });
+    },
+    []
+  );
+
+  return { ...resource, setCachedOrder };
 }
 
 export function useCustomerOrderNotifications(
   customerAccountId?: string,
   email?: string
 ): AsyncState<OrderNotificationRecord[]> {
+  const hasIdentity = Boolean(customerAccountId?.trim() || email?.trim());
   const fetcher = useCallback(
     () => services.orders.getCustomerOrderNotifications(customerAccountId, email),
     [customerAccountId, email]
@@ -280,8 +358,35 @@ export function useCustomerOrderNotifications(
     ORDER_TOPICS,
     {
       cacheKey: `customer_order_notifs:${customerAccountId ?? ''}:${(email ?? '').toLowerCase()}`,
-      staleTimeMs: 15_000,
+      staleTimeMs: 30_000,
       persist: false,
+      enabled: hasIdentity,
+    }
+  );
+}
+
+export function useAdminNavBadges(enabled = true): AsyncState<AdminNavBadgeSummary> {
+  const fetcher = useCallback(async (): Promise<AdminNavBadgeSummary> => {
+    const [orderBadges, realReviewsCount] = await Promise.all([
+      services.orders.getAdminOrderBadgeSummary(),
+      services.community.getRealReviewsCount(),
+    ]);
+    return {
+      pendingOrdersCount: orderBadges.pendingOrdersCount,
+      pendingAddressChangeCount: orderBadges.pendingAddressChangeCount,
+      realReviewsCount,
+    };
+  }, []);
+
+  return useAsyncStoreResource(
+    fetcher,
+    EMPTY_ADMIN_NAV_BADGES,
+    ADMIN_BADGE_TOPICS,
+    {
+      cacheKey: 'admin_nav_badges',
+      staleTimeMs: 30_000,
+      persist: false,
+      enabled,
     }
   );
 }
@@ -322,7 +427,10 @@ export function useSavedAddresses(accountId?: string): AsyncState<SavedAddress[]
   });
 }
 
-export function useProductReviews(productId?: string): AsyncState<ProductReview[]> {
+export function useProductReviews(
+  productId?: string,
+  enabled = true
+): AsyncState<ProductReview[]> {
   const fetcher = useCallback(
     () => services.community.listReviews(productId),
     [productId]
@@ -331,6 +439,24 @@ export function useProductReviews(productId?: string): AsyncState<ProductReview[
     cacheKey: `product_reviews:${productId ?? 'all'}`,
     staleTimeMs: 30_000,
     persist: false,
+    enabled,
+  });
+}
+
+export function useOrderReviews(
+  orderId?: string,
+  enabled = true
+): AsyncState<ProductReview[]> {
+  const cleanId = (orderId || '').trim();
+  const fetcher = useCallback(
+    () => services.community.listReviewsByOrder(cleanId),
+    [cleanId]
+  );
+  return useAsyncStoreResource(fetcher, EMPTY_REVIEWS, COMMUNITY_TOPICS, {
+    cacheKey: `order_reviews:${cleanId || 'none'}`,
+    staleTimeMs: 30_000,
+    persist: false,
+    enabled: Boolean(enabled && cleanId),
   });
 }
 

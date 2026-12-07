@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, type ComponentType } from 'react';
+import { Suspense, lazy, useEffect, useRef, type ComponentType } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -14,6 +14,13 @@ import { HomePage } from '../pages/storefront/HomePage';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import {
+  setSupabaseRealtimeScope,
+  type RealtimeScope,
+} from '../services/supabase/supabaseRealtime';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { storeEvents } from '../storage/storeEvents';
 
 const CHUNK_RELOAD_KEY = 'giftkart:chunk-reload-at';
 
@@ -261,10 +268,78 @@ function ScrollManager() {
   return null;
 }
 
+function resolveRealtimeScope(
+  pathname: string,
+  hasAdminSession: boolean
+): RealtimeScope {
+  const path = pathname.toLowerCase();
+
+  // Delivery Portal uses explicit PIN RPCs — 0 global Realtime subscriptions needed
+  if (path.startsWith('/delivery')) {
+    return 'none';
+  }
+
+  // Admin Login needs 0 Realtime subscriptions; authenticated Admin Panel gets admin scope
+  if (path.startsWith('/admin/login')) {
+    return 'none';
+  }
+  if (path.startsWith('/admin')) {
+    return hasAdminSession ? 'admin' : 'none';
+  }
+
+  // Static informational & policy pages need 0 Realtime subscriptions
+  if (
+    path === '/about' ||
+    path === '/contact' ||
+    path === '/faq' ||
+    path === '/customization-guide' ||
+    path === '/terms' ||
+    path.endsWith('-policy')
+  ) {
+    return 'none';
+  }
+
+  // Customer order tracking, orders list, checkout, account, and addresses
+  if (
+    path.startsWith('/my-orders') ||
+    path.startsWith('/order/') ||
+    path.startsWith('/order-confirmation/') ||
+    path.startsWith('/checkout') ||
+    path.startsWith('/account') ||
+    path.startsWith('/addresses')
+  ) {
+    return 'storefront-orders';
+  }
+
+  return 'storefront-public';
+}
+
+function RealtimeScopeController() {
+  const { pathname } = useLocation();
+  const { adminSession } = useAuth();
+  const hasAdminSession = Boolean(adminSession);
+  const wasOnDeliveryRef = useRef(pathname.toLowerCase().startsWith('/delivery'));
+
+  useEffect(() => {
+    const onDelivery = pathname.toLowerCase().startsWith('/delivery');
+    if (wasOnDeliveryRef.current && !onDelivery) {
+      storeEvents.emit('auth');
+    }
+    wasOnDeliveryRef.current = onDelivery;
+
+    if (!isSupabaseConfigured()) return;
+    const nextScope = resolveRealtimeScope(pathname, hasAdminSession);
+    setSupabaseRealtimeScope(nextScope);
+  }, [pathname, hasAdminSession]);
+
+  return null;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
       <ScrollManager />
+      <RealtimeScopeController />
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           {/* Public Customer Storefront Shell */}

@@ -31,7 +31,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { useCustomerOrders, useProducts } from '../../hooks/useStoreData';
+import { useCustomerOrders } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import type { DemoOrder } from '../../types';
 import { formatDateTime, formatInr } from '../../utils/format';
@@ -1310,7 +1310,6 @@ export function MyOrdersPage() {
     customerAccount?.id,
     customerAccount?.email
   );
-  const { data: products } = useProducts();
   const { addToCart } = useCart();
   const {
     language,
@@ -1329,6 +1328,7 @@ export function MyOrdersPage() {
   );
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   const customerOrders = useMemo(() => {
@@ -1370,18 +1370,33 @@ export function MyOrdersPage() {
     }
   }
 
-  function handleReorder(order: DemoOrder) {
-    for (const line of order.items) {
-      const matched = products.find((p) => p.id === line.productId);
-      if (matched && matched.stockCount > 0) {
-        addToCart(matched, {
-          quantity: line.quantity,
-          selectedVariants: line.selectedVariants,
-          personalizationDetails: line.personalizationDetails,
-        });
+  async function handleReorder(order: DemoOrder) {
+    if (reorderingOrderId) return;
+    setReorderingOrderId(order.id);
+    try {
+      const uniqueIds = Array.from(
+        new Set(order.items.map((line) => line.productId).filter(Boolean))
+      );
+      const fetched = await Promise.all(
+        uniqueIds.map((id) => services.catalog.getProductById(id).catch(() => null))
+      );
+      const byId = new Map(
+        fetched.filter((p): p is NonNullable<typeof p> => Boolean(p)).map((p) => [p.id, p])
+      );
+      for (const line of order.items) {
+        const matched = byId.get(line.productId);
+        if (matched && matched.stockCount > 0) {
+          addToCart(matched, {
+            quantity: line.quantity,
+            selectedVariants: line.selectedVariants,
+            personalizationDetails: line.personalizationDetails,
+          });
+        }
       }
+      navigate('/cart');
+    } finally {
+      setReorderingOrderId(null);
     }
-    navigate('/cart');
   }
 
   return (
@@ -1618,11 +1633,16 @@ export function MyOrdersPage() {
                             {statusLabel === 'Delivered' && (
                               <button
                                 type="button"
-                                onClick={() => handleReorder(order)}
-                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD2F2] bg-[#FAF6FF] px-3.5 text-xs font-bold text-[#6A11CB] hover:bg-[#F1E4FF]"
+                                disabled={reorderingOrderId === order.id}
+                                onClick={() => void handleReorder(order)}
+                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD2F2] bg-[#FAF6FF] px-3.5 text-xs font-bold text-[#6A11CB] hover:bg-[#F1E4FF] disabled:opacity-60"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
-                                <span>{t('reorder')}</span>
+                                <span>
+                                  {reorderingOrderId === order.id
+                                    ? t('loading')
+                                    : t('reorder')}
+                                </span>
                               </button>
                             )}
                             <Link

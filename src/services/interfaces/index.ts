@@ -70,8 +70,45 @@ export interface OrderPaymentUpdateResult {
   notificationSent: boolean;
 }
 
+export type AdminOrderFilterTabKey =
+  | 'All Orders'
+  | 'New Orders'
+  | 'Processing'
+  | 'Shipped'
+  | 'Delivery'
+  | 'Cancelled';
+
+export type AdminOrderDateRangeKey = 'ALL' | 'TODAY' | '7D' | '30D';
+export type AdminOrderPaymentFilterKey = 'ALL' | 'PAID' | 'UNPAID' | 'FAILED' | 'REFUNDED';
+
+export interface AdminOrderQueryParams {
+  page: number;
+  pageSize: number;
+  statusTab?: AdminOrderFilterTabKey;
+  dateRange?: AdminOrderDateRangeKey;
+  paymentFilter?: AdminOrderPaymentFilterKey;
+  searchQuery?: string;
+}
+
+export interface PaginatedOrdersResult {
+  items: DemoOrder[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  tabCounts: Record<AdminOrderFilterTabKey, number>;
+}
+
+export interface AdminOrderBadgeSummary {
+  pendingOrdersCount: number;
+  pendingAddressChangeCount: number;
+}
+
 export interface IOrderService {
   listOrders(): Promise<DemoOrder[]>;
+  listOrdersPaginated(params: AdminOrderQueryParams): Promise<PaginatedOrdersResult>;
+  getOrderById(orderId: string): Promise<DemoOrder | null>;
+  getAdminOrderBadgeSummary(): Promise<AdminOrderBadgeSummary>;
   getOrderByNumber(orderNumber: string): Promise<DemoOrder | null>;
   getOrdersByCustomerAccount(customerAccountId?: string, email?: string): Promise<DemoOrder[]>;
   getCustomerOrderNotifications(

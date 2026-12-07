@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -40,11 +40,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
-  useOrders,
-  useProductReviews,
+  useOrderReviews,
   useStoreSettings,
 } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
+import { storeEvents } from '../../storage/storeEvents';
+import { storeQueryCache } from '../../services/cache/storeQueryCache';
+import type { PaginatedOrdersResult } from '../../services/interfaces';
 import { formatDateTime, formatInr } from '../../utils/format';
 import {
   getStatusDisplayLabel,
@@ -574,32 +576,183 @@ function resolveTabFromQuery(statusParam: string | null): OrderFilterTab | null 
   return null;
 }
 
+const ADMIN_ORDERS_PAGE_SIZE = 20;
+
+const EMPTY_ADMIN_TAB_COUNTS: Record<OrderFilterTab, number> = {
+  'All Orders': 0,
+  'New Orders': 0,
+  Processing: 0,
+  Shipped: 0,
+  Delivery: 0,
+  Cancelled: 0,
+};
+
 export function AdminOrdersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { adminSession } = useAuth();
   const isAuthorizedAdmin = Boolean(adminSession);
-  const {
-    data: orders,
-    isLoading: ordersLoading,
-    error: ordersError,
-    refresh: refreshOrders,
-  } = useOrders();
   const { data: storeSettings } = useStoreSettings();
-  const { data: allReviews } = useProductReviews();
 
   const [activeTab, setActiveTab] = useState<OrderFilterTab>('All Orders');
   const [dateRange, setDateRange] = useState<DateRangeFilter>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilterOption>('ALL');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [visibleCount, setVisibleCount] = useState(20);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [lazySelectedOrder, setLazySelectedOrder] = useState<DemoOrder | null>(null);
   const [copiedOrderNumber, setCopiedOrderNumber] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<{ message: string; tone?: 'success' | 'error' } | null>(
     null
   );
+
+  // Server-side paginated orders state (warmly initialized from memory cache when available)
+  const initialCacheSnap = storeQueryCache.peek<PaginatedOrdersResult>(
+    'admin_orders_page:All Orders:ALL:ALL::1',
+    false
+  );
+  const [orders, setOrders] = useState<DemoOrder[]>(() => initialCacheSnap?.data.items ?? []);
+  const [tabCounts, setTabCounts] = useState<Record<OrderFilterTab, number>>(
+    () => initialCacheSnap?.data.tabCounts ?? EMPTY_ADMIN_TAB_COUNTS
+  );
+  const [totalMatchedCount, setTotalMatchedCount] = useState<number>(
+    () => initialCacheSnap?.data.totalCount ?? 0
+  );
+  const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(
+    () => initialCacheSnap?.data.hasMore ?? false
+  );
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [ordersLoading, setOrdersLoading] = useState<boolean>(() => !initialCacheSnap);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const pageFetchSeqRef = useRef(0);
+
+  // Debounce search input to avoid redundant server queries while typing
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchOrdersPage = useCallback(
+    async (pageToLoad: number, append: boolean, force: boolean) => {
+      const seq = ++pageFetchSeqRef.current;
+      const cacheKey = `admin_orders_page:${activeTab}:${dateRange}:${paymentFilter}:${debouncedSearch}:${pageToLoad}`;
+
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        const snap = !force
+          ? storeQueryCache.peek<PaginatedOrdersResult>(cacheKey, false)
+          : null;
+        if (snap) {
+          setOrders(snap.data.items);
+          setTabCounts(snap.data.tabCounts);
+          setTotalMatchedCount(snap.data.totalCount);
+          setHasMoreOrders(snap.data.hasMore);
+          setCurrentPage(snap.data.page);
+          setOrdersLoading(false);
+        } else {
+          setOrdersLoading(true);
+        }
+      }
+      setOrdersError(null);
+
+      try {
+        const result = await storeQueryCache.fetch<PaginatedOrdersResult>(
+          cacheKey,
+          () =>
+            services.orders.listOrdersPaginated({
+              page: pageToLoad,
+              pageSize: ADMIN_ORDERS_PAGE_SIZE,
+              statusTab: activeTab,
+              dateRange,
+              paymentFilter,
+              searchQuery: debouncedSearch,
+            }),
+          {
+            staleTimeMs: 15_000,
+            topics: ['orders'],
+            persist: false,
+            force,
+          }
+        );
+
+        if (seq !== pageFetchSeqRef.current) return;
+
+        setTabCounts(result.tabCounts);
+        setTotalMatchedCount(result.totalCount);
+        setHasMoreOrders(result.hasMore);
+        setCurrentPage(result.page);
+        if (append) {
+          setOrders((prev) => {
+            const seen = new Set(prev.map((o) => o.id));
+            const next = [...prev];
+            for (const item of result.items) {
+              if (!seen.has(item.id)) {
+                seen.add(item.id);
+                next.push(item);
+              }
+            }
+            return next;
+          });
+        } else {
+          setOrders(result.items);
+        }
+      } catch (err) {
+        if (seq === pageFetchSeqRef.current) {
+          setOrdersError(
+            err instanceof Error ? err.message : 'Unable to load orders.'
+          );
+        }
+      } finally {
+        if (seq === pageFetchSeqRef.current) {
+          setOrdersLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [activeTab, dateRange, paymentFilter, debouncedSearch]
+  );
+
+  const refreshOrders = useCallback(async () => {
+    await fetchOrdersPage(1, false, true);
+    if (selectedOrderId) {
+      const freshSelected = await services.orders.getOrderById(selectedOrderId);
+      if (freshSelected) {
+        setLazySelectedOrder(freshSelected);
+      }
+    }
+  }, [fetchOrdersPage, selectedOrderId]);
+
+  const loadMoreOrders = useCallback(async () => {
+    if (loadingMore || ordersLoading || !hasMoreOrders) return;
+    await fetchOrdersPage(currentPage + 1, true, false);
+  }, [currentPage, fetchOrdersPage, hasMoreOrders, loadingMore, ordersLoading]);
+
+  // Fetch page 1 whenever server filter changes
+  useEffect(() => {
+    if (!isAuthorizedAdmin) return;
+    void fetchOrdersPage(1, false, false);
+  }, [fetchOrdersPage, isAuthorizedAdmin]);
+
+  // Keep paginated list synced on order mutations / realtime updates
+  useEffect(() => {
+    if (!isAuthorizedAdmin) return;
+    return storeEvents.subscribe((topic) => {
+      if (topic === 'orders' || topic === 'all') {
+        void fetchOrdersPage(1, false, true);
+        if (selectedOrderId) {
+          void services.orders.getOrderById(selectedOrderId).then((fresh) => {
+            if (fresh) setLazySelectedOrder(fresh);
+          });
+        }
+      }
+    });
+  }, [fetchOrdersPage, isAuthorizedAdmin, selectedOrderId]);
 
   // Responsive layout matcher so only one DOM tree is mounted at a time (zero duplicate inputs)
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
@@ -626,9 +779,25 @@ export function AdminOrdersPage() {
     setSelectedOrderId(orderIdParam || null);
   }, [searchParams]);
 
+  // Lazily fetch a direct ?orderId=... target if it isn't in the currently loaded page
   useEffect(() => {
-    setVisibleCount(20);
-  }, [activeTab, dateRange, paymentFilter, searchQuery]);
+    if (!selectedOrderId || !isAuthorizedAdmin) {
+      setLazySelectedOrder(null);
+      return;
+    }
+    const foundInPage = orders.find((o) => o.id === selectedOrderId);
+    if (foundInPage) {
+      setLazySelectedOrder(null);
+      return;
+    }
+    let active = true;
+    void services.orders.getOrderById(selectedOrderId).then((fetched) => {
+      if (active) setLazySelectedOrder(fetched);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedOrderId, isAuthorizedAdmin, orders]);
 
   // Manual Order Status Update Form State (never auto-saves on selection)
   const [nextStatus, setNextStatus] = useState<CanonicalOrderStatus>('New Order');
@@ -670,16 +839,26 @@ export function AdminOrdersPage() {
   const [addressRejectNote, setAddressRejectNote] = useState('');
 
   const selectedOrder = useMemo(
-    () => orders.find((o) => o.id === selectedOrderId) ?? null,
-    [orders, selectedOrderId]
+    () =>
+      orders.find((o) => o.id === selectedOrderId) ??
+      (lazySelectedOrder && lazySelectedOrder.id === selectedOrderId
+        ? lazySelectedOrder
+        : null),
+    [orders, selectedOrderId, lazySelectedOrder]
+  );
+
+  // Lazy-load reviews ONLY for the currently opened order (0 review queries on orders list view)
+  const { data: orderScopedReviews } = useOrderReviews(
+    selectedOrder?.id,
+    Boolean(selectedOrder)
   );
 
   const selectedOrderReviews = useMemo(() => {
     if (!selectedOrder) return [];
-    return allReviews.filter(
+    return orderScopedReviews.filter(
       (r) => !r.isSampleData && r.orderId === selectedOrder.id
     );
-  }, [allReviews, selectedOrder]);
+  }, [orderScopedReviews, selectedOrder]);
 
   function resetDraftFromOrder(order: DemoOrder) {
     const canonical = normalizeOrderStatus(order.fulfillmentStatus);
@@ -705,36 +884,7 @@ export function AdminOrdersPage() {
     setConfirmAddressOpen(false);
   }, [selectedOrder?.id, selectedOrder?.updatedAt]);
 
-  const tabCounts = useMemo(() => {
-    const counts: Record<OrderFilterTab, number> = {
-      'All Orders': orders.length,
-      'New Orders': 0,
-      Processing: 0,
-      Shipped: 0,
-      Delivery: 0,
-      Cancelled: 0,
-    };
-    for (const order of orders) {
-      const canonical = normalizeOrderStatus(order.fulfillmentStatus);
-      if (canonical === 'New Order') {
-        counts['New Orders'] += 1;
-      } else if (canonical === 'Processing' || canonical === 'Packed') {
-        counts.Processing += 1;
-      } else if (
-        canonical === 'Shipped' ||
-        canonical === 'In Transit' ||
-        canonical === 'Out for Delivery'
-      ) {
-        counts.Shipped += 1;
-      } else if (canonical === 'Delivered') {
-        counts.Delivery += 1;
-      } else if (canonical === 'Cancelled') {
-        counts.Cancelled += 1;
-      }
-    }
-    return counts;
-  }, [orders]);
-
+  // Client-side guard on loaded page for exact payment-badge/product-name parity
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const qStripped = q.replace(/^#/, '');
@@ -761,6 +911,9 @@ export function AdminOrdersPage() {
       );
     });
   }, [orders, activeTab, dateRange, paymentFilter, searchQuery]);
+
+  const totalStoreOrdersCount = tabCounts['All Orders'] || totalMatchedCount;
+  const effectiveMatchedCount = Math.max(totalMatchedCount, filteredOrders.length);
 
   const filteredRevenueInr = useMemo(
     () =>
@@ -2565,7 +2718,7 @@ export function AdminOrdersPage() {
   // =========================================================================
   // ALL ORDERS LIST VIEW (PREMIUM GREEN & WHITE — MOBILE CARDS + DESKTOP TABLE)
   // =========================================================================
-  const displayedOrders = filteredOrders.slice(0, visibleCount);
+  const displayedOrders = filteredOrders;
 
   return (
     <div className="space-y-3 pb-6">
@@ -2895,9 +3048,9 @@ export function AdminOrdersPage() {
                   </strong>{' '}
                   of{' '}
                   <strong className="font-extrabold tabular-nums text-[#172B25]">
-                    {filteredOrders.length}
+                    {effectiveMatchedCount}
                   </strong>{' '}
-                  {filteredOrders.length === 1 ? 'order' : 'orders'}
+                  {effectiveMatchedCount === 1 ? 'order' : 'orders'}
                 </span>
                 {activeTab !== 'All Orders' && (
                   <>
@@ -2907,13 +3060,13 @@ export function AdminOrdersPage() {
                     <span className="font-bold text-[#087A55]">{activeTab}</span>
                   </>
                 )}
-                {filteredOrders.length !== orders.length && (
+                {effectiveMatchedCount !== totalStoreOrdersCount && (
                   <>
                     <span aria-hidden="true" className="text-[#C8D7D0]">
                       ·
                     </span>
                     <span className="text-[12px] text-[#71817A] tabular-nums">
-                      {orders.length} total in store
+                      {totalStoreOrdersCount} total in store
                     </span>
                   </>
                 )}
@@ -3272,14 +3425,25 @@ export function AdminOrdersPage() {
             })}
           </div>
 
-          {filteredOrders.length > visibleCount && (
+          {hasMoreOrders && (
             <div className="pt-2 text-center">
               <button
                 type="button"
-                onClick={() => setVisibleCount((prev) => prev + 20)}
-                className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE6E1] bg-white px-5 text-xs font-extrabold text-[#087A55] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0]"
+                disabled={loadingMore}
+                onClick={() => void loadMoreOrders()}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#DCE6E1] bg-white px-5 text-xs font-extrabold text-[#087A55] shadow-2xs transition-colors hover:border-[#087A55] hover:bg-[#E8F7F0] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Load More Orders ({filteredOrders.length - visibleCount} remaining)
+                {loadingMore ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>Loading more orders...</span>
+                  </>
+                ) : (
+                  <span>
+                    Load More Orders (
+                    {Math.max(1, effectiveMatchedCount - displayedOrders.length)} remaining)
+                  </span>
+                )}
               </button>
             </div>
           )}

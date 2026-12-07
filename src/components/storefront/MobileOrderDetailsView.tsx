@@ -25,7 +25,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { services } from '../../services/registry';
-import { storeEvents } from '../../storage/storeEvents';
 import type { DemoOrder, OrderFulfillmentStatus, StoreSettings } from '../../types';
 import { ProductImage } from '../ui/ProductImage';
 import {
@@ -256,24 +255,6 @@ export function MobileOrderDetailsView({
   useEffect(() => {
     setCurrentOrder(order);
   }, [order]);
-
-  // Keep order status synced automatically if updated in real time (e.g. Shipped -> Delivered)
-  useEffect(() => {
-    let active = true;
-    const unsubscribe = storeEvents.subscribe((topic) => {
-      if (topic !== 'all' && topic !== 'orders') return;
-      void services.orders.getOrderByNumber(order.orderNumber).then((fresh) => {
-        if (active && fresh) {
-          setCurrentOrder(fresh);
-          onOrderUpdated?.(fresh);
-        }
-      });
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [order.orderNumber, onOrderUpdated]);
 
   const stage = mapCanonicalToStage(currentOrder.fulfillmentStatus);
   const statusMeta = getStatusPillMeta(stage, t);

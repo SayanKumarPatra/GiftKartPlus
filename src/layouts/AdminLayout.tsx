@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useOrders, useProductReviews } from '../hooks/useStoreData';
+import { useAdminNavBadges } from '../hooks/useStoreData';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { AdminMobileBottomNav } from '../components/admin/AdminMobileBottomNav';
 import { AdminToast } from '../components/admin/AdminSharedUI';
@@ -218,8 +218,7 @@ export function AdminLayout() {
 
 function AdminLayoutShell() {
   const { adminSession, signOutAdmin } = useAuth();
-  const { data: orders } = useOrders();
-  const { data: reviews } = useProductReviews();
+  const { data: navBadges } = useAdminNavBadges(Boolean(adminSession));
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { goBack, exitAdminPanel, boundaryNotice, dismissBoundaryNotice } =
@@ -233,18 +232,9 @@ function AdminLayoutShell() {
   const firstName = adminSession?.displayName?.trim().split(' ')[0] || 'Admin';
   const pageMeta = getAdminPageMeta(pathname, search, firstName);
 
-  const pendingOrdersCount = orders.filter(
-    (o) =>
-      o.fulfillmentStatus === 'New Order' ||
-      o.fulfillmentStatus === 'New' ||
-      o.fulfillmentStatus === 'Demo Placed'
-  ).length;
-
-  const pendingAddressReqs = orders.filter(
-    (o) => o.shippingDetails?.addressChangeRequest?.status === 'PENDING'
-  ).length;
-
-  const realReviewsCount = reviews.filter((r) => !r.isSampleData).length;
+  const pendingOrdersCount = navBadges.pendingOrdersCount;
+  const pendingAddressReqs = navBadges.pendingAddressChangeCount;
+  const realReviewsCount = navBadges.realReviewsCount;
   const totalAlerts = pendingOrdersCount + pendingAddressReqs;
   const adminInitial = (adminSession?.displayName?.trim()?.[0] || 'A').toUpperCase();
   const adminDisplayName = adminSession?.displayName?.trim() || 'Admin';
@@ -488,7 +478,10 @@ function AdminLayoutShell() {
       </div>
 
       {/* Floating 5-Tab Bottom Navigation (Mobile Only) */}
-      <AdminMobileBottomNav onOpenMore={() => setDrawerOpen(true)} />
+      <AdminMobileBottomNav
+        onOpenMore={() => setDrawerOpen(true)}
+        pendingOrdersCount={pendingOrdersCount}
+      />
 
       {/* Mobile Slide-Over More Drawer */}
       {drawerOpen && (

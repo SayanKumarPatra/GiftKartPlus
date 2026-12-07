@@ -6,7 +6,6 @@ import {
   ShoppingBag,
   Star,
 } from 'lucide-react';
-import { useOrders } from '../../hooks/useStoreData';
 
 const MORE_SUBPATHS = [
   '/admin/more',
@@ -23,23 +22,17 @@ const MORE_SUBPATHS = [
 
 export function AdminMobileBottomNav({
   onOpenMore,
+  pendingOrdersCount = 0,
 }: {
   onOpenMore?: () => void;
+  pendingOrdersCount?: number;
 }) {
   const { pathname } = useLocation();
-  const { data: orders } = useOrders();
 
   // Never render bottom navigation on the Admin Login page
   if (pathname === '/admin/login') {
     return null;
   }
-
-  const pendingOrdersCount = orders.filter(
-    (o) =>
-      o.fulfillmentStatus === 'New Order' ||
-      o.fulfillmentStatus === 'New' ||
-      o.fulfillmentStatus === 'Demo Placed'
-  ).length;
 
   const isDashboardActive = pathname === '/admin' || pathname === '/admin/';
   const isOrdersActive = pathname.startsWith('/admin/orders');
