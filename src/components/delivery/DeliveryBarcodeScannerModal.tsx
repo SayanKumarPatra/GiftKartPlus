@@ -7,6 +7,7 @@ import {
   Keyboard,
   RefreshCw,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import type { DeliveryCopy } from '../../utils/deliveryI18n';
 import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
@@ -25,6 +26,15 @@ interface DeliveryBarcodeScannerModalProps {
   onFallbackManual: () => void;
 }
 
+interface ZoomCapabilityState {
+  supported: boolean;
+  min: number;
+  max: number;
+  step: number;
+  current: number;
+  presets: number[];
+}
+
 const SCANNER_ELEMENT_ID = 'giftkart-delivery-barcode-reader';
 
 const SUPPORTED_FORMATS: Html5QrcodeSupportedFormats[] = [
@@ -36,6 +46,15 @@ const SUPPORTED_FORMATS: Html5QrcodeSupportedFormats[] = [
   Html5QrcodeSupportedFormats.UPC_A,
   Html5QrcodeSupportedFormats.ITF,
 ];
+
+const INITIAL_ZOOM_STATE: ZoomCapabilityState = {
+  supported: false,
+  min: 1,
+  max: 1,
+  step: 0.1,
+  current: 1,
+  presets: [],
+};
 
 function classifyCameraError(err: unknown, copy: DeliveryCopy): string {
   const msg = String(
@@ -69,9 +88,32 @@ function classifyCameraError(err: unknown, copy: DeliveryCopy): string {
   return copy.cameraGenericError;
 }
 
+function buildZoomPresets(min: number, max: number): number[] {
+  const candidates = [1, 1.5, 2, 2.5, 3];
+  const valid: number[] = [];
+  for (const val of candidates) {
+    if (val >= min - 0.01 && val <= max + 0.01) {
+      const clamped = Number(Math.min(max, Math.max(min, val)).toFixed(1));
+      if (!valid.includes(clamped)) {
+        valid.push(clamped);
+      }
+    }
+  }
+  if (valid.length < 2 && max > min) {
+    const mid = Number(((min + max) / 2).toFixed(1));
+    return Array.from(
+      new Set([Number(min.toFixed(1)), mid, Number(Math.min(max, 3).toFixed(1))])
+    );
+  }
+  return valid.slice(0, 4);
+}
+
 /**
- * Compact Bottom-Sheet Barcode & QR Scanner with flat horizontal scan window,
- * real Flashlight (Torch) toggle, Close button, and Manual Order ID fallback.
+ * Compact Bottom-Sheet Barcode & QR Scanner:
+ * - High-resolution autofocus optimized for comfortable medium-distance scanning
+ * - Hardware Camera Zoom presets (when supported) + real Flashlight toggle
+ * - Single clean white corner frame (zero double-frame artifacts)
+ * - Smooth top-to-bottom Purple scanning line animation that stops on successful scan
  */
 export function DeliveryBarcodeScannerModal({
   open,
@@ -82,11 +124,14 @@ export function DeliveryBarcodeScannerModal({
   onFallbackManual,
 }: DeliveryBarcodeScannerModalProps) {
   const [starting, setStarting] = useState(false);
+  const [scanSucceeded, setScanSucceeded] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [torchBusy, setTorchBusy] = useState(false);
+  const [zoomState, setZoomState] = useState<ZoomCapabilityState>(INITIAL_ZOOM_STATE);
+  const [zoomBusy, setZoomBusy] = useState(false);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const decodedOnceRef = useRef(false);
@@ -109,10 +154,12 @@ export function DeliveryBarcodeScannerModal({
     if (!open) return;
 
     decodedOnceRef.current = false;
+    setScanSucceeded(false);
     setCameraError(null);
     setStarting(true);
     setTorchSupported(false);
     setTorchOn(false);
+    setZoomState(INITIAL_ZOOM_STATE);
 
     let active = true;
     let instance: Html5Qrcode | null = null;
@@ -142,20 +189,74 @@ export function DeliveryBarcodeScannerModal({
       }
     }
 
-    function detectTorchSupport(target: Html5Qrcode) {
+    async function configureCameraCapabilities(target: Html5Qrcode) {
+      // 1. Enable continuous autofocus for crisp medium-distance barcode readability
       try {
+        const rawCaps = target.getRunningTrackCapabilities() as {
+          focusMode?: string[];
+          torch?: boolean;
+          zoom?: { min?: number; max?: number; step?: number };
+        } | null;
+
+        if (
+          rawCaps &&
+          Array.isArray(rawCaps.focusMode) &&
+          rawCaps.focusMode.includes('continuous')
+        ) {
+          await target.applyVideoConstraints({
+            advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+          });
+        }
+
+        // 2. Detect Flashlight (Torch) capability
         const caps = target.getRunningTrackCameraCapabilities();
         const torchFeat = caps?.torchFeature?.();
-        if (torchFeat && typeof torchFeat.isSupported === 'function' && torchFeat.isSupported()) {
-          setTorchSupported(true);
-          return;
+        if (
+          (torchFeat && typeof torchFeat.isSupported === 'function' && torchFeat.isSupported()) ||
+          Boolean(rawCaps?.torch)
+        ) {
+          if (active && mountedRef.current) setTorchSupported(true);
         }
-        const rawCaps = target.getRunningTrackCapabilities() as { torch?: boolean } | null;
-        if (rawCaps && Boolean(rawCaps.torch)) {
-          setTorchSupported(true);
+
+        // 3. Detect Hardware Camera Zoom capability
+        const zoomFeat = caps?.zoomFeature?.();
+        if (zoomFeat && typeof zoomFeat.isSupported === 'function' && zoomFeat.isSupported()) {
+          const min = Number(zoomFeat.min()) || 1;
+          const max = Number(zoomFeat.max()) || 1;
+          const step = Number(zoomFeat.step()) || 0.1;
+          const current = Number(zoomFeat.value()) || min;
+          if (max > min + 0.15 && active && mountedRef.current) {
+            setZoomState({
+              supported: true,
+              min,
+              max,
+              step,
+              current: Number(current.toFixed(1)),
+              presets: buildZoomPresets(min, max),
+            });
+          }
+        } else if (
+          rawCaps?.zoom &&
+          typeof rawCaps.zoom.min === 'number' &&
+          typeof rawCaps.zoom.max === 'number' &&
+          rawCaps.zoom.max > rawCaps.zoom.min + 0.15
+        ) {
+          const min = rawCaps.zoom.min;
+          const max = rawCaps.zoom.max;
+          const step = rawCaps.zoom.step || 0.1;
+          if (active && mountedRef.current) {
+            setZoomState({
+              supported: true,
+              min,
+              max,
+              step,
+              current: Number(Math.max(min, 1).toFixed(1)),
+              presets: buildZoomPresets(min, max),
+            });
+          }
         }
       } catch {
-        setTorchSupported(false);
+        // Unsupported camera capabilities are non-fatal
       }
     }
 
@@ -185,16 +286,21 @@ export function DeliveryBarcodeScannerModal({
       });
       scannerRef.current = instance;
 
-      // Flat horizontal scan box optimized for linear Code 128 barcodes & QR codes
+      // Optimized for crisp medium-distance Code 128 linear barcodes & QR codes
       const scanConfig = {
-        fps: 12,
+        fps: 15,
         qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-          const width = Math.max(210, Math.min(340, Math.floor(viewfinderWidth * 0.88)));
-          const height = Math.max(92, Math.min(130, Math.floor(viewfinderHeight * 0.62)));
+          const width = Math.max(220, Math.min(350, Math.floor(viewfinderWidth * 0.88)));
+          const height = Math.max(100, Math.min(136, Math.floor(viewfinderHeight * 0.68)));
           return { width, height };
         },
         aspectRatio: 1.777,
         disableFlip: false,
+        videoConstraints: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920, min: 1280 },
+          height: { ideal: 1080, min: 720 },
+        },
       };
 
       const handleSuccess = (decodedText: string) => {
@@ -204,6 +310,7 @@ export function DeliveryBarcodeScannerModal({
         // Validate immediately so POS confirmation beep or error tone fires with zero latency
         const parsed = extractOrderReferenceFromScan(decodedText);
         if (parsed.ok) {
+          if (mountedRef.current) setScanSucceeded(true);
           playScanSuccessBeep({
             enabled: soundEnabledRef.current,
             scanKey: parsed.orderNumber,
@@ -243,7 +350,7 @@ export function DeliveryBarcodeScannerModal({
         );
         if (active && mountedRef.current) {
           setStarting(false);
-          detectTorchSupport(instance);
+          void configureCameraCapabilities(instance);
         } else {
           await stopSafe(instance);
         }
@@ -264,13 +371,18 @@ export function DeliveryBarcodeScannerModal({
               cameras[0];
             await instance.start(
               preferred.id,
-              scanConfig,
+              {
+                fps: 15,
+                qrbox: scanConfig.qrbox,
+                aspectRatio: scanConfig.aspectRatio,
+                disableFlip: false,
+              },
               handleSuccess,
               handleFrameError
             );
             if (active && mountedRef.current) {
               setStarting(false);
-              detectTorchSupport(instance);
+              void configureCameraCapabilities(instance);
               return;
             }
           }
@@ -299,6 +411,7 @@ export function DeliveryBarcodeScannerModal({
   async function handleToggleFlashlight() {
     const target = scannerRef.current;
     if (!target || !target.isScanning || !torchSupported || torchBusy) return;
+    unlockScannerAudio();
     const nextState = !torchOn;
     setTorchBusy(true);
     try {
@@ -321,7 +434,37 @@ export function DeliveryBarcodeScannerModal({
     }
   }
 
+  async function handleSelectZoom(targetZoom: number) {
+    const target = scannerRef.current;
+    if (!target || !target.isScanning || !zoomState.supported || zoomBusy) return;
+    const clamped = Math.min(zoomState.max, Math.max(zoomState.min, targetZoom));
+    setZoomBusy(true);
+    try {
+      const caps = target.getRunningTrackCameraCapabilities();
+      const zoomFeat = caps?.zoomFeature?.();
+      if (zoomFeat?.isSupported()) {
+        await zoomFeat.apply(clamped);
+      } else {
+        await target.applyVideoConstraints({
+          advanced: [{ zoom: clamped } as MediaTrackConstraintSet],
+        });
+      }
+      if (mountedRef.current) {
+        setZoomState((prev) => ({
+          ...prev,
+          current: Number(clamped.toFixed(1)),
+        }));
+      }
+    } catch {
+      // Ignore unsupported zoom transition cleanly
+    } finally {
+      if (mountedRef.current) setZoomBusy(false);
+    }
+  }
+
   if (!open) return null;
+
+  const frameBorderColor = scanSucceeded ? 'border-[#10B981]' : 'border-white';
 
   return (
     <div
@@ -426,22 +569,38 @@ export function DeliveryBarcodeScannerModal({
               </div>
             </div>
           ) : (
-            <div className="relative h-[196px] w-full overflow-hidden rounded-2xl bg-[#130A21] sm:h-[212px]">
-              {/* Live camera stream */}
+            <div className="relative h-[204px] w-full overflow-hidden rounded-2xl bg-[#130A21] sm:h-[220px]">
+              {/* Live camera stream — hide html5-qrcode's built-in white corner frame so ONLY one clean frame appears */}
               <div
                 id={SCANNER_ELEMENT_ID}
-                className="h-full w-full [&_#qr-shaded-region]:!border-black/45 [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
+                className="h-full w-full [&_#qr-shaded-region]:!border-black/40 [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
               />
 
-              {/* Crisp Flat Horizontal Barcode Guide Frame */}
+              {/* Single Clean White Scanner Frame + Smooth Up-and-Down Purple Scanning Line */}
               {!starting && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
-                  <div className="relative h-[108px] w-full max-w-[320px]">
-                    <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-lg border-t-[3px] border-l-[3px] border-white" />
-                    <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-lg border-t-[3px] border-r-[3px] border-white" />
-                    <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-lg border-b-[3px] border-l-[3px] border-white" />
-                    <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-lg border-r-[3px] border-b-[3px] border-white" />
-                    <span className="absolute inset-x-3 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#FF4D8D]/85" />
+                  <div className="relative h-[118px] w-full max-w-[324px] overflow-hidden rounded-xl">
+                    {/* Single Crisp 4-Corner Frame */}
+                    <span
+                      className={`absolute top-0 left-0 h-5 w-5 rounded-tl-lg border-t-[3px] border-l-[3px] transition-colors duration-150 ${frameBorderColor}`}
+                    />
+                    <span
+                      className={`absolute top-0 right-0 h-5 w-5 rounded-tr-lg border-t-[3px] border-r-[3px] transition-colors duration-150 ${frameBorderColor}`}
+                    />
+                    <span
+                      className={`absolute bottom-0 left-0 h-5 w-5 rounded-bl-lg border-b-[3px] border-l-[3px] transition-colors duration-150 ${frameBorderColor}`}
+                    />
+                    <span
+                      className={`absolute right-0 bottom-0 h-5 w-5 rounded-br-lg border-r-[3px] border-b-[3px] transition-colors duration-150 ${frameBorderColor}`}
+                    />
+
+                    {/* Smooth Up-and-Down Purple Scanning Line (stops immediately upon valid scan) */}
+                    {!scanSucceeded && (
+                      <span
+                        aria-hidden="true"
+                        className="gk-delivery-scan-line absolute inset-x-2.5 top-0 h-[2.5px] rounded-full bg-gradient-to-r from-[#A855F7]/20 via-[#9C1B86] to-[#A855F7]/20 shadow-[0_0_8px_rgba(156,27,134,0.85)]"
+                      />
+                    )}
                   </div>
                 </div>
               )}
@@ -459,9 +618,41 @@ export function DeliveryBarcodeScannerModal({
 
           {!cameraError && (
             <div className="mt-3 space-y-2.5">
+              {/* Compact Hardware Camera Zoom Presets (shown when camera supports zoom) */}
+              {zoomState.supported && zoomState.presets.length >= 2 && !starting && (
+                <div className="flex items-center justify-center gap-1.5">
+                  <ZoomIn className="h-3.5 w-3.5 text-[#7A5B9B]" aria-hidden="true" />
+                  <div
+                    role="group"
+                    aria-label={copy.zoomLabel}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#EAE0F6] bg-[#FAF7FD] p-1"
+                  >
+                    {zoomState.presets.map((level) => {
+                      const isActive = Math.abs(zoomState.current - level) < 0.15;
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          disabled={zoomBusy}
+                          onClick={() => void handleSelectZoom(level)}
+                          className={`min-w-[42px] cursor-pointer rounded-lg px-2 py-1 text-[11px] font-extrabold transition-colors ${
+                            isActive
+                              ? 'bg-[#9C1B86] text-white'
+                              : 'text-[#5C4A78] hover:bg-[#EFE5FA]'
+                          }`}
+                        >
+                          {level}x
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <p className="text-center text-[11.5px] font-semibold text-[#6B5F7D]">
                 {copy.scannerGuide}
               </p>
+
               <button
                 type="button"
                 onClick={onFallbackManual}

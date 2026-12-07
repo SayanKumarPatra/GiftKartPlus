@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../../config/appConfig';
 import { DeliveryBarcodeScannerModal } from '../../components/delivery/DeliveryBarcodeScannerModal';
+import { MobileOrderSuccessLottie } from '../../components/storefront/MobileOrderSuccessLottie';
 import { extractOrderReferenceFromScan } from '../../utils/orderBarcode';
 import {
   loadDeliveryScanSoundEnabled,
@@ -40,6 +41,11 @@ import {
   saveDeliveryScanSoundEnabled,
   unlockScannerAudio,
 } from '../../utils/deliveryScannerSound';
+import {
+  playMobileOrderSuccessSound,
+  preloadMobileOrderSuccessAssets,
+  primeMobileOrderSuccessSound,
+} from '../../utils/orderSuccessSound';
 import {
   DELIVERY_COPY,
   loadDeliveryLanguage,
@@ -240,6 +246,13 @@ export function DeliveryPortalPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Preload reused main-site Green Checkmark Lottie JSON & Confirmation MP3 before delivery completion
+  useEffect(() => {
+    if (view === 'delivery_confirm' || view === 'payment_confirm') {
+      preloadMobileOrderSuccessAssets({ ignoreViewportCheck: true });
+    }
+  }, [view]);
 
   // Close overflow menu on outside click
   useEffect(() => {
@@ -538,6 +551,11 @@ export function DeliveryPortalPage() {
       }
     }
 
+    // Unlock mobile/PWA audio synchronously during the user click gesture before async API call
+    if (scanSoundEnabled) {
+      primeMobileOrderSuccessSound({ ignoreViewportCheck: true });
+    }
+
     setCompleting(true);
     setCompleteError(null);
     try {
@@ -558,6 +576,11 @@ export function DeliveryPortalPage() {
       });
       setCompletedResult(result);
       setView('completed');
+      if (scanSoundEnabled) {
+        void playMobileOrderSuccessSound(`delivery:${result.orderNumber}`, {
+          ignoreViewportCheck: true,
+        });
+      }
     } catch (err) {
       if (err instanceof DeliveryPortalError && err.code === 'UNAUTHORIZED') {
         handleLockPortal();
@@ -750,7 +773,7 @@ export function DeliveryPortalPage() {
   };
 
   // =========================================================================
-  // PAGE 7: SETTINGS PAGE (LANGUAGE SELECTION & PORTAL ACCESS)
+  // PAGE 7: SETTINGS PAGE (COMPACT, CLEAN & ESSENTIAL-ONLY)
   // =========================================================================
   if (view === 'settings') {
     return (
@@ -761,42 +784,30 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[460px] px-4 py-6 sm:py-8">
-          <div className="space-y-4">
-            <div>
-              <h1 className="text-[22px] font-extrabold tracking-tight text-[#24133D]">
-                {copy.settingsTitle}
-              </h1>
-              <p className="mt-1 text-[13px] font-medium text-[#6B5F7D]">
-                {copy.settingsSubtitle}
-              </p>
-            </div>
+        <main className="mx-auto w-full max-w-[440px] px-4 py-4 sm:py-6">
+          <h1 className="mb-3 text-lg font-extrabold tracking-tight text-[#24133D]">
+            {copy.settingsTitle}
+          </h1>
 
-            {/* Language Selector Card */}
-            <section className="rounded-2xl border border-[#EAE0F6] bg-white p-4">
-              <div className="flex items-center gap-2 text-[#4A148C]">
-                <Globe className="h-4.5 w-4.5 shrink-0 text-[#9C1B86]" />
-                <h2 className="text-sm font-extrabold text-[#24133D]">
+          {/* Single Compact Grouped Settings Card */}
+          <div className="divide-y divide-[#F0E9F7] overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white">
+            {/* Row 1: Language Selection (English Default / বাংলা Tiro Bangla) */}
+            <div className="p-3.5">
+              <div className="mb-2.5 flex items-center gap-2">
+                <Globe className="h-4 w-4 shrink-0 text-[#9C1B86]" />
+                <span className="text-[13px] font-extrabold text-[#24133D]">
                   {copy.languageSectionTitle}
-                </h2>
+                </span>
               </div>
-              <p className="mt-1 text-xs font-medium leading-relaxed text-[#6B5F7D]">
-                {copy.languageSectionDesc}
-              </p>
-
-              <div className="mt-3.5 space-y-2.5" role="radiogroup" aria-label={copy.languageSectionTitle}>
+              <div
+                role="radiogroup"
+                aria-label={copy.languageSectionTitle}
+                className="grid grid-cols-2 gap-2"
+              >
                 {(
                   [
-                    {
-                      code: 'en' as const,
-                      title: copy.englishLabel,
-                      sub: copy.englishSub,
-                    },
-                    {
-                      code: 'bn' as const,
-                      title: copy.bengaliLabel,
-                      sub: copy.bengaliSub,
-                    },
+                    { code: 'en' as const, label: copy.englishLabel },
+                    { code: 'bn' as const, label: copy.bengaliLabel },
                   ] as const
                 ).map((opt) => {
                   const selected = language === opt.code;
@@ -807,163 +818,101 @@ export function DeliveryPortalPage() {
                       role="radio"
                       aria-checked={selected}
                       onClick={() => handleLanguageChange(opt.code)}
-                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                      className={`flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-extrabold transition-colors ${
+                        opt.code === 'bn' ? 'font-tiro-bangla' : ''
+                      } ${
                         selected
-                          ? 'border-[#9C1B86] bg-[#FDF2FA]'
-                          : 'border-[#E5DCF2] bg-white hover:border-[#C9AEE6]'
+                          ? 'border-[#9C1B86] bg-[#9C1B86] text-white'
+                          : 'border-[#E2D6F0] bg-[#FAF7FD] text-[#3D255B] hover:border-[#C5A4E6]'
                       }`}
                     >
-                      <div>
-                        <p
-                          className={`text-sm font-extrabold text-[#24133D] ${
-                            opt.code === 'bn' ? 'font-tiro-bangla' : ''
-                          }`}
-                        >
-                          {opt.title}
-                        </p>
-                        <p
-                          className={`mt-0.5 text-[11.5px] font-medium text-[#6B5F7D] ${
-                            opt.code === 'bn' ? 'font-tiro-bangla' : ''
-                          }`}
-                        >
-                          {opt.sub}
-                        </p>
-                      </div>
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                          selected
-                            ? 'border-[#9C1B86] bg-[#9C1B86] text-white'
-                            : 'border-[#C4B5D9] bg-white'
-                        }`}
-                      >
-                        {selected && <Check className="h-3 w-3 stroke-[3]" />}
-                      </span>
+                      {selected && <Check className="h-3.5 w-3.5 stroke-[2.8]" />}
+                      <span>{opt.label}</span>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F7F3FB] px-3 py-2 text-[11.5px] font-medium text-[#5C4A78]">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9C1B86]" />
-                <span>{copy.languageSavedNote}</span>
-              </div>
-            </section>
-
-            {/* Barcode Scanner POS Sound Card (ON/OFF Toggle + Instant Preview) */}
-            <section className="rounded-2xl border border-[#EAE0F6] bg-white p-4">
-              <div className="flex items-start gap-2.5">
+            {/* Row 2: Sound ON/OFF Switch */}
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {scanSoundEnabled ? (
-                  <Volume2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#9C1B86]" />
+                  <Volume2 className="h-4 w-4 shrink-0 text-[#9C1B86]" />
                 ) : (
-                  <VolumeX className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#8E7EA8]" />
+                  <VolumeX className="h-4 w-4 shrink-0 text-[#8E7EA8]" />
                 )}
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-extrabold text-[#24133D]">
-                    {copy.scannerSoundSectionTitle}
-                  </h2>
-                  <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#6B5F7D]">
-                    {copy.scannerSoundSectionDesc}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 flex items-center justify-between gap-3 rounded-xl border border-[#E5DCF2] bg-[#FAF7FD] px-3.5 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-[#24133D]">
+                  <p className="truncate text-[13px] font-extrabold text-[#24133D]">
                     {copy.scannerSoundToggleLabel}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] font-medium text-[#6B5F7D]">
+                  <p className="text-[11px] font-medium text-[#6B5F7D]">
                     {scanSoundEnabled
                       ? copy.scannerSoundEnabledSub
                       : copy.scannerSoundDisabledSub}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={scanSoundEnabled}
-                  aria-label={copy.scannerSoundToggleLabel}
-                  onClick={() => handleScanSoundToggle(!scanSoundEnabled)}
-                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                    scanSoundEnabled ? 'bg-[#9C1B86]' : 'bg-[#D3C6E4]'
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={scanSoundEnabled}
+                aria-label={copy.scannerSoundToggleLabel}
+                onClick={() => handleScanSoundToggle(!scanSoundEnabled)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  scanSoundEnabled ? 'bg-[#9C1B86]' : 'bg-[#D3C6E4]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                    scanSoundEnabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
                   }`}
-                >
-                  <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                      scanSoundEnabled ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
+                />
+              </button>
+            </div>
 
-              {scanSoundEnabled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    unlockScannerAudio();
-                    playScanSuccessBeep({ enabled: true, force: true });
-                  }}
-                  className={`${SECONDARY_BTN} mt-3 h-10 w-full text-xs`}
-                >
-                  <Volume2 className="h-4 w-4" />
-                  <span>{copy.scannerSoundTestCta}</span>
-                </button>
-              )}
-            </section>
-
-            {/* Delivery Partner Access Status Card (Future-ready multi-partner architecture) */}
-            <section className="rounded-2xl border border-[#EAE0F6] bg-white p-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4.5 w-4.5 shrink-0 text-[#9C1B86]" />
-                <h2 className="text-sm font-extrabold text-[#24133D]">
-                  {copy.accessSectionTitle}
-                </h2>
-              </div>
-
-              <dl className="mt-3 divide-y divide-[#F3ECFA] text-xs">
-                <div className="flex items-center justify-between py-2 first:pt-0">
-                  <dt className="font-medium text-[#6B5F7D]">{copy.partnerRoleLabel}</dt>
-                  <dd className="font-bold text-[#24133D]">{copy.partnerRoleValue}</dd>
+            {/* Row 3: Account & Security Status */}
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#9C1B86]" />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-extrabold text-[#24133D]">
+                    {copy.accessSectionTitle}
+                  </p>
+                  <p className="truncate text-[11px] font-medium text-[#6B5F7D]">
+                    {copy.partnerRoleValue}
+                  </p>
                 </div>
-                <div className="flex items-center justify-between py-2 last:pb-0">
-                  <dt className="font-medium text-[#6B5F7D]">{copy.sessionStatusLabel}</dt>
-                  <dd
-                    className={`font-extrabold ${
-                      session ? 'text-[#087A55]' : 'text-[#9C1B86]'
-                    }`}
-                  >
-                    {session ? copy.sessionActiveValue : copy.sessionLockedValue}
-                  </dd>
-                </div>
-              </dl>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  session
+                    ? 'bg-[#E8F7F0] text-[#087A55]'
+                    : 'bg-[#F5EAFB] text-[#9C1B86]'
+                }`}
+              >
+                {session ? copy.sessionActiveValue : copy.sessionLockedValue}
+              </span>
+            </div>
+          </div>
 
-              {session && (
-                <button
-                  type="button"
-                  onClick={handleLockPortal}
-                  className={`${SECONDARY_BTN} mt-3.5 h-11 w-full text-xs`}
-                >
-                  <Lock className="h-4 w-4" />
-                  <span>{copy.lockPortal}</span>
-                </button>
-              )}
-            </section>
-
+          {session && (
             <button
               type="button"
-              onClick={closeSettingsPage}
-              className={`${PRIMARY_BTN} h-12 w-full text-sm`}
+              onClick={handleLockPortal}
+              className={`${SECONDARY_BTN} mt-3 h-11 w-full text-xs`}
             >
-              <span>{copy.doneBackCta}</span>
+              <Lock className="h-4 w-4" />
+              <span>{copy.lockPortal}</span>
             </button>
-          </div>
+          )}
         </main>
       </div>
     );
   }
 
   // =========================================================================
-  // COMPLETED RECEIPT (After Delivery & Payment Confirmation)
+  // COMPLETED RECEIPT (REUSES MAIN WEBSITE GREEN CHECKMARK LOTTIE & SOUND)
   // =========================================================================
   if (session && activeOrder && completedResult && view === 'completed') {
     return (
@@ -974,16 +923,19 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[460px] px-4 py-6 sm:py-8">
+        <main className="mx-auto w-full max-w-[460px] px-4 py-5 sm:py-8">
           <div className="overflow-hidden rounded-2xl border border-[#CBE4D8] bg-white">
-            <div className="bg-[#087A55] px-5 py-6 text-center text-white">
-              <div className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-full bg-white/20">
-                <CheckCircle2 className="h-7 w-7 text-white" />
-              </div>
-              <h1 className="text-xl font-extrabold tracking-tight">
+            <div className="flex flex-col items-center border-b border-[#E3F3EA] bg-[#F4FBF7] px-5 pt-5 pb-5 text-center">
+              <MobileOrderSuccessLottie
+                orderKey={completedResult.orderNumber}
+                label={copy.completedTitle}
+                showOnAllViewports
+                sizeClassName="-my-4 h-[118px] w-[118px]"
+              />
+              <h1 className="mt-2 text-xl font-extrabold tracking-tight text-[#087A55]">
                 {copy.completedTitle}
               </h1>
-              <p className="mt-1 text-xs font-medium text-white/90">
+              <p className="mt-1 text-xs font-medium text-[#4A655C]">
                 {copy.completedSubtitle}
               </p>
             </div>

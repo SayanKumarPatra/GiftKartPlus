@@ -86,6 +86,7 @@ export interface DeliveryCopy {
   flashlightOff: string;
   flashlightUnavailable: string;
   closeScanner: string;
+  zoomLabel: string;
   retryCamera: string;
   enterManually: string;
   cameraDeniedError: string;
@@ -249,6 +250,7 @@ const EN_COPY: DeliveryCopy = {
   flashlightOff: 'Flash Off',
   flashlightUnavailable: 'Flash unavailable on this camera',
   closeScanner: 'Close scanner',
+  zoomLabel: 'Camera zoom',
   retryCamera: 'Retry Camera',
   enterManually: 'Enter Order ID Manually',
   cameraDeniedError:
@@ -349,29 +351,26 @@ const EN_COPY: DeliveryCopy = {
   backToOrderSearch: 'Back to Order Search',
 
   settingsTitle: 'Settings',
-  settingsSubtitle: 'Customize your Delivery Portal language and access',
-  languageSectionTitle: 'Portal Language',
-  languageSectionDesc:
-    'Switch instantly between English and Bengali across every screen without reloading.',
+  settingsSubtitle: 'Language, sound & security',
+  languageSectionTitle: 'Language',
+  languageSectionDesc: 'Switch between English and Bengali',
   englishLabel: 'English',
-  englishSub: 'Default portal language',
+  englishSub: 'Default',
   bengaliLabel: 'বাংলা',
-  bengaliSub: 'সম্পূর্ণ ডেলিভারি পোর্টাল বাংলায় দেখুন',
-  languageSavedNote:
-    'Your language preference is saved permanently on this device across refreshes and logins.',
-  scannerSoundSectionTitle: 'Scanner Sound',
-  scannerSoundSectionDesc:
-    'Play a quick POS confirmation beep when a barcode or QR code scans successfully.',
-  scannerSoundToggleLabel: 'Barcode Scan Beep',
-  scannerSoundEnabledSub: 'On — Plays POS confirmation beep & invalid scan alert',
-  scannerSoundDisabledSub: 'Off — Scanner stays silent',
-  scannerSoundTestCta: 'Test Beep',
-  accessSectionTitle: 'Delivery Partner Access',
-  partnerRoleLabel: 'Access Role',
-  partnerRoleValue: 'Authorized Delivery Partner',
-  sessionStatusLabel: 'Session Status',
-  sessionActiveValue: 'Signed In (Verified)',
-  sessionLockedValue: 'Locked (PIN Required)',
+  bengaliSub: 'Bengali',
+  languageSavedNote: 'Saved automatically',
+  scannerSoundSectionTitle: 'Sound',
+  scannerSoundSectionDesc: 'Scan & delivery confirmation sound',
+  scannerSoundToggleLabel: 'Scan & Delivery Sound',
+  scannerSoundEnabledSub: 'On',
+  scannerSoundDisabledSub: 'Off',
+  scannerSoundTestCta: 'Test Sound',
+  accessSectionTitle: 'Account & Security',
+  partnerRoleLabel: 'Access',
+  partnerRoleValue: 'Delivery Partner',
+  sessionStatusLabel: 'Status',
+  sessionActiveValue: 'Active',
+  sessionLockedValue: 'PIN Required',
   doneBackCta: 'Done',
 };
 
@@ -427,6 +426,7 @@ const BN_COPY: DeliveryCopy = {
   flashlightOff: 'ফ্ল্যাশ বন্ধ',
   flashlightUnavailable: 'এই ক্যামেরায় ফ্ল্যাশলাইট সাপোর্ট নেই',
   closeScanner: 'স্ক্যানার বন্ধ করুন',
+  zoomLabel: 'ক্যামেরা জুম',
   retryCamera: 'আবার চেষ্টা',
   enterManually: 'ম্যানুয়াল অর্ডার আইডি লিখুন',
   cameraDeniedError:
@@ -527,29 +527,26 @@ const BN_COPY: DeliveryCopy = {
   backToOrderSearch: 'অর্ডার খুঁজুন পেজে ফিরুন',
 
   settingsTitle: 'সেটিংস',
-  settingsSubtitle: 'ডেলিভারি পোর্টালের ভাষা ও অ্যাক্সেস পরিচালনা করুন',
-  languageSectionTitle: 'পোর্টালের ভাষা (Language)',
-  languageSectionDesc:
-    'পেজ রিলোড ছাড়াই সম্পূর্ণ ডেলিভারি পোর্টাল তাৎক্ষণিকভাবে English বা বাংলায় পরিবর্তন করুন।',
+  settingsSubtitle: 'ভাষা, সাউন্ড ও নিরাপত্তা',
+  languageSectionTitle: 'ভাষা',
+  languageSectionDesc: 'English বা বাংলা নির্বাচন করুন',
   englishLabel: 'English',
-  englishSub: 'ডিফল্ট পোর্টাল ভাষা',
+  englishSub: 'ডিফল্ট',
   bengaliLabel: 'বাংলা',
-  bengaliSub: 'সম্পূর্ণ ডেলিভারি পোর্টাল বাংলায় ব্যবহার করুন',
-  languageSavedNote:
-    'আপনার নির্বাচিত ভাষা এই ডিভাইসে স্থায়ীভাবে সংরক্ষিত থাকবে—রিফ্রেশ বা পুনরায় লগইনেও বদলাবে না।',
-  scannerSoundSectionTitle: 'স্ক্যানার সাউন্ড',
-  scannerSoundSectionDesc:
-    'বারকোড বা কিউআর কোড সফলভাবে স্ক্যান হলে শপিং মলের POS স্ক্যানারের মতো ছোট "টিং" সাউন্ড বাজবে।',
-  scannerSoundToggleLabel: 'বারকোড স্ক্যান সাউন্ড',
-  scannerSoundEnabledSub: 'চালু — সফল স্ক্যানে "টিং" সাউন্ড ও ভুল স্ক্যানে আলাদা অ্যালার্ট বাজবে',
-  scannerSoundDisabledSub: 'বন্ধ — স্ক্যানার নীরব থাকবে',
+  bengaliSub: 'বাংলা',
+  languageSavedNote: 'স্বয়ংক্রিয়ভাবে সংরক্ষিত',
+  scannerSoundSectionTitle: 'সাউন্ড',
+  scannerSoundSectionDesc: 'স্ক্যান ও ডেলিভারি কনফার্মেশন সাউন্ড',
+  scannerSoundToggleLabel: 'স্ক্যান ও ডেলিভারি সাউন্ড',
+  scannerSoundEnabledSub: 'চালু',
+  scannerSoundDisabledSub: 'বন্ধ',
   scannerSoundTestCta: 'সাউন্ড টেস্ট',
-  accessSectionTitle: 'ডেলিভারি পার্টনার অ্যাক্সেস',
-  partnerRoleLabel: 'অ্যাক্সেস রোল',
-  partnerRoleValue: 'অনুমোদিত ডেলিভারি পার্টনার',
-  sessionStatusLabel: 'সেশন স্ট্যাটাস',
-  sessionActiveValue: 'লগইন সক্রিয় (যাচাইকৃত)',
-  sessionLockedValue: 'লক করা (পিন প্রয়োজন)',
+  accessSectionTitle: 'অ্যাকাউন্ট ও নিরাপত্তা',
+  partnerRoleLabel: 'অ্যাক্সেস',
+  partnerRoleValue: 'ডেলিভারি পার্টনার',
+  sessionStatusLabel: 'স্ট্যাটাস',
+  sessionActiveValue: 'সক্রিয়',
+  sessionLockedValue: 'পিন প্রয়োজন',
   doneBackCta: 'সম্পন্ন',
 };
 

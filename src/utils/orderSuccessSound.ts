@@ -223,8 +223,10 @@ function markPlayedForOrder(orderNumber: string): void {
  * Preloads both the Lottie JSON and MP3 sound while the user is on Mobile Checkout
  * so there is zero buffering delay once the order succeeds.
  */
-export function preloadMobileOrderSuccessAssets(): void {
-  if (!isMobileViewport()) return;
+export function preloadMobileOrderSuccessAssets(options?: {
+  ignoreViewportCheck?: boolean;
+}): void {
+  if (!options?.ignoreViewportCheck && !isMobileViewport()) return;
   void loadMobileOrderSuccessLottieData();
   void fetchMp3Bytes();
   const audio = getOrCreateFallbackAudio();
@@ -242,8 +244,10 @@ export function preloadMobileOrderSuccessAssets(): void {
  * 1-sample silent Web Audio buffer so async order creation never loses playback permission.
  * Produces zero audible sound if the order fails.
  */
-export function primeMobileOrderSuccessSound(): void {
-  if (!isMobileViewport()) return;
+export function primeMobileOrderSuccessSound(options?: {
+  ignoreViewportCheck?: boolean;
+}): void {
+  if (!options?.ignoreViewportCheck && !isMobileViewport()) return;
 
   // Ensure Lottie JSON and MP3 bytes are fetched
   void loadMobileOrderSuccessLottieData();
@@ -284,8 +288,11 @@ export function primeMobileOrderSuccessSound(): void {
 /**
  * Plays the user-provided MP3 sound strictly once when a mobile order succeeds.
  */
-export async function playMobileOrderSuccessSound(orderNumber: string): Promise<boolean> {
-  if (!orderNumber || !isMobileViewport()) return false;
+export async function playMobileOrderSuccessSound(
+  orderNumber: string,
+  options?: { ignoreViewportCheck?: boolean }
+): Promise<boolean> {
+  if (!orderNumber || (!options?.ignoreViewportCheck && !isMobileViewport())) return false;
   if (hasPlayedForOrder(orderNumber)) return false;
 
   // Claim slot immediately to prevent concurrent double playback

@@ -841,6 +841,24 @@ html[lang="bn"] .tabular-nums {
   will-change: transform;
 }
 
+/* Delivery Barcode Scanner: Smooth Up-and-Down Purple Laser Sweep */
+@keyframes gk-delivery-scan-sweep {
+  0% {
+    transform: translate3d(0, 8px, 0);
+  }
+  50% {
+    transform: translate3d(0, 106px, 0);
+  }
+  100% {
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+.gk-delivery-scan-line {
+  animation: gk-delivery-scan-sweep 1.85s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

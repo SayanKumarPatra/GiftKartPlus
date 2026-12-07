@@ -9,15 +9,19 @@ import {
 interface MobileOrderSuccessLottieProps {
   orderKey: string;
   label: string;
+  showOnAllViewports?: boolean;
+  sizeClassName?: string;
 }
 
 /**
- * Compact, smooth 60fps vector Lottie animation player for Mobile Order Confirmation.
- * Initializes synchronously when preloaded on Checkout and explicitly starts playback from frame 0.
+ * Compact, smooth 60fps vector Lottie animation player for Order & Delivery Confirmation.
+ * Initializes synchronously when preloaded and explicitly starts playback from frame 0.
  */
 export function MobileOrderSuccessLottie({
   orderKey,
   label,
+  showOnAllViewports = false,
+  sizeClassName,
 }: MobileOrderSuccessLottieProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
@@ -81,12 +85,14 @@ export function MobileOrderSuccessLottie({
     };
   }, [orderKey]);
 
+  const visibilityClass = showOnAllViewports ? '' : 'lg:hidden';
+
   if (failed) {
     return (
       <div
         role="img"
         aria-label={label}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#22B51E] ring-[7px] ring-[#EAF8E8] lg:hidden"
+        className={`flex h-14 w-14 items-center justify-center rounded-full bg-[#22B51E] ring-[7px] ring-[#EAF8E8] ${visibilityClass}`}
       >
         <Check className="h-7 w-7 text-white stroke-[3.4]" aria-hidden="true" />
       </div>
@@ -97,7 +103,9 @@ export function MobileOrderSuccessLottie({
     <div
       role="img"
       aria-label={label}
-      className="relative -my-7 flex h-[144px] w-[144px] items-center justify-center overflow-visible lg:hidden"
+      className={`relative flex items-center justify-center overflow-visible ${
+        sizeClassName || '-my-7 h-[144px] w-[144px]'
+      } ${visibilityClass}`}
     >
       <div
         ref={containerRef}
