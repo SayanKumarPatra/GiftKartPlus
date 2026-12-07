@@ -21,6 +21,7 @@ import {
   AdminToggleSwitch,
   readImageFileAsDataUrl,
 } from '../../components/admin/AdminSharedUI';
+import { TempStep5CategoryMigrationTest } from '../../components/admin/TempStep5CategoryMigrationTest';
 
 export function AdminCategoriesPage() {
   const { data: categories } = useCategories(true);
@@ -295,6 +296,8 @@ export function AdminCategoriesPage() {
         tone={toast?.tone}
         onClose={() => setToast(null)}
       />
+
+      <TempStep5CategoryMigrationTest />
 
       <div className="flex items-center justify-between gap-2 px-0.5">
         <p className="text-[12px] font-bold text-[#4A5C56]">
