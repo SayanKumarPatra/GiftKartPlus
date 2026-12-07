@@ -1,5 +1,5 @@
 const EMPTY_ORDERS_ILLUSTRATION_SRC =
-  '/assets/aistudio/No_Orders_True_Transparent_7f5249ad.png';
+  '/assets/aistudio/No_Orders_True_Transparent_7f5249ad.webp';
 
 /**
  * Clean, responsive My Orders Empty State shared across Mobile and Desktop.
@@ -15,6 +15,9 @@ export function EmptyOrdersView() {
         <img
           src={EMPTY_ORDERS_ILLUSTRATION_SRC}
           alt="No orders yet illustration"
+          width={1199}
+          height={834}
+          decoding="async"
           referrerPolicy="no-referrer"
           className="h-auto w-full select-none object-contain"
         />

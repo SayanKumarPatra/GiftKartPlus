@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 const EMPTY_WISHLIST_ILLUSTRATION_SRC =
-  '/assets/aistudio/ChatGPT_Image_Dec_4__2026__07_22_50_PM_941d0660.png';
+  '/assets/aistudio/ChatGPT_Image_Dec_4__2026__07_22_50_PM_941d0660.webp';
 
 /**
  * Clean, responsive Wishlist Empty State shared across Mobile and Desktop.
@@ -18,6 +18,9 @@ export function EmptyWishlistView() {
         <img
           src={EMPTY_WISHLIST_ILLUSTRATION_SRC}
           alt="My Wishlist empty state illustration"
+          width={1086}
+          height={564}
+          decoding="async"
           referrerPolicy="no-referrer"
           className="h-auto w-full select-none object-contain"
         />

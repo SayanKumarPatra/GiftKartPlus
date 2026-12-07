@@ -883,6 +883,8 @@ export function AdminProductsPage() {
                   <img
                     src={imgUrl}
                     alt={`Product photo ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full max-h-full max-w-full object-contain object-center"
                   />
 

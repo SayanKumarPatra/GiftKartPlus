@@ -7,7 +7,7 @@ interface EmptyCartViewProps {
 }
 
 const EMPTY_CART_ILLUSTRATION_SRC =
-  '/assets/aistudio/Shopping_Cart_Stroll_with_Cat_bb6fb74d.png';
+  '/assets/aistudio/Shopping_Cart_Stroll_with_Cat_bb6fb74d.webp';
 
 /**
  * Clean, responsive Empty Cart state shared across Mobile Cart, Desktop Cart,
@@ -34,6 +34,9 @@ export function EmptyCartView({
         <img
           src={EMPTY_CART_ILLUSTRATION_SRC}
           alt="Empty shopping cart illustration"
+          width={1187}
+          height={1326}
+          decoding="async"
           referrerPolicy="no-referrer"
           className="h-full w-full select-none object-contain"
         />

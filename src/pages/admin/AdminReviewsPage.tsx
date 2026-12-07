@@ -573,6 +573,8 @@ export function AdminReviewsPage() {
                                 <img
                                   src={thumb}
                                   alt={review.productName}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-full w-full object-contain"
                                 />
                               ) : (
@@ -645,6 +647,8 @@ export function AdminReviewsPage() {
                                     <img
                                       src={url}
                                       alt={`Review attachment ${idx + 1}`}
+                                      loading="lazy"
+                                      decoding="async"
                                       className="h-full w-full object-cover transition-transform group-hover:scale-105"
                                     />
                                     {overflow && (
@@ -804,6 +808,8 @@ export function AdminReviewsPage() {
                           <img
                             src={thumb}
                             alt={review.productName}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -888,6 +894,8 @@ export function AdminReviewsPage() {
                           <img
                             src={url}
                             alt={`Review photo ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover transition-transform group-hover:scale-105"
                           />
                         </button>

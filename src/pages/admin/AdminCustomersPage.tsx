@@ -674,6 +674,8 @@ export function AdminCustomersPage() {
                                       <img
                                         src={firstItem.imageSnapshot}
                                         alt={firstItem.productNameSnapshot}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="h-full w-full object-contain"
                                       />
                                     ) : (
@@ -800,6 +802,8 @@ export function AdminCustomersPage() {
                             <img
                               src={thumb}
                               alt={rev.productName}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-contain"
                             />
                           ) : (
@@ -925,6 +929,8 @@ export function AdminCustomersPage() {
                               <img
                                 src={thumb}
                                 alt={rev.productName}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-contain"
                               />
                             ) : (

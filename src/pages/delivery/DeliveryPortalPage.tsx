@@ -88,7 +88,7 @@ type DeliveryView =
 
 type PaymentChoice = 'CASH' | 'UPI';
 
-const DELIVERY_SCOOTER_IMAGE = '/assets/giftkart-delivery-scooter.png';
+const DELIVERY_SCOOTER_IMAGE = '/assets/giftkart-delivery-scooter.webp';
 
 /** Unified GiftKart Delivery Portal Button Styles (matching Button Design Reference) */
 const PRIMARY_BTN =
@@ -1901,6 +1901,8 @@ export function DeliveryPortalPage() {
               <img
                 src={DELIVERY_SCOOTER_IMAGE}
                 alt="GiftKart Delivery Scooter"
+                width={678}
+                height={487}
                 decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"

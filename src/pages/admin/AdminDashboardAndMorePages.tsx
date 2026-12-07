@@ -450,6 +450,8 @@ export function AdminDashboardPage() {
                             <img
                               src={img}
                               alt={rev.productName}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-contain"
                             />
                           ) : (
@@ -786,6 +788,8 @@ export function AdminDashboardPage() {
                           <img
                             src={img}
                             alt={rev.productName}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-contain"
                           />
                         ) : (

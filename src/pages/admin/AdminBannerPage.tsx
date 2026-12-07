@@ -739,6 +739,8 @@ export function AdminBannerPage() {
                       <img
                         src={slide.imageUrl}
                         alt={label}
+                        loading="lazy"
+                        decoding="async"
                         className="h-11 w-18 shrink-0 rounded-xl border border-[#E1EAE5] bg-[#F5F8F7] object-cover"
                       />
                       <div className="min-w-0">

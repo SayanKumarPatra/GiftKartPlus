@@ -1858,6 +1858,8 @@ export function AdminOrdersPage() {
                     <img
                       src={item.imageSnapshot}
                       alt={item.productNameSnapshot}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-contain object-center"
                     />
                   ) : (
@@ -2077,6 +2079,8 @@ export function AdminOrdersPage() {
                         <img
                           src={productThumb}
                           alt={rev.productName}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-contain"
                         />
                       </div>
@@ -2148,6 +2152,8 @@ export function AdminOrdersPage() {
                           <img
                             src={photo}
                             alt={`Customer upload ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         </button>
@@ -3189,6 +3195,8 @@ export function AdminOrdersPage() {
                                 <img
                                   src={firstItem!.imageSnapshot}
                                   alt={firstItem?.productNameSnapshot || 'Product'}
+                                  loading="lazy"
+                                  decoding="async"
                                   referrerPolicy="no-referrer"
                                   onError={() =>
                                     setFailedImages((prev) => ({
@@ -3331,6 +3339,8 @@ export function AdminOrdersPage() {
                         <img
                           src={firstItem!.imageSnapshot}
                           alt={firstItem?.productNameSnapshot || 'Product'}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           onError={() =>
                             setFailedImages((prev) => ({
