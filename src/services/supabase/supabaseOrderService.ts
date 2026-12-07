@@ -269,24 +269,75 @@ export class SupabaseOrderService implements IOrderService {
     }
 
     try {
-      const [pendingOrdersRes, pendingAddrRes] = await Promise.all([
+      const [pendingOrdersRes, addrRowsRes] = await Promise.all([
         client
           .from('orders')
           .select('id', { count: 'exact', head: true })
           .is('deleted_at', null)
-          .in('fulfillment_status', ['New Order', 'New', 'Demo Placed']),
+          .in('fulfillment_status', ['New Order', 'New', 'Demo Placed', 'Confirmed']),
         client
           .from('customer_addresses')
-          .select('id', { count: 'exact', head: true })
+          .select('id, updated_at, created_at')
           .eq('label', ORDER_ADDRESS_CHANGE_ROW_LABEL),
       ]);
 
-      return {
-        pendingOrdersCount:
-          typeof pendingOrdersRes.count === 'number' ? pendingOrdersRes.count : 0,
-        pendingAddressChangeCount:
-          typeof pendingAddrRes.count === 'number' ? pendingAddrRes.count : 0,
-      };
+      const pendingOrdersCount =
+        typeof pendingOrdersRes.count === 'number' ? pendingOrdersRes.count : 0;
+
+      // Accurately exclude already-resolved requests and soft-deleted orders
+      const addrRows = (addrRowsRes.data ?? []) as {
+        id?: string;
+        updated_at?: string;
+        created_at?: string;
+      }[];
+
+      let pendingAddressChangeCount = 0;
+      if (addrRows.length > 0) {
+        const orderIdToReqMs = new Map<string, number>();
+        for (const row of addrRows) {
+          const id = String(row.id ?? '');
+          if (!id.startsWith(ORDER_ADDRESS_CHANGE_ROW_PREFIX)) continue;
+          const orderId = id.slice(ORDER_ADDRESS_CHANGE_ROW_PREFIX.length);
+          const reqMs = Date.parse(String(row.updated_at || row.created_at || ''));
+          orderIdToReqMs.set(orderId, Number.isNaN(reqMs) ? Date.now() : reqMs);
+        }
+
+        const candidateOrderIds = Array.from(orderIdToReqMs.keys());
+        if (candidateOrderIds.length > 0) {
+          const { data: orderRows } = await client
+            .from('orders')
+            .select('id, shipping_details, fulfillment_status')
+            .is('deleted_at', null)
+            .in('id', candidateOrderIds);
+
+          for (const oRow of (orderRows ?? []) as {
+            id?: string;
+            shipping_details?: OrderShippingDetails | null;
+            fulfillment_status?: string;
+          }[]) {
+            const oid = String(oRow.id ?? '');
+            const canonical = normalizeOrderStatus(oRow.fulfillment_status);
+            if (
+              canonical === 'Delivered' ||
+              canonical === 'Cancelled' ||
+              canonical === 'Returned' ||
+              canonical === 'Delivery Failed'
+            ) {
+              continue;
+            }
+            const reqMs = orderIdToReqMs.get(oid) ?? 0;
+            const existingReq = oRow.shipping_details?.addressChangeRequest;
+            const resolvedMs = existingReq?.resolvedAt
+              ? Date.parse(existingReq.resolvedAt)
+              : 0;
+            if (!existingReq?.resolvedAt || Number.isNaN(resolvedMs) || reqMs > resolvedMs) {
+              pendingAddressChangeCount += 1;
+            }
+          }
+        }
+      }
+
+      return { pendingOrdersCount, pendingAddressChangeCount };
     } catch {
       return { pendingOrdersCount: 0, pendingAddressChangeCount: 0 };
     }
@@ -325,13 +376,13 @@ export class SupabaseOrderService implements IOrderService {
     const getStatusListForTab = (tab: AdminOrderFilterTabKey): string[] | null => {
       switch (tab) {
         case 'New Orders':
-          return ['New Order', 'New', 'Demo Placed'];
+          return ['New Order', 'New', 'Demo Placed', 'Confirmed'];
         case 'Processing':
-          return ['Processing', 'Packed'];
+          return ['Processing', 'Preparing', 'Packed'];
         case 'Shipped':
-          return ['Shipped', 'In Transit', 'Out for Delivery'];
+          return ['Shipped', 'Shipped / Dispatched', 'In Transit', 'Out for Delivery'];
         case 'Delivery':
-          return ['Delivered'];
+          return ['Delivered', 'Completed'];
         case 'Cancelled':
           return ['Cancelled'];
         default:
@@ -355,7 +406,16 @@ export class SupabaseOrderService implements IOrderService {
     ): string[] | null => {
       switch (pf) {
         case 'PAID':
-          return ['PAID', 'Paid', 'COLLECTED', 'CONFIRMED', 'COMPLETED'];
+          return [
+            'PAID',
+            'Paid',
+            'SUCCESS',
+            'Payment Collected',
+            'PAYMENT_COLLECTED',
+            'COLLECTED',
+            'CONFIRMED',
+            'COMPLETED',
+          ];
         case 'FAILED':
           return ['FAILED', 'Failed'];
         case 'REFUNDED':
@@ -425,15 +485,37 @@ export class SupabaseOrderService implements IOrderService {
     if (rawSearch) {
       const safeTerm = rawSearch.replace(/^#/, '').replace(/[,()%*]/g, '').trim();
       if (safeTerm) {
-        query = query.or(
-          [
-            `order_number.ilike.%${safeTerm}%`,
-            `customer_email.ilike.%${safeTerm}%`,
-            `customer_details->>fullName.ilike.%${safeTerm}%`,
-            `customer_details->>phone.ilike.%${safeTerm}%`,
-            `shipping_details->>trackingId.ilike.%${safeTerm}%`,
-          ].join(',')
-        );
+        // Also match orders by product name snapshot via indexed order_items lookup
+        let matchedItemOrderIds: string[] = [];
+        try {
+          const { data: itemRows } = await client
+            .from('order_items')
+            .select('order_id')
+            .ilike('product_name_snapshot', `%${safeTerm}%`)
+            .limit(100);
+          matchedItemOrderIds = Array.from(
+            new Set(
+              ((itemRows ?? []) as { order_id?: string }[])
+                .map((r) => String(r.order_id ?? '').trim())
+                .filter((id) => id && !/[,()]/.test(id))
+            )
+          );
+        } catch {
+          matchedItemOrderIds = [];
+        }
+
+        const orConditions = [
+          `order_number.ilike.%${safeTerm}%`,
+          `customer_email.ilike.%${safeTerm}%`,
+          `customer_details->>fullName.ilike.%${safeTerm}%`,
+          `customer_details->>phone.ilike.%${safeTerm}%`,
+          `shipping_details->>trackingId.ilike.%${safeTerm}%`,
+          `receipt->>receiptNumber.ilike.%${safeTerm}%`,
+        ];
+        if (matchedItemOrderIds.length > 0) {
+          orConditions.push(`id.in.(${matchedItemOrderIds.join(',')})`);
+        }
+        query = query.or(orConditions.join(','));
       }
     }
 

@@ -1,5 +1,6 @@
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { apiRequest } from '../storage/serverSync';
+import { storeEvents } from '../storage/storeEvents';
 
 export interface DeliveryPortalStatus {
   enabled: boolean;
@@ -414,6 +415,7 @@ export async function completeDeliveryOrder(
         String(res.code || 'COMPLETE_ERROR')
       );
     }
+    storeEvents.emit('orders');
     return {
       orderNumber: String(res.orderNumber || input.orderNumber),
       fulfillmentStatus: String(res.fulfillmentStatus || 'Delivered'),
@@ -443,6 +445,7 @@ export async function completeDeliveryOrder(
       String(payload.code || (response.status === 401 ? 'UNAUTHORIZED' : 'COMPLETE_ERROR'))
     );
   }
+  storeEvents.emit('orders');
   return {
     orderNumber: String(payload.orderNumber || input.orderNumber),
     fulfillmentStatus: String(payload.fulfillmentStatus || 'Delivered'),

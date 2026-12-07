@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
   useProductReviews,
   useStoreSettings,
 } from '../../hooks/useStoreData';
+import { useHistoryOverlay } from '../../hooks/useHistoryOverlay';
 import type {
   DemoOrder,
   OrderFulfillmentStatus,
@@ -185,6 +186,10 @@ export function MobileOrdersPage() {
 
   const previewParam = searchParams.get('view');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const closeSelectedOrder = useCallback(() => {
+    setSelectedOrderId(null);
+  }, []);
+  useHistoryOverlay(Boolean(selectedOrderId), closeSelectedOrder, 'mobile-order-detail');
 
   const isEmptyPreview = previewParam === 'empty';
 

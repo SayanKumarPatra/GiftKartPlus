@@ -326,7 +326,7 @@ export function useOrderByNumber(orderNumber?: string): AsyncState<DemoOrder | n
     ORDER_TOPICS,
     {
       cacheKey,
-      staleTimeMs: 30_000,
+      staleTimeMs: 8_000,
       persist: false,
       enabled: Boolean(normalized),
     }

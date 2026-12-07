@@ -624,10 +624,15 @@ export function AdminOrdersPage() {
     () => initialCacheSnap?.data.hasMore ?? false
   );
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const currentPageRef = useRef<number>(1);
   const [ordersLoading, setOrdersLoading] = useState<boolean>(() => !initialCacheSnap);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const pageFetchSeqRef = useRef(0);
+
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
 
   // Debounce search input to avoid redundant server queries while typing
   useEffect(() => {
@@ -638,9 +643,22 @@ export function AdminOrdersPage() {
   }, [searchQuery]);
 
   const fetchOrdersPage = useCallback(
-    async (pageToLoad: number, append: boolean, force: boolean) => {
+    async (
+      pageToLoad: number,
+      append: boolean,
+      force: boolean,
+      preserveLoadedCount = false
+    ) => {
       const seq = ++pageFetchSeqRef.current;
-      const cacheKey = `admin_orders_page:${activeTab}:${dateRange}:${paymentFilter}:${debouncedSearch}:${pageToLoad}`;
+      const expandedPages = preserveLoadedCount ? Math.max(1, currentPageRef.current) : 1;
+      const effectivePageSize =
+        !append && preserveLoadedCount && expandedPages > 1
+          ? Math.min(100, expandedPages * ADMIN_ORDERS_PAGE_SIZE)
+          : ADMIN_ORDERS_PAGE_SIZE;
+      const cacheKey =
+        effectivePageSize === ADMIN_ORDERS_PAGE_SIZE
+          ? `admin_orders_page:${activeTab}:${dateRange}:${paymentFilter}:${debouncedSearch}:${pageToLoad}`
+          : `admin_orders_page:${activeTab}:${dateRange}:${paymentFilter}:${debouncedSearch}:${pageToLoad}:${effectivePageSize}`;
 
       if (append) {
         setLoadingMore(true);
@@ -655,7 +673,7 @@ export function AdminOrdersPage() {
           setHasMoreOrders(snap.data.hasMore);
           setCurrentPage(snap.data.page);
           setOrdersLoading(false);
-        } else {
+        } else if (!preserveLoadedCount) {
           setOrdersLoading(true);
         }
       }
@@ -667,7 +685,7 @@ export function AdminOrdersPage() {
           () =>
             services.orders.listOrdersPaginated({
               page: pageToLoad,
-              pageSize: ADMIN_ORDERS_PAGE_SIZE,
+              pageSize: effectivePageSize,
               statusTab: activeTab,
               dateRange,
               paymentFilter,
@@ -685,9 +703,9 @@ export function AdminOrdersPage() {
 
         setTabCounts(result.tabCounts);
         setTotalMatchedCount(result.totalCount);
-        setHasMoreOrders(result.hasMore);
-        setCurrentPage(result.page);
         if (append) {
+          setHasMoreOrders(result.hasMore);
+          setCurrentPage(result.page);
           setOrders((prev) => {
             const seen = new Set(prev.map((o) => o.id));
             const next = [...prev];
@@ -701,6 +719,17 @@ export function AdminOrdersPage() {
           });
         } else {
           setOrders(result.items);
+          if (effectivePageSize > ADMIN_ORDERS_PAGE_SIZE) {
+            const loadedPages = Math.max(
+              1,
+              Math.ceil(result.items.length / ADMIN_ORDERS_PAGE_SIZE)
+            );
+            setCurrentPage(loadedPages);
+            setHasMoreOrders(result.items.length < result.totalCount);
+          } else {
+            setCurrentPage(result.page);
+            setHasMoreOrders(result.hasMore);
+          }
         }
       } catch (err) {
         if (seq === pageFetchSeqRef.current) {
@@ -719,7 +748,7 @@ export function AdminOrdersPage() {
   );
 
   const refreshOrders = useCallback(async () => {
-    await fetchOrdersPage(1, false, true);
+    await fetchOrdersPage(1, false, true, true);
     if (selectedOrderId) {
       const freshSelected = await services.orders.getOrderById(selectedOrderId);
       if (freshSelected) {
@@ -736,15 +765,16 @@ export function AdminOrdersPage() {
   // Fetch page 1 whenever server filter changes
   useEffect(() => {
     if (!isAuthorizedAdmin) return;
-    void fetchOrdersPage(1, false, false);
+    currentPageRef.current = 1;
+    void fetchOrdersPage(1, false, false, false);
   }, [fetchOrdersPage, isAuthorizedAdmin]);
 
-  // Keep paginated list synced on order mutations / realtime updates
+  // Keep paginated list synced on order mutations / realtime updates without collapsing Load More
   useEffect(() => {
     if (!isAuthorizedAdmin) return;
     return storeEvents.subscribe((topic) => {
       if (topic === 'orders' || topic === 'all') {
-        void fetchOrdersPage(1, false, true);
+        void fetchOrdersPage(1, false, true, true);
         if (selectedOrderId) {
           void services.orders.getOrderById(selectedOrderId).then((fresh) => {
             if (fresh) setLazySelectedOrder(fresh);

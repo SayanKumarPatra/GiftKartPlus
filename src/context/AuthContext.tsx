@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { services } from '../services/registry';
+import { storeQueryCache } from '../services/cache/storeQueryCache';
 import { storeEvents } from '../storage/storeEvents';
 import type {
   AdminDemoSession,
@@ -106,6 +107,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const inFlightHydrateRef = useRef<Promise<void> | null>(null);
   const lastHydratedAtRef = useRef(0);
   const passcodeCheckedRef = useRef(isSupabaseConfigured());
+  const prevCustomerIdRef = useRef<string | null>(null);
+  const prevAdminIdRef = useRef<string | null>(null);
 
   const hydrate = useCallback(async (options?: { force?: boolean }) => {
     const force = Boolean(options?.force);
@@ -136,15 +139,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         lastHydratedAtRef.current = Date.now();
 
+        let identityChanged = false;
         if (custResult.status === 'fulfilled') {
+          const nextCustId = custResult.value?.id ?? null;
+          if (nextCustId !== prevCustomerIdRef.current) {
+            if (prevCustomerIdRef.current !== null && !nextCustId) {
+              storeQueryCache.clearPrivateTopics();
+            } else if (nextCustId !== null) {
+              identityChanged = true;
+            }
+            prevCustomerIdRef.current = nextCustId;
+          }
           setCustomerAccount((prev) =>
             isSameCustomerAccount(prev, custResult.value) ? prev : custResult.value
           );
         }
         if (adminResult.status === 'fulfilled') {
+          const nextAdminId = adminResult.value?.id ?? null;
+          if (nextAdminId !== prevAdminIdRef.current) {
+            if (prevAdminIdRef.current !== null && !nextAdminId) {
+              storeQueryCache.clearPrivateTopics();
+            } else if (nextAdminId !== null) {
+              identityChanged = true;
+            }
+            prevAdminIdRef.current = nextAdminId;
+          }
           setAdminSession((prev) =>
             isSameAdminSession(prev, adminResult.value) ? prev : adminResult.value
           );
+        }
+        if (identityChanged) {
+          storeEvents.emit('orders');
+          storeEvents.emit('community');
         }
         if (shouldCheckPasscode && configuredResult.status === 'fulfilled') {
           passcodeCheckedRef.current = true;
@@ -194,9 +220,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (event === 'SIGNED_OUT') {
             hydrateSeqRef.current += 1;
             lastHydratedAtRef.current = Date.now();
+            prevCustomerIdRef.current = null;
+            prevAdminIdRef.current = null;
+            storeQueryCache.clearPrivateTopics();
             setCustomerAccount(null);
             setAdminSession(null);
             setIsAuthReady(true);
+            storeEvents.emit('orders');
             return;
           }
 
@@ -209,6 +239,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (!session) {
               hydrateSeqRef.current += 1;
               lastHydratedAtRef.current = Date.now();
+              if (prevCustomerIdRef.current !== null || prevAdminIdRef.current !== null) {
+                prevCustomerIdRef.current = null;
+                prevAdminIdRef.current = null;
+                storeQueryCache.clearPrivateTopics();
+              }
               setCustomerAccount(null);
               setAdminSession(null);
               setIsAuthReady(true);
@@ -278,8 +313,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (result.account) {
       hydrateSeqRef.current += 1;
       lastHydratedAtRef.current = Date.now();
+      prevCustomerIdRef.current = result.account.id;
       setCustomerAccount(result.account);
       setIsAuthReady(true);
+      storeEvents.emit('orders');
     }
     return result;
   }, []);
@@ -288,8 +325,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const account = await services.customerAuth.signInWithPassword(input);
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
+    prevCustomerIdRef.current = account.id;
     setCustomerAccount(account);
     setIsAuthReady(true);
+    storeEvents.emit('orders');
     return account;
   }, []);
 
@@ -310,6 +349,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const fresh = await services.customerAuth.refreshCurrentAccount();
     if (seq === hydrateSeqRef.current) {
       lastHydratedAtRef.current = Date.now();
+      prevCustomerIdRef.current = fresh?.id ?? null;
       setCustomerAccount((prev) => (isSameCustomerAccount(prev, fresh) ? prev : fresh));
       setIsAuthReady(true);
     }
@@ -331,7 +371,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const account = await services.customerAuth.signInDemo(input);
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
+    prevCustomerIdRef.current = account.id;
     setCustomerAccount(account);
+    storeEvents.emit('orders');
     return account;
   }, []);
 
@@ -339,7 +381,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await services.customerAuth.signOut();
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
+    prevCustomerIdRef.current = null;
+    storeQueryCache.clearPrivateTopics();
     setCustomerAccount(null);
+    storeEvents.emit('orders');
   }, []);
 
   const setupAdminPasscode = useCallback(
@@ -348,8 +393,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hydrateSeqRef.current += 1;
       lastHydratedAtRef.current = Date.now();
       passcodeCheckedRef.current = true;
+      prevAdminIdRef.current = session.id;
       setAdminSession(session);
       setIsAdminPasscodeConfigured(true);
+      storeEvents.emit('orders');
       return session;
     },
     []
@@ -359,7 +406,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const session = await services.adminAuth.signIn(input);
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
+    prevAdminIdRef.current = session.id;
     setAdminSession(session);
+    storeEvents.emit('orders');
     return session;
   }, []);
 
@@ -382,7 +431,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await services.adminAuth.signOut();
     hydrateSeqRef.current += 1;
     lastHydratedAtRef.current = Date.now();
+    prevAdminIdRef.current = null;
+    storeQueryCache.clearPrivateTopics();
     setAdminSession(null);
+    storeEvents.emit('orders');
   }, []);
 
   const contextValue = useMemo<AuthContextValue>(

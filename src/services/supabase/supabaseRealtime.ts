@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
 import { storeEvents, type StoreEventTopic } from '../../storage/storeEvents';
+import { storeQueryCache } from '../cache/storeQueryCache';
 
 export type RealtimeScope =
   | 'none'
@@ -90,8 +91,20 @@ export function setSupabaseRealtimeScope(nextScope: RealtimeScope): void {
     return;
   }
 
+  const prevScope = activeScope;
   teardownChannel();
   activeScope = nextScope;
+
+  // If entering an order/admin scope from a scope that wasn't listening to orders,
+  // silently mark order entries stale (keeps cached data visible in 0ms while forcing 1 fresh background sync).
+  const prevWatchedOrders = prevScope === 'storefront-orders' || prevScope === 'admin';
+  if (!prevWatchedOrders && (nextScope === 'storefront-orders' || nextScope === 'admin')) {
+    storeQueryCache.markTopicStale('orders');
+    if (nextScope === 'admin') {
+      storeQueryCache.markTopicStale('community');
+      storeQueryCache.markTopicStale('customers');
+    }
+  }
 
   if (nextScope === 'none') {
     return;

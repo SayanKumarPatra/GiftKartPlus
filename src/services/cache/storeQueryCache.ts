@@ -247,6 +247,35 @@ export const storeQueryCache = {
     notifyKeyListeners(key, data);
   },
 
+  markTopicStale(topic: StoreEventTopic): void {
+    memoryCache.forEach((entry, key) => {
+      if (topic === 'all' || entry.topics.includes(topic)) {
+        entry.fetchedAt = 0;
+        if (entry.persist) {
+          removePersistedSnapshot(key);
+        }
+      }
+    });
+  },
+
+  clearPrivateTopics(): void {
+    const privateTopics: StoreEventTopic[] = [
+      'orders',
+      'customers',
+      'community',
+      'activity',
+      'auth',
+    ];
+    for (const [key, entry] of memoryCache.entries()) {
+      if (entry.topics.some((t) => privateTopics.includes(t))) {
+        memoryCache.delete(key);
+        if (entry.persist) {
+          removePersistedSnapshot(key);
+        }
+      }
+    }
+  },
+
   invalidateKey(key: string): void {
     const entry = memoryCache.get(key);
     if (entry) {
