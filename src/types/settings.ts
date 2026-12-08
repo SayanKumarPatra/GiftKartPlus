@@ -63,6 +63,28 @@ export interface MobileAnimationBanner {
   publishedAt?: string | null;
 }
 
+export type PopupDeviceType = 'mobile' | 'desktop';
+
+export type PopupFrequencyUnit = 'seconds' | 'minutes' | 'hours';
+
+export interface PopupDeviceConfig {
+  enabled: boolean;
+  imageUrl: string;
+  storagePath?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  delaySeconds: number;
+  frequencyValue: number;
+  frequencyUnit: PopupFrequencyUnit;
+  campaignVersion: string;
+  updatedAt?: string;
+}
+
+export interface PopupOffersConfig {
+  mobile: PopupDeviceConfig;
+  desktop: PopupDeviceConfig;
+}
+
 export interface StoreBanner {
   enabled: boolean;
   headline: string;
@@ -79,6 +101,7 @@ export interface StoreBanner {
   activeAnimationWidth?: number | null;
   activeAnimationHeight?: number | null;
   activeAnimationUpdatedAt?: string;
+  popupOffers?: PopupOffersConfig;
 }
 
 export interface HeroSlide {

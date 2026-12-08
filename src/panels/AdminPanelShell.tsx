@@ -56,6 +56,11 @@ const AdminOffersPage = lazyWithRetry(() =>
     default: m.AdminOffersPage,
   }))
 );
+const AdminPopupManagerPage = lazyWithRetry(() =>
+  import('../pages/admin/AdminPopupManagerPage').then((m) => ({
+    default: m.AdminPopupManagerPage,
+  }))
+);
 const AdminCustomersPage = lazyWithRetry(() =>
   import('../pages/admin/AdminCustomersPage').then((m) => ({
     default: m.AdminCustomersPage,
@@ -156,6 +161,7 @@ export function AdminPanelShell() {
               <Route path="orders" element={<AdminOrdersPage />} />
               <Route path="reviews" element={<AdminReviewsPage />} />
               <Route path="offers" element={<AdminOffersPage />} />
+              <Route path="popups" element={<AdminPopupManagerPage />} />
               <Route path="notifications" element={<AdminNotificationsPage />} />
               <Route path="customers" element={<AdminCustomersPage />} />
               <Route path="payments" element={<AdminPaymentsPage />} />

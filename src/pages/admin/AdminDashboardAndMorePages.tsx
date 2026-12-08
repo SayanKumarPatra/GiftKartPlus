@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Layers,
   LogOut,
+  Megaphone,
   Package,
   Pencil,
   Percent,
@@ -865,6 +866,12 @@ const MORE_ITEMS = [
     label: 'Offers & Coupons',
     subtitle: 'Discounts, promo codes & schedules',
     Icon: Percent,
+  },
+  {
+    to: '/admin/popups',
+    label: 'Popup Manager',
+    subtitle: 'Separate Mobile & Desktop homepage popups',
+    Icon: Megaphone,
   },
   {
     to: '/admin/payments',

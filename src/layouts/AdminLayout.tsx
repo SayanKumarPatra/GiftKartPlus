@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  Megaphone,
   Menu,
   Package,
   Settings,
@@ -51,10 +52,11 @@ const SIDEBAR_GROUPS = [
     ],
   },
   {
-    heading: 'Growth & Finance',
+    heading: 'Marketing & Finance',
     items: [
       { to: '/admin/banners', label: 'Banners', Icon: ImageIcon, end: false },
       { to: '/admin/offers', label: 'Offers', Icon: Tag, end: false },
+      { to: '/admin/popups', label: 'Popup Manager', Icon: Megaphone, end: false },
       { to: '/admin/payments', label: 'Payments', Icon: CreditCard, end: false },
     ],
   },
@@ -72,6 +74,7 @@ const MORE_DRAWER_ITEMS = [
   { to: '/admin/customers', label: 'Customers', subtitle: 'Directory, orders & reviews', Icon: Users },
   { to: '/admin/categories', label: 'Categories', subtitle: 'Storefront gift categories', Icon: Layers },
   { to: '/admin/banners', label: 'Banners & Offers', subtitle: 'Sliding, 3D Hero & Coupons', Icon: ImageIcon },
+  { to: '/admin/popups', label: 'Popup Manager', subtitle: 'Mobile & Desktop offer popups', Icon: Megaphone },
   { to: '/admin/payments', label: 'Payments', subtitle: 'COD & settlement records', Icon: CreditCard },
   { to: '/admin/settings', label: 'Website Settings', subtitle: 'Logo, contact, Google link & policies', Icon: Settings },
   { to: '/admin/notifications', label: 'Notifications', subtitle: 'Web push & storefront bell alerts', Icon: Bell },
@@ -170,6 +173,14 @@ function getAdminPageMeta(pathname: string, search: string, firstName: string): 
       title: 'Banners & Offers',
       desktopTitle: 'Offers & Coupons',
       subtitle: 'Create and manage promotional coupon codes and store discounts.',
+      backTo: '/admin',
+    };
+  }
+  if (pathname.startsWith('/admin/popups')) {
+    return {
+      title: 'Popup Manager',
+      desktopTitle: 'Popup Manager',
+      subtitle: 'Manage separate Mobile and Desktop promotional homepage popups, timing and repeat frequency.',
       backTo: '/admin',
     };
   }

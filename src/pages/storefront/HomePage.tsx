@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { HomepageOfferPopup } from '../../components/storefront/HomepageOfferPopup';
 
 const LazyMobileHomePage = lazy(() =>
   import('../../components/storefront/MobileHomePage').then((m) => ({
@@ -89,6 +90,7 @@ export function HomePage() {
           <LazyMobileHomePage />
         </Suspense>
       )}
+      <HomepageOfferPopup />
     </div>
   );
 }
