@@ -1,6 +1,7 @@
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { apiRequest } from '../storage/serverSync';
 import { storeEvents } from '../storage/storeEvents';
+import { publishOrderSyncSignal } from './supabase/supabaseRealtime';
 
 export interface DeliveryPortalStatus {
   enabled: boolean;
@@ -415,8 +416,7 @@ export async function completeDeliveryOrder(
         String(res.code || 'COMPLETE_ERROR')
       );
     }
-    storeEvents.emit('orders');
-    return {
+    const result: DeliveryCompleteResult = {
       orderNumber: String(res.orderNumber || input.orderNumber),
       fulfillmentStatus: String(res.fulfillmentStatus || 'Delivered'),
       paymentStatus: res.paymentStatus === 'Paid' ? 'Paid' : 'Unpaid',
@@ -426,6 +426,14 @@ export async function completeDeliveryOrder(
       collectedAmountInr: Number(res.collectedAmountInr || 0),
       deliveredAt: String(res.deliveredAt || new Date().toISOString()),
     };
+    storeEvents.emit('orders');
+    void publishOrderSyncSignal({
+      orderNumber: result.orderNumber,
+      updatedAt: result.deliveredAt,
+      source: 'delivery',
+      kind: result.paymentStatus === 'Paid' ? 'payment' : 'delivery',
+    });
+    return result;
   }
 
   const response = await fetch('/api/delivery/orders/complete', {
@@ -445,8 +453,7 @@ export async function completeDeliveryOrder(
       String(payload.code || (response.status === 401 ? 'UNAUTHORIZED' : 'COMPLETE_ERROR'))
     );
   }
-  storeEvents.emit('orders');
-  return {
+  const expressResult: DeliveryCompleteResult = {
     orderNumber: String(payload.orderNumber || input.orderNumber),
     fulfillmentStatus: String(payload.fulfillmentStatus || 'Delivered'),
     paymentStatus: payload.paymentStatus === 'Paid' ? 'Paid' : 'Unpaid',
@@ -456,4 +463,12 @@ export async function completeDeliveryOrder(
     collectedAmountInr: Number(payload.collectedAmountInr || 0),
     deliveredAt: String(payload.deliveredAt || new Date().toISOString()),
   };
+  storeEvents.emit('orders');
+  void publishOrderSyncSignal({
+    orderNumber: expressResult.orderNumber,
+    updatedAt: expressResult.deliveredAt,
+    source: 'delivery',
+    kind: expressResult.paymentStatus === 'Paid' ? 'payment' : 'delivery',
+  });
+  return expressResult;
 }

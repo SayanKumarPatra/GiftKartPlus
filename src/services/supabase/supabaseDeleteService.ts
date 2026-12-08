@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import { getSupabaseClient, isSupabaseSchemaMissingError } from '../../lib/supabase';
 import { storeEvents } from '../../storage/storeEvents';
+import { publishOrderSyncSignal } from './supabaseRealtime';
 
 const DELETE_MIGRATION_HINT =
   'Delete Management database migration is not installed yet. Run supabase/migrations/002_admin_delete_management.sql in your Supabase SQL Editor.';
@@ -43,6 +44,10 @@ function invalidateDeleteRelatedCaches(): void {
   storeEvents.emit('customers');
   storeEvents.emit('orders');
   storeEvents.emit('activity');
+  void publishOrderSyncSignal({
+    source: 'admin',
+    kind: 'deleted',
+  });
 }
 
 export class SupabaseDeleteManagementService implements IDeleteManagementService {

@@ -45,7 +45,7 @@ import {
 } from '../../hooks/useStoreData';
 import { services } from '../../services/registry';
 import { storeEvents } from '../../storage/storeEvents';
-import { storeQueryCache } from '../../services/cache/storeQueryCache';
+import { isIncomingOrderFresher, storeQueryCache } from '../../services/cache/storeQueryCache';
 import type { PaginatedOrdersResult } from '../../services/interfaces';
 import { formatDateTime, formatInr } from '../../utils/format';
 import { calculateOrderPricing } from '../../utils/pricing';
@@ -753,7 +753,11 @@ export function AdminOrdersPage() {
     if (selectedOrderId) {
       const freshSelected = await services.orders.getOrderById(selectedOrderId);
       if (freshSelected) {
-        setLazySelectedOrder(freshSelected);
+        setLazySelectedOrder((prev) =>
+          !prev || prev.id !== freshSelected.id || isIncomingOrderFresher(prev, freshSelected)
+            ? freshSelected
+            : prev
+        );
       }
     }
   }, [fetchOrdersPage, selectedOrderId]);
@@ -778,7 +782,13 @@ export function AdminOrdersPage() {
         void fetchOrdersPage(1, false, true, true);
         if (selectedOrderId) {
           void services.orders.getOrderById(selectedOrderId).then((fresh) => {
-            if (fresh) setLazySelectedOrder(fresh);
+            if (fresh) {
+              setLazySelectedOrder((prev) =>
+                !prev || prev.id !== fresh.id || isIncomingOrderFresher(prev, fresh)
+                  ? fresh
+                  : prev
+              );
+            }
           });
         }
       }
@@ -1156,6 +1166,19 @@ export function AdminOrdersPage() {
         customerNote: customerNote.trim() || undefined,
         shippingDetails: payloadShipping,
       });
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === result.order.id && isIncomingOrderFresher(o, result.order)
+            ? result.order
+            : o
+        )
+      );
+      setLazySelectedOrder((prev) =>
+        prev && prev.id === result.order.id && isIncomingOrderFresher(prev, result.order)
+          ? result.order
+          : prev
+      );
 
       setConfirmStatusOpen(false);
       const label = getStatusDisplayLabel(nextStatus);

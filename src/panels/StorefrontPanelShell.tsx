@@ -1,8 +1,8 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import '../styles/storefront.css';
 import { ToastProvider } from '../context/ToastContext';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { CartProvider } from '../context/CartContext';
 import { StorefrontLayout } from '../layouts/StorefrontLayout';
@@ -173,11 +173,18 @@ function resolveStorefrontRealtimeScope(pathname: string): RealtimeScope {
 
 function StorefrontRealtimeController() {
   const { pathname } = useLocation();
+  const { customerAccount } = useAuth();
+  const customerId = customerAccount?.id ?? null;
+  const prevCustomerIdRef = useRef<string | null>(customerId);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    setSupabaseRealtimeScope(resolveStorefrontRealtimeScope(pathname));
-  }, [pathname]);
+    const identityChanged = prevCustomerIdRef.current !== customerId;
+    prevCustomerIdRef.current = customerId;
+    setSupabaseRealtimeScope(resolveStorefrontRealtimeScope(pathname), {
+      forceResubscribe: identityChanged,
+    });
+  }, [pathname, customerId]);
 
   useEffect(() => {
     return () => {

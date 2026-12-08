@@ -80,19 +80,31 @@ function useAsyncStoreResource<T>(
     }
   }
 
+  const mountedRef = useRef(true);
+  const activeCacheKeyRef = useRef(cacheKey);
+  activeCacheKeyRef.current = cacheKey;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const runFetch = useCallback(
     async (force: boolean) => {
       if (!enabled) {
-        setIsLoading(false);
+        if (mountedRef.current) setIsLoading(false);
         return;
       }
-      if (!hasDataRef.current) {
+      const targetKey = cacheKey;
+      if (!hasDataRef.current && mountedRef.current) {
         setIsLoading(true);
       }
-      setError(null);
+      if (mountedRef.current) setError(null);
       try {
         const result = await storeQueryCache.fetch<T>(
-          cacheKey,
+          targetKey,
           () => fetcherRef.current(),
           {
             staleTimeMs,
@@ -101,12 +113,16 @@ function useAsyncStoreResource<T>(
             force,
           }
         );
+        if (!mountedRef.current || activeCacheKeyRef.current !== targetKey) return;
         hasDataRef.current = true;
         setData(result);
       } catch (err) {
+        if (!mountedRef.current || activeCacheKeyRef.current !== targetKey) return;
         setError(err instanceof Error ? err.message : 'Unable to load store data.');
       } finally {
-        setIsLoading(false);
+        if (mountedRef.current && activeCacheKeyRef.current === targetKey) {
+          setIsLoading(false);
+        }
       }
     },
     [cacheKey, enabled, persist, staleTimeMs, topics]
@@ -117,6 +133,7 @@ function useAsyncStoreResource<T>(
   useEffect(() => {
     if (!enabled) return;
     const unsubKey = storeQueryCache.subscribe<T>(cacheKey, (nextData) => {
+      if (!mountedRef.current || activeCacheKeyRef.current !== cacheKey) return;
       hasDataRef.current = true;
       setData(nextData);
       setIsLoading(false);
@@ -290,13 +307,9 @@ export function useCustomerOrders(
       customerAccountId,
       email
     );
-    const now = Date.now();
     for (const order of orders) {
       if (order.orderNumber) {
-        storeQueryCache.seed(`order_detail:${order.orderNumber.toUpperCase()}`, order, {
-          topics: ORDER_TOPICS,
-          fetchedAt: now,
-        });
+        storeQueryCache.seedOrder(order, ORDER_TOPICS);
       }
     }
     return orders;
@@ -332,13 +345,9 @@ export function useOrderByNumber(orderNumber?: string): AsyncState<DemoOrder | n
     }
   );
 
-  const setCachedOrder = useCallback(
-    (nextOrder: DemoOrder) => {
-      const targetKey = `order_detail:${nextOrder.orderNumber.trim().toUpperCase()}`;
-      storeQueryCache.set(targetKey, nextOrder, { topics: ORDER_TOPICS });
-    },
-    []
-  );
+  const setCachedOrder = useCallback((nextOrder: DemoOrder) => {
+    storeQueryCache.setOrder(nextOrder, ORDER_TOPICS);
+  }, []);
 
   return { ...resource, setCachedOrder };
 }

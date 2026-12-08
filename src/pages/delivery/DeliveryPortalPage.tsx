@@ -76,6 +76,11 @@ import {
   type DeliveryPortalStatus,
   type DeliveryUpiConfig,
 } from '../../services/deliveryPortalService';
+import {
+  setSupabaseRealtimeScope,
+  subscribeOrderSyncSignal,
+} from '../../services/supabase/supabaseRealtime';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 type DeliveryView =
   | 'login'
@@ -263,6 +268,132 @@ export function DeliveryPortalPage() {
       preloadMobileOrderSuccessAssets({ ignoreViewportCheck: true });
     }
   }, [view]);
+
+  // Isolated Delivery Portal Realtime scope: active ONLY while unlocked via valid PIN
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    setSupabaseRealtimeScope(session ? 'delivery' : 'none');
+    return () => {
+      setSupabaseRealtimeScope('none');
+    };
+  }, [session]);
+
+  // Silently synchronize the currently opened Delivery order whenever Admin or another
+  // Delivery device updates its status, address, or payment (guarded by sequence & PIN auth)
+  const deliverySyncSeqRef = useRef(0);
+  const activeOrderNumberRef = useRef<string | null>(null);
+  activeOrderNumberRef.current = activeOrder?.orderNumber?.trim().toUpperCase() || null;
+  const viewRef = useRef<DeliveryView>(view);
+  viewRef.current = view;
+  const completingRef = useRef<boolean>(completing);
+  completingRef.current = completing;
+
+  useEffect(() => {
+    if (!session) return;
+    let disposed = false;
+
+    const refreshActiveDeliveryOrder = async (signalOrderNumber?: string) => {
+      const currentOrderNumber = activeOrderNumberRef.current;
+      if (!currentOrderNumber || completingRef.current) return;
+      if (
+        viewRef.current !== 'order_details' &&
+        viewRef.current !== 'delivery_confirm' &&
+        viewRef.current !== 'payment_confirm'
+      ) {
+        return;
+      }
+      if (
+        signalOrderNumber &&
+        signalOrderNumber.trim().toUpperCase() !== currentOrderNumber
+      ) {
+        return;
+      }
+
+      const seq = ++deliverySyncSeqRef.current;
+      try {
+        const res = await lookupDeliveryOrder(session, currentOrderNumber);
+        if (disposed || seq !== deliverySyncSeqRef.current) return;
+        if (activeOrderNumberRef.current !== currentOrderNumber) return;
+
+        setActiveOrder(res.order);
+        setUpiConfig(res.upiConfig);
+
+        const nextLower = (res.order.fulfillmentStatus || '').trim().toLowerCase();
+        const nowLocked =
+          nextLower === 'delivered' ||
+          nextLower === 'completed' ||
+          nextLower === 'cancelled' ||
+          nextLower === 'canceled' ||
+          nextLower === 'returned' ||
+          nextLower === 'refunded';
+
+        if (
+          nowLocked &&
+          (viewRef.current === 'delivery_confirm' ||
+            viewRef.current === 'payment_confirm')
+        ) {
+          setCompleteError(null);
+          setView('order_details');
+        }
+      } catch (err) {
+        if (disposed || seq !== deliverySyncSeqRef.current) return;
+        if (err instanceof DeliveryPortalError && err.code === 'UNAUTHORIZED') {
+          handleLockPortal();
+        }
+      }
+    };
+
+    const unsubscribeSignal = subscribeOrderSyncSignal((signal) => {
+      void refreshActiveDeliveryOrder(signal.orderNumber);
+    });
+
+    // Local Express SSE fallback when running without Supabase
+    let expressEs: EventSource | null = null;
+    if (session.mode === 'express' && typeof EventSource !== 'undefined') {
+      try {
+        expressEs = new EventSource('/api/store/events');
+        expressEs.onmessage = (event) => {
+          try {
+            const parsed = JSON.parse(event.data) as {
+              type?: string;
+              topics?: string[];
+            };
+            if (
+              parsed.type === 'store:updated' &&
+              (!parsed.topics ||
+                parsed.topics.includes('orders') ||
+                parsed.topics.includes('all'))
+            ) {
+              void refreshActiveDeliveryOrder();
+            }
+          } catch {
+            // Ignore malformed SSE frames
+          }
+        };
+      } catch {
+        expressEs = null;
+      }
+    }
+
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshActiveDeliveryOrder();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+    window.addEventListener('online', handleVisibilityOrOnline);
+
+    return () => {
+      disposed = true;
+      unsubscribeSignal();
+      if (expressEs) {
+        expressEs.close();
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+      window.removeEventListener('online', handleVisibilityOrOnline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
 
   // Close overflow menu on outside click
   useEffect(() => {

@@ -30,6 +30,8 @@ import {
   reportSchemaNotInitializedOnce,
 } from '../../lib/supabase';
 import { storeEvents } from '../../storage/storeEvents';
+import { storeQueryCache } from '../cache/storeQueryCache';
+import { publishOrderSyncSignal } from './supabaseRealtime';
 import {
   buildShippingMetadataSummary,
   getAutoNotificationMessage,
@@ -761,8 +763,16 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error('Order was placed, but failed to load order confirmation.');
     }
 
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
     storeEvents.emit('catalog');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt,
+      source: 'customer',
+      kind: 'created',
+    });
     return hydrated;
   }
 
@@ -901,8 +911,16 @@ export class SupabaseOrderService implements IOrderService {
     );
 
     const hydrated = (await this.fetchOrderById(orderId)) ?? updatedPreview;
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
     storeEvents.emit('activity');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt || now,
+      source: 'admin',
+      kind: canonicalStatus === 'Cancelled' ? 'cancelled' : 'status',
+    });
 
     return {
       order: hydrated,
@@ -965,7 +983,15 @@ export class SupabaseOrderService implements IOrderService {
       throw new Error('Order cancelled, but updated details could not be loaded.');
     }
 
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt,
+      source: 'customer',
+      kind: 'cancelled',
+    });
     return hydrated;
   }
 
@@ -1089,7 +1115,15 @@ export class SupabaseOrderService implements IOrderService {
       },
     };
 
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt || now,
+      source: 'customer',
+      kind: 'address',
+    });
     return hydrated;
   }
 
@@ -1222,8 +1256,16 @@ export class SupabaseOrderService implements IOrderService {
       shippingDetails: nextShipping,
       updatedAt: now,
     };
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
     storeEvents.emit('activity');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt || now,
+      source: 'admin',
+      kind: 'address',
+    });
     return hydrated;
   }
 
@@ -1346,8 +1388,16 @@ export class SupabaseOrderService implements IOrderService {
       customer: nextCustomer,
       updatedAt: now,
     };
+    storeQueryCache.setOrder(hydrated);
     storeEvents.emit('orders');
     storeEvents.emit('activity');
+    void publishOrderSyncSignal({
+      orderId: hydrated.id,
+      orderNumber: hydrated.orderNumber,
+      updatedAt: hydrated.updatedAt || now,
+      source: 'admin',
+      kind: 'address',
+    });
     return hydrated;
   }
 }
