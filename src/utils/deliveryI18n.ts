@@ -90,6 +90,8 @@ export interface DeliveryCopy {
   retryCamera: string;
   enterManually: string;
   cameraDeniedError: string;
+  cameraDeniedStepsTitle: string;
+  cameraDeniedSteps: readonly string[];
   cameraNotFoundError: string;
   cameraInUseError: string;
   cameraHttpsError: string;
@@ -254,7 +256,13 @@ const EN_COPY: DeliveryCopy = {
   retryCamera: 'Retry Camera',
   enterManually: 'Enter Order ID Manually',
   cameraDeniedError:
-    'Camera permission was denied. Please enable camera access in browser settings or enter the Order ID manually.',
+    'Camera permission was denied. Please allow camera access in your browser settings or enter the Order ID manually.',
+  cameraDeniedStepsTitle: 'How to enable camera in Chrome / Browser:',
+  cameraDeniedSteps: [
+    'Tap the lock or tune icon next to the website address bar.',
+    'Open Permissions (or Site settings) → Camera → Allow.',
+    'Return here and tap "Retry Camera".',
+  ],
   cameraNotFoundError:
     'No camera was detected on this device. Please use Manual Order ID Search instead.',
   cameraInUseError:
@@ -431,6 +439,12 @@ const BN_COPY: DeliveryCopy = {
   enterManually: 'ম্যানুয়াল অর্ডার আইডি লিখুন',
   cameraDeniedError:
     'ক্যামেরার অনুমতি পাওয়া যায়নি। ব্রাউজার সেটিংস থেকে ক্যামেরা চালু করুন অথবা ম্যানুয়াল অর্ডার আইডি লিখে খুঁজুন।',
+  cameraDeniedStepsTitle: 'ব্রাউজার থেকে ক্যামেরা চালু করার নিয়ম:',
+  cameraDeniedSteps: [
+    'উপরে অ্যাড্রেস বারের পাশে থাকা লক বা সেটিংস আইকনে ট্যাপ করুন।',
+    'Permissions (বা Site settings) → Camera → Allow নির্বাচন করুন।',
+    'এরপর নিচের "আবার চেষ্টা" বাটনে ট্যাপ করুন।',
+  ],
   cameraNotFoundError:
     'এই ডিভাইসে কোনো ক্যামেরা পাওয়া যায়নি। অনুগ্রহ করে ম্যানুয়াল অর্ডার আইডি লিখে অর্ডার খুঁজুন।',
   cameraInUseError:

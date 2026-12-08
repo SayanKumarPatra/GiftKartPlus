@@ -56,36 +56,172 @@ const INITIAL_ZOOM_STATE: ZoomCapabilityState = {
   presets: [],
 };
 
-function classifyCameraError(err: unknown, copy: DeliveryCopy): string {
+type CameraErrorKind =
+  | 'denied'
+  | 'not_found'
+  | 'in_use'
+  | 'https'
+  | 'unsupported'
+  | 'generic';
+
+interface CameraErrorState {
+  kind: CameraErrorKind;
+  message: string;
+}
+
+type CameraPermissionStatus = 'granted' | 'prompt' | 'denied' | 'unknown';
+
+function isPermissionDeniedError(err: unknown): boolean {
+  const name = err instanceof Error ? err.name.toLowerCase() : '';
+  const msg = String(
+    err instanceof Error ? `${err.name}: ${err.message}` : err || ''
+  ).toLowerCase();
+  return (
+    name === 'notallowederror' ||
+    name === 'permissiondeniederror' ||
+    name === 'securityerror' ||
+    msg.includes('notallowederror') ||
+    msg.includes('permissiondeniederror') ||
+    msg.includes('permission denied') ||
+    msg.includes('permission dismissed') ||
+    msg.includes('denied')
+  );
+}
+
+function classifyCameraError(err: unknown, copy: DeliveryCopy): CameraErrorState {
+  if (typeof window !== 'undefined' && window.isSecureContext === false) {
+    return { kind: 'https', message: copy.cameraHttpsError };
+  }
+
+  const name = err instanceof Error ? err.name.toLowerCase() : '';
   const msg = String(
     err instanceof Error ? `${err.name}: ${err.message}` : err || ''
   ).toLowerCase();
 
-  if (
-    msg.includes('notallowederror') ||
-    msg.includes('permission') ||
-    msg.includes('denied')
-  ) {
-    return copy.cameraDeniedError;
+  if (isPermissionDeniedError(err)) {
+    return { kind: 'denied', message: copy.cameraDeniedError };
   }
   if (
+    name === 'notfounderror' ||
+    name === 'devicesnotfounderror' ||
     msg.includes('notfounderror') ||
     msg.includes('no camera') ||
-    msg.includes('device not found')
+    msg.includes('device not found') ||
+    msg.includes('requested device not found')
   ) {
-    return copy.cameraNotFoundError;
+    return { kind: 'not_found', message: copy.cameraNotFoundError };
   }
   if (
+    name === 'notreadableerror' ||
+    name === 'trackstarterror' ||
     msg.includes('notreadableerror') ||
     msg.includes('in use') ||
-    msg.includes('trackstart')
+    msg.includes('trackstart') ||
+    msg.includes('could not start video source')
   ) {
-    return copy.cameraInUseError;
+    return { kind: 'in_use', message: copy.cameraInUseError };
   }
   if (msg.includes('secure') || msg.includes('https')) {
-    return copy.cameraHttpsError;
+    return { kind: 'https', message: copy.cameraHttpsError };
   }
-  return copy.cameraGenericError;
+  return { kind: 'generic', message: copy.cameraGenericError };
+}
+
+async function queryCameraPermissionState(): Promise<CameraPermissionStatus> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.permissions ||
+    typeof navigator.permissions.query !== 'function'
+  ) {
+    return 'unknown';
+  }
+  try {
+    const status = await navigator.permissions.query({
+      name: 'camera' as PermissionName,
+    });
+    if (
+      status.state === 'granted' ||
+      status.state === 'prompt' ||
+      status.state === 'denied'
+    ) {
+      return status.state;
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+function stopStreamTracks(stream: MediaStream | null | undefined): void {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch {
+        // Ignore individual track stop errors
+      }
+    });
+  } catch {
+    // Ignore stream iteration errors
+  }
+}
+
+function stopAllMediaTracksInContainer(elementId: string): void {
+  if (typeof document === 'undefined') return;
+  const container = document.getElementById(elementId);
+  if (!container) return;
+  const videos = container.querySelectorAll('video');
+  videos.forEach((video) => {
+    try {
+      const src = video.srcObject;
+      if (src && typeof MediaStream !== 'undefined' && src instanceof MediaStream) {
+        stopStreamTracks(src);
+      }
+      video.pause();
+      video.srcObject = null;
+    } catch {
+      // Ignore DOM video cleanup errors
+    }
+  });
+}
+
+function enforceMobileVideoAttributes(elementId: string): void {
+  if (typeof document === 'undefined') return;
+  const container = document.getElementById(elementId);
+  if (!container) return;
+  const videos = container.querySelectorAll('video');
+  videos.forEach((video) => {
+    try {
+      video.setAttribute('playsinline', 'true');
+      video.setAttribute('webkit-playsinline', 'true');
+      video.setAttribute('muted', 'true');
+      video.playsInline = true;
+      video.muted = true;
+    } catch {
+      // Non-fatal
+    }
+  });
+}
+
+function pickPreferredBackCamera<T extends { id: string; label: string }>(
+  cameras: T[]
+): T | null {
+  if (!cameras || cameras.length === 0) return null;
+  const rearCameras = cameras.filter((cam) =>
+    /back|rear|environment|world/i.test(cam.label || '')
+  );
+  if (rearCameras.length > 0) {
+    // Prefer primary main rear lens over ultrawide/macro/telephoto when labeled
+    const primaryRear = rearCameras.find(
+      (cam) => !/ultra|macro|tele|depth|0\.5|0\.6/i.test(cam.label || '')
+    );
+    return primaryRear || rearCameras[0];
+  }
+  const nonFront = cameras.find(
+    (cam) => !/front|user|selfie|facetime/i.test(cam.label || '')
+  );
+  return nonFront || cameras[cameras.length - 1] || cameras[0];
 }
 
 function buildZoomPresets(min: number, max: number): number[] {
@@ -124,8 +260,11 @@ export function DeliveryBarcodeScannerModal({
   onFallbackManual,
 }: DeliveryBarcodeScannerModalProps) {
   const [starting, setStarting] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [scanSucceeded, setScanSucceeded] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<CameraErrorState | null>(null);
+  const [permissionStatus, setPermissionStatus] =
+    useState<CameraPermissionStatus>('unknown');
   const [retryTick, setRetryTick] = useState(0);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -134,6 +273,8 @@ export function DeliveryBarcodeScannerModal({
   const [zoomBusy, setZoomBusy] = useState(false);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const preflightStreamRef = useRef<MediaStream | null>(null);
+  const pendingStopRef = useRef<Promise<void>>(Promise.resolve());
   const decodedOnceRef = useRef(false);
   const mountedRef = useRef(true);
   const onScannedRef = useRef(onScanned);
@@ -150,6 +291,47 @@ export function DeliveryBarcodeScannerModal({
     };
   }, []);
 
+  async function stopSafe(target: Html5Qrcode | null): Promise<void> {
+    const task = (async () => {
+      stopStreamTracks(preflightStreamRef.current);
+      preflightStreamRef.current = null;
+
+      if (target) {
+        try {
+          if (target.isScanning) {
+            try {
+              const caps = target.getRunningTrackCameraCapabilities();
+              const torchFeat = caps?.torchFeature?.();
+              if (torchFeat?.isSupported() && torchFeat.value()) {
+                await torchFeat.apply(false);
+              }
+            } catch {
+              // Ignore torch reset errors
+            }
+            // Guard against html5-qrcode close() hanging if tracks already ended
+            await Promise.race([
+              target.stop(),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+            ]);
+          }
+        } catch {
+          // Ignore stop race conditions
+        }
+        try {
+          target.clear();
+        } catch {
+          // Ignore DOM clear errors
+        }
+      }
+
+      // Guarantee every video MediaStreamTrack inside the scanner container is stopped
+      stopAllMediaTracksInContainer(SCANNER_ELEMENT_ID);
+    })();
+
+    pendingStopRef.current = task.catch(() => {});
+    await pendingStopRef.current;
+  }
+
   useEffect(() => {
     if (!open) return;
 
@@ -163,31 +345,6 @@ export function DeliveryBarcodeScannerModal({
 
     let active = true;
     let instance: Html5Qrcode | null = null;
-
-    async function stopSafe(target: Html5Qrcode | null) {
-      if (!target) return;
-      try {
-        if (target.isScanning) {
-          try {
-            const caps = target.getRunningTrackCameraCapabilities();
-            const torchFeat = caps?.torchFeature?.();
-            if (torchFeat?.isSupported() && torchFeat.value()) {
-              await torchFeat.apply(false);
-            }
-          } catch {
-            // Ignore torch reset errors
-          }
-          await target.stop();
-        }
-      } catch {
-        // Ignore stop race conditions
-      }
-      try {
-        target.clear();
-      } catch {
-        // Ignore DOM clear errors
-      }
-    }
 
     async function configureCameraCapabilities(target: Html5Qrcode) {
       // 1. Enable continuous autofocus for crisp medium-distance barcode readability
@@ -261,17 +418,35 @@ export function DeliveryBarcodeScannerModal({
     }
 
     async function startCamera() {
+      // Wait for any previous stream teardown so Android camera hardware is fully released
+      await pendingStopRef.current;
+      if (!active || !mountedRef.current) return;
+
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setCameraError({
+          kind: 'https',
+          message: copyRef.current.cameraHttpsError,
+        });
+        setStarting(false);
+        return;
+      }
+
       if (
         typeof navigator === 'undefined' ||
         !navigator.mediaDevices ||
         typeof navigator.mediaDevices.getUserMedia !== 'function'
       ) {
-        if (active && mountedRef.current) {
-          setCameraError(copyRef.current.cameraUnsupportedError);
-          setStarting(false);
-        }
+        setCameraError({
+          kind: 'unsupported',
+          message: copyRef.current.cameraUnsupportedError,
+        });
+        setStarting(false);
         return;
       }
+
+      const initialPerm = await queryCameraPermissionState();
+      if (!active || !mountedRef.current) return;
+      setPermissionStatus(initialPerm);
 
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       if (!active || !mountedRef.current) return;
@@ -286,20 +461,26 @@ export function DeliveryBarcodeScannerModal({
       });
       scannerRef.current = instance;
 
-      // Optimized for crisp medium-distance Code 128 linear barcodes & QR codes
-      const scanConfig = {
+      const qrboxFn = (viewfinderWidth: number, viewfinderHeight: number) => {
+        const width = Math.max(220, Math.min(350, Math.floor(viewfinderWidth * 0.88)));
+        const height = Math.max(100, Math.min(136, Math.floor(viewfinderHeight * 0.68)));
+        return { width, height };
+      };
+
+      const baseScanConfig = {
         fps: 15,
-        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-          const width = Math.max(220, Math.min(350, Math.floor(viewfinderWidth * 0.88)));
-          const height = Math.max(100, Math.min(136, Math.floor(viewfinderHeight * 0.68)));
-          return { width, height };
-        },
+        qrbox: qrboxFn,
         aspectRatio: 1.777,
         disableFlip: false,
+      };
+
+      // Android/iOS compatible back-camera constraints (ideal HD without hard min lock)
+      const primaryScanConfig = {
+        ...baseScanConfig,
         videoConstraints: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1080, min: 720 },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         },
       };
 
@@ -341,53 +522,118 @@ export function DeliveryBarcodeScannerModal({
         // Expected while scanning frames without a barcode
       };
 
+      const onStartedCleanly = async (activeInstance: Html5Qrcode) => {
+        if (active && mountedRef.current) {
+          enforceMobileVideoAttributes(SCANNER_ELEMENT_ID);
+          setPermissionStatus('granted');
+          setStarting(false);
+          void configureCameraCapabilities(activeInstance);
+        } else {
+          await stopSafe(activeInstance);
+        }
+      };
+
       try {
         await instance.start(
           { facingMode: 'environment' },
-          scanConfig,
+          primaryScanConfig,
           handleSuccess,
           handleFrameError
         );
-        if (active && mountedRef.current) {
-          setStarting(false);
-          void configureCameraCapabilities(instance);
-        } else {
-          await stopSafe(instance);
-        }
+        await onStartedCleanly(instance);
+        return;
       } catch (primaryErr) {
         if (!active || !mountedRef.current) {
           await stopSafe(instance);
           return;
         }
+
+        // If browser/policy explicitly denied permission, do NOT trigger redundant device lookups
+        if (isPermissionDeniedError(primaryErr)) {
+          await stopSafe(instance);
+          const latestPerm = await queryCameraPermissionState();
+          if (active && mountedRef.current) {
+            setPermissionStatus(latestPerm === 'unknown' ? 'denied' : latestPerm);
+            setCameraError(classifyCameraError(primaryErr, copyRef.current));
+            setStarting(false);
+          }
+          return;
+        }
+
+        // Fallback 1: retry rear camera with minimal constraints (handles OverconstrainedError)
         try {
-          const cameras = await Html5Qrcode.getCameras();
+          await stopSafe(instance);
+          if (!active || !mountedRef.current) return;
+
+          instance = new Html5Qrcode(SCANNER_ELEMENT_ID, {
+            formatsToSupport: SUPPORTED_FORMATS,
+            useBarCodeDetectorIfSupported: true,
+            verbose: false,
+          });
+          scannerRef.current = instance;
+
+          await instance.start(
+            { facingMode: 'environment' },
+            baseScanConfig,
+            handleSuccess,
+            handleFrameError
+          );
+          await onStartedCleanly(instance);
+          return;
+        } catch (secondaryErr) {
           if (!active || !mountedRef.current) {
             await stopSafe(instance);
             return;
           }
-          if (cameras && cameras.length > 0) {
-            const preferred =
-              cameras.find((cam) => /back|rear|environment/i.test(cam.label)) ||
-              cameras[0];
+          if (isPermissionDeniedError(secondaryErr)) {
+            await stopSafe(instance);
+            const latestPerm = await queryCameraPermissionState();
+            if (active && mountedRef.current) {
+              setPermissionStatus(latestPerm === 'unknown' ? 'denied' : latestPerm);
+              setCameraError(classifyCameraError(secondaryErr, copyRef.current));
+              setStarting(false);
+            }
+            return;
+          }
+        }
+
+        // Fallback 2: enumerate cameras and explicitly pick primary back/rear camera
+        try {
+          await stopSafe(instance);
+          if (!active || !mountedRef.current) return;
+
+          const cameras = await Html5Qrcode.getCameras();
+          if (!active || !mountedRef.current) return;
+
+          const preferred = pickPreferredBackCamera(cameras || []);
+          if (preferred) {
+            instance = new Html5Qrcode(SCANNER_ELEMENT_ID, {
+              formatsToSupport: SUPPORTED_FORMATS,
+              useBarCodeDetectorIfSupported: true,
+              verbose: false,
+            });
+            scannerRef.current = instance;
+
             await instance.start(
               preferred.id,
-              {
-                fps: 15,
-                qrbox: scanConfig.qrbox,
-                aspectRatio: scanConfig.aspectRatio,
-                disableFlip: false,
-              },
+              baseScanConfig,
               handleSuccess,
               handleFrameError
             );
-            if (active && mountedRef.current) {
-              setStarting(false);
-              void configureCameraCapabilities(instance);
-              return;
-            }
+            await onStartedCleanly(instance);
+            return;
           }
-        } catch {
-          // Fall through to report primary permission/device error cleanly
+        } catch (fallbackErr) {
+          if (isPermissionDeniedError(fallbackErr)) {
+            await stopSafe(instance);
+            const latestPerm = await queryCameraPermissionState();
+            if (active && mountedRef.current) {
+              setPermissionStatus(latestPerm === 'unknown' ? 'denied' : latestPerm);
+              setCameraError(classifyCameraError(fallbackErr, copyRef.current));
+              setStarting(false);
+            }
+            return;
+          }
         }
 
         await stopSafe(instance);
@@ -398,15 +644,107 @@ export function DeliveryBarcodeScannerModal({
       }
     }
 
-    void startCamera();
-
-    return () => {
+    const handlePageHide = () => {
       active = false;
       const toStop = scannerRef.current || instance;
       scannerRef.current = null;
       void stopSafe(toStop);
     };
+
+    window.addEventListener('pagehide', handlePageHide);
+    void startCamera();
+
+    return () => {
+      active = false;
+      window.removeEventListener('pagehide', handlePageHide);
+      const toStop = scannerRef.current || instance;
+      scannerRef.current = null;
+      void stopSafe(toStop);
+    };
   }, [open, retryTick]);
+
+  async function handleRetryCamera() {
+    if (retrying) return;
+    unlockScannerAudio();
+    setRetrying(true);
+
+    try {
+      const existing = scannerRef.current;
+      scannerRef.current = null;
+      await stopSafe(existing);
+
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        if (mountedRef.current) {
+          setCameraError({
+            kind: 'https',
+            message: copyRef.current.cameraHttpsError,
+          });
+        }
+        return;
+      }
+
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.getUserMedia !== 'function'
+      ) {
+        if (mountedRef.current) {
+          setCameraError({
+            kind: 'unsupported',
+            message: copyRef.current.cameraUnsupportedError,
+          });
+        }
+        return;
+      }
+
+      // Explicitly request camera permission directly inside the Retry user gesture
+      let probeStream: MediaStream | null = null;
+      try {
+        probeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+      } catch (firstErr) {
+        const errName = firstErr instanceof Error ? firstErr.name : '';
+        if (errName === 'OverconstrainedError') {
+          probeStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      // Immediately release probe stream tracks before handing camera to Html5Qrcode
+      preflightStreamRef.current = probeStream;
+      stopStreamTracks(probeStream);
+      preflightStreamRef.current = null;
+
+      // Brief pause so Android camera HAL cleanly releases the sensor
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+
+      if (mountedRef.current) {
+        setPermissionStatus('granted');
+        setCameraError(null);
+        setRetryTick((t) => t + 1);
+      }
+    } catch (retryErr) {
+      const latestPerm = await queryCameraPermissionState();
+      if (mountedRef.current) {
+        if (latestPerm !== 'unknown') {
+          setPermissionStatus(latestPerm);
+        } else if (isPermissionDeniedError(retryErr)) {
+          setPermissionStatus('denied');
+        }
+        setCameraError(classifyCameraError(retryErr, copyRef.current));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setRetrying(false);
+      }
+    }
+  }
 
   async function handleToggleFlashlight() {
     const target = scannerRef.current;
@@ -465,6 +803,8 @@ export function DeliveryBarcodeScannerModal({
   if (!open) return null;
 
   const frameBorderColor = scanSucceeded ? 'border-[#10B981]' : 'border-white';
+  const showDeniedBrowserSteps =
+    cameraError?.kind === 'denied' || permissionStatus === 'denied';
 
   return (
     <div
@@ -482,14 +822,14 @@ export function DeliveryBarcodeScannerModal({
       />
 
       {/* Compact Bottom Sheet */}
-      <div className="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+      <div className="relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
         {/* Bottom-Sheet Grab Handle */}
-        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+        <div className="flex shrink-0 justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#DDD4E8]" />
         </div>
 
         {/* Compact Header with Flashlight & Close Controls */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#EFE7F8] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EFE7F8] px-4 py-3">
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-extrabold text-[#24133D]">
               {copy.scannerTitle}
@@ -537,25 +877,37 @@ export function DeliveryBarcodeScannerModal({
         </div>
 
         {/* Flat Horizontal Scan Viewport */}
-        <div className="p-4">
+        <div className="overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {cameraError ? (
             <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-center">
               <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#B91C1C]">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <p className="text-xs font-bold leading-relaxed text-[#991B1B]">
-                {cameraError}
+                {cameraError.message}
               </p>
+
+              {showDeniedBrowserSteps && (
+                <div className="mt-3 rounded-xl border border-[#FDE2E2] bg-white/90 px-3 py-2.5 text-left">
+                  <p className="text-[11px] font-extrabold text-[#7F1D1D]">
+                    {copy.cameraDeniedStepsTitle}
+                  </p>
+                  <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[11px] font-medium leading-snug text-[#5C4A78]">
+                    {copy.cameraDeniedSteps.map((step, idx) => (
+                      <li key={idx}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    unlockScannerAudio();
-                    setRetryTick((t) => t + 1);
-                  }}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.75px] border-[#9C1B86] bg-white px-3 text-xs font-bold text-[#9C1B86] transition-colors hover:bg-[#FDF2FA]"
+                  disabled={retrying}
+                  onClick={() => void handleRetryCamera()}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.75px] border-[#9C1B86] bg-white px-3 text-xs font-bold text-[#9C1B86] transition-colors hover:bg-[#FDF2FA] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className={`h-3.5 w-3.5 ${retrying ? 'animate-spin' : ''}`} />
                   <span>{copy.retryCamera}</span>
                 </button>
                 <button
