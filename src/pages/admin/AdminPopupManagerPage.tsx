@@ -319,7 +319,7 @@ const PopupDeviceEditorSection: React.FC<PopupSectionProps> = ({
                 src={draft.imageUrl}
                 alt={`${spec.label} Banner Preview`}
                 referrerPolicy="no-referrer"
-                className={`block h-auto w-auto max-w-full rounded-xl object-contain shadow-sm ${
+                className={`block h-auto w-auto max-w-full rounded-none object-contain ${
                   isMobile ? 'max-h-[290px]' : 'max-h-[220px]'
                 }`}
               />
