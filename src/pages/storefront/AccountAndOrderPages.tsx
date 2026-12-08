@@ -514,36 +514,36 @@ function DesktopCustomerAccountPage() {
         : DESKTOP_LOGIN_ILLUSTRATION;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
         {!isAuthReady ? (
           <div className="h-80 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ) : !customerAccount ? (
           /* LOGGED-OUT SPLIT AUTH EXPERIENCE */
-          <div className="mx-auto grid max-w-4xl grid-cols-12 overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white shadow-[0_14px_40px_-20px_rgba(106,17,203,0.2)]">
+          <div className="mx-auto grid max-w-[920px] grid-cols-12 overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white shadow-[0_14px_40px_-20px_rgba(43,11,78,0.14)]">
             {/* Left Visual Brand Column with Mobile 3D Illustrations */}
-            <div className="col-span-5 flex flex-col items-center justify-center bg-gradient-to-b from-[#FAF3FF] via-[#FDF7FF] to-[#FFF2F8] p-8 text-center">
+            <div className="col-span-5 flex flex-col items-center justify-center border-r border-[#F1E6FF] bg-gradient-to-b from-[#FAF5FF] via-[#FDF8FF] to-[#FFF4F9] p-9 text-center">
               <img
                 src={activeIllustration}
                 alt="GiftKart Account Illustration"
-                className="h-44 w-auto object-contain drop-shadow-[0_12px_22px_rgba(106,17,203,0.16)]"
+                className="h-44 w-auto object-contain drop-shadow-[0_12px_22px_rgba(106,17,203,0.14)]"
               />
-              <h2 className="mt-5 font-display text-xl font-bold text-[#1E1035]">
+              <h2 className="mt-5 font-display text-[22px] font-extrabold tracking-tight text-[#181028]">
                 {authMode === 'signup'
                   ? t('createAccount')
                   : authMode === 'forgot'
                     ? t('account')
                     : t('welcomeBack')}
               </h2>
-              <p className="mt-2 max-w-[260px] text-xs leading-relaxed text-[#594A6B]">
+              <p className="mt-2 max-w-[260px] text-[12.5px] leading-relaxed text-[#594A6B]">
                 {t('guestAccountNote')}
               </p>
 
               {/* Language Switcher Accessible Before Login */}
-              <LanguageSelector compact className="mt-5 w-full text-left" />
+              <LanguageSelector compact className="mt-6 w-full text-left" />
             </div>
 
             {/* Right Interactive Auth Form Column */}
-            <div className="col-span-7 p-8">
+            <div className="col-span-7 p-9">
               {navState?.reason === 'wishlist' && (
                 <div className="mb-4 rounded-xl border border-[#EBD8FF] bg-[#FAF5FF] px-4 py-2.5 text-xs font-semibold text-[#6A11CB]">
                   {t('wishlistLoginNotice')}
@@ -1079,7 +1079,7 @@ function DesktopCustomerAccountPage() {
             </aside>
 
             {/* Right Active Content Panel */}
-            <div className="col-span-8 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)]">
+            <div className="col-span-8 rounded-2xl border border-[#EAE0F6] bg-white p-7">
               {activeTab === 'overview' && (
                 <div className="space-y-6">
                   <div>
@@ -1440,29 +1440,39 @@ function DesktopMyOrdersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
         {!isAuthReady ? (
           <div className="h-72 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ) : customerOrders.length === 0 ? (
           /* EMPTY ORDERS STATE (Shown for both logged-out visitors and customers with 0 orders) */
-          <div className="mx-auto flex min-h-[480px] max-w-2xl items-center justify-center rounded-2xl bg-white px-6 py-8">
+          <div className="mx-auto flex min-h-[480px] max-w-2xl items-center justify-center rounded-2xl border border-[#EAE0F6] bg-white px-6 py-8">
             <EmptyOrdersView />
           </div>
         ) : (
           /* LOGGED-IN ORDERS DASHBOARD */
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE3FF] pb-4">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE5FA] pb-5">
               <div>
-                <h1 className="font-display text-2xl font-bold text-[#1E1035]">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex items-center gap-1.5 text-xs font-medium text-[#7A6894]"
+                >
+                  <Link to="/" className="transition-colors hover:text-[#6A11CB]">
+                    {t('home')}
+                  </Link>
+                  <span>/</span>
+                  <span className="font-semibold text-[#2B0B4E]">{t('myOrders')}</span>
+                </nav>
+                <h1 className="mt-1.5 font-display text-[28px] font-extrabold leading-tight tracking-tight text-[#181028]">
                   {t('myOrders')}
                 </h1>
-                <p className="mt-0.5 text-[13px] text-[#685782]">
+                <p className="mt-0.5 text-[13px] font-medium text-[#685782]">
                   {t('noOrdersDesc')}
                 </p>
               </div>
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFD2F2] bg-[#FAF6FF] px-3.5 py-2 text-xs font-bold text-[#6A11CB] hover:bg-[#F1E4FF]"
+                className="inline-flex h-9.5 items-center gap-1.5 rounded-xl border border-[#E6D6FC] bg-[#FAF5FF] px-4 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB]/40 hover:bg-[#F1E4FF]"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 <span>{t('continueShopping')}</span>
@@ -1473,7 +1483,7 @@ function DesktopMyOrdersPage() {
             <div
               role="tablist"
               aria-label="Filter orders by status"
-              className="flex flex-wrap items-center gap-2 border-b border-[#EFE3FF] pb-3"
+              className="flex flex-wrap items-center gap-2 border-b border-[#EFE5FA] pb-4"
             >
               {ORDER_FILTER_TABS.map((tab) => {
                 const active = activeFilter === tab;
@@ -1497,18 +1507,18 @@ function DesktopMyOrdersPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveFilter(tab)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
                       active
                         ? 'bg-[#6A11CB] text-white'
-                        : 'bg-[#FAF6FF] text-[#4B3963] hover:bg-[#F1E4FF] hover:text-[#6A11CB]'
+                        : 'border border-[#EAE0F6] bg-white text-[#4B3963] hover:border-[#6A11CB]/40 hover:text-[#6A11CB]'
                     }`}
                   >
                     <span>{tabLabel}</span>
                     <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                         active
                           ? 'bg-white/20 text-white'
-                          : 'bg-white text-[#6A11CB]'
+                          : 'bg-[#FAF5FF] text-[#6A11CB]'
                       }`}
                     >
                       {count}

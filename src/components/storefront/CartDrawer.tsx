@@ -54,17 +54,17 @@ export function CartDrawer() {
         onClick={closeCartDrawer}
       />
 
-      <aside className="relative flex h-full w-full max-w-md flex-col border-l border-[#EBD8FF] bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#EBD8FF] bg-gradient-to-r from-[#FAF6FF] to-[#FFF4F9] px-5 py-4">
+      <aside className="relative flex h-full w-full max-w-md flex-col border-l border-[#EAE0F6] bg-white shadow-2xl lg:max-w-[440px]">
+        <div className="flex items-center justify-between border-b border-[#EFE5FA] bg-gradient-to-r from-[#FAF6FF] to-[#FFF4F9] px-5 py-4 lg:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6A11CB] text-white">
               <ShoppingBag className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-[#2A0E4D]">
+              <h2 className="font-display text-lg font-extrabold text-[#181028]">
                 {t('yourCart')}
               </h2>
-              <p className="text-[11px] text-[#5F4B78]">
+              <p className="text-[11px] font-medium tabular-nums text-[#5F4B78]">
                 {items.reduce((sum, i) => sum + i.quantity, 0)} {t('items')} · {language === 'bn' ? 'টাকা (₹)' : 'INR (₹)'}
               </p>
             </div>
@@ -73,7 +73,7 @@ export function CartDrawer() {
             type="button"
             onClick={closeCartDrawer}
             aria-label={t('close')}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[#5F4B78] hover:bg-[#EBD8FF]/60 hover:text-[#6A11CB]"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#5F4B78] transition-colors hover:bg-[#EBD8FF]/60 hover:text-[#6A11CB]"
           >
             <X className="h-5 w-5" />
           </button>

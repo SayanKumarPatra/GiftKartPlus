@@ -103,7 +103,7 @@ export function StorefrontLayout() {
         className={
           isHome
             ? 'w-full flex-1'
-            : 'mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6 sm:py-5'
+            : 'mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6 sm:py-5 lg:max-w-[1360px] lg:px-8 lg:py-7'
         }
       >
         <Outlet />

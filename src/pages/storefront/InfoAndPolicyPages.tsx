@@ -306,18 +306,18 @@ export function ContactUsPage() {
       </div>
 
       {/* Desktop & Laptop (>= 900px): Full Feature Parity with Mobile Help & Support */}
-      <div className="mx-auto hidden max-w-5xl lg:block">
+      <div className="mx-auto hidden max-w-6xl lg:block">
         {!isAuthReady ? (
           <div className="h-72 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ) : !customerAccount ? (
           /* Logged-Out State — Same Illustration & Prompt as Mobile */
-          <div className="mx-auto max-w-xl rounded-2xl border border-[#EFE3FF] bg-white px-10 py-10 text-center shadow-[0_12px_36px_-18px_rgba(106,17,203,0.18)]">
+          <div className="mx-auto max-w-xl rounded-2xl border border-[#EAE0F6] bg-white px-10 py-10 text-center shadow-[0_12px_36px_-18px_rgba(43,11,78,0.14)]">
             <img
               src={DESKTOP_LOGGED_OUT_HELP_ILLUSTRATION}
               alt="GiftKart Help and Support"
               className="mx-auto h-44 w-auto object-contain drop-shadow-[0_10px_22px_rgba(106,17,203,0.12)]"
             />
-            <h1 className="mt-4 font-display text-2xl font-bold text-[#1E1035]">
+            <h1 className="mt-4 font-display text-2xl font-extrabold text-[#181028]">
               {t('helpSupport')}
             </h1>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#594A6B]">
@@ -348,12 +348,23 @@ export function ContactUsPage() {
         ) : (
           /* Logged-In State — Support Agent Illustration + WhatsApp Hub + 6 Topics */
           <div className="space-y-6">
-            <div className="flex items-center justify-between gap-6 rounded-2xl border border-[#EFE3FF] bg-gradient-to-r from-[#FAF5FF] via-white to-[#FFF4FA] px-6 py-6 xl:px-8">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs font-medium text-[#7A6894]"
+            >
+              <Link to="/" className="transition-colors hover:text-[#6A11CB]">
+                {t('home')}
+              </Link>
+              <span>/</span>
+              <span className="font-semibold text-[#2B0B4E]">{t('helpSupport')}</span>
+            </nav>
+
+            <div className="flex items-center justify-between gap-6 rounded-2xl border border-[#EAE0F6] bg-gradient-to-r from-[#FAF5FF] via-white to-[#FFF4FA] px-7 py-6 xl:px-8">
               <div className="min-w-0 max-w-xl flex-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#6A11CB]">
                   {t('footerSupport')}
                 </p>
-                <h1 className="mt-1 font-display text-3xl font-bold text-[#1E1035]">
+                <h1 className="mt-1 font-display text-[28px] font-extrabold tracking-tight text-[#181028]">
                   {t('helpSupport')}
                 </h1>
                 <p className="mt-1.5 text-sm text-[#594A6B]">

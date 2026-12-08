@@ -110,7 +110,7 @@ const HomeFullProductImage = memo(function HomeFullProductImage({
 
   if (!src || failed) {
     return (
-      <div className="flex h-[154px] w-full flex-col items-center justify-center bg-white px-3 text-center min-[375px]:h-[168px] sm:h-[186px] lg:h-[208px]">
+      <div className="flex h-[154px] w-full flex-col items-center justify-center bg-white px-3 text-center min-[375px]:h-[168px] sm:h-[186px] lg:h-[224px]">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FAF5FF] text-[#6A11CB]">
           <Gift className="h-5 w-5 text-[#FF4D8D]" aria-hidden="true" />
         </div>
@@ -122,7 +122,7 @@ const HomeFullProductImage = memo(function HomeFullProductImage({
   }
 
   return (
-    <div className="relative flex h-[154px] w-full items-center justify-center bg-white p-1.5 min-[375px]:h-[168px] sm:h-[186px] lg:h-[208px] lg:p-2">
+    <div className="relative flex h-[154px] w-full items-center justify-center bg-white p-1.5 min-[375px]:h-[168px] sm:h-[186px] lg:h-[224px] lg:p-3">
       {!loaded && (
         <div
           aria-hidden="true"
@@ -140,7 +140,7 @@ const HomeFullProductImage = memo(function HomeFullProductImage({
         draggable={false}
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className={`h-auto w-auto max-h-full max-w-full select-none object-contain object-center transition-opacity duration-200 ${
+        className={`h-auto w-auto max-h-full max-w-full select-none object-contain object-center transition-all duration-200 lg:group-hover:scale-[1.03] ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -186,9 +186,9 @@ const HomeProductTile = memo(function HomeProductTile({
   }
 
   return (
-    <article className="group flex h-full min-w-0 flex-col border-r border-b border-[#EAE4F3] bg-white px-3 pt-2.5 pb-3.5 sm:px-3.5 sm:pt-3 sm:pb-4 lg:px-4 lg:pt-3.5 lg:pb-4">
+    <article className="group flex h-full min-w-0 flex-col border-r border-b border-[#EAE4F3] bg-white px-3 pt-2.5 pb-3.5 sm:px-3.5 sm:pt-3 sm:pb-4 lg:px-5 lg:pt-4 lg:pb-5 lg:transition-colors lg:duration-150 lg:hover:bg-[#FDFBFF]">
       {/* Dedicated Pure-White Image Slot + Clean Wishlist Heart */}
-      <div className="relative bg-white">
+      <div className="relative bg-white lg:rounded-xl">
         <Link
           to={`/product/${product.slug}`}
           className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/40"
@@ -204,7 +204,7 @@ const HomeProductTile = memo(function HomeProductTile({
           type="button"
           onClick={handleWishlistClick}
           aria-label={saved ? t('removeFromWishlist') : t('saveToWishlist')}
-          className="absolute right-0.5 top-0.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#1E1035] transition-transform duration-150 hover:bg-[#FAF5FF] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/45"
+          className="absolute right-0.5 top-0.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#1E1035] transition-transform duration-150 hover:bg-[#FAF5FF] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/45 lg:right-1 lg:top-1 lg:h-9 lg:w-9 lg:border lg:border-[#EFE5FA] lg:shadow-2xs"
         >
           <Heart
             className={`h-[18px] w-[18px] ${
@@ -219,14 +219,14 @@ const HomeProductTile = memo(function HomeProductTile({
       {/* Product Title, Real Rating (when available), and Unified GiftKart Price */}
       <Link
         to={`/product/${product.slug}`}
-        className="mt-2.5 flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/40"
+        className="mt-2.5 flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A11CB]/40 lg:mt-3"
       >
-        <h3 className="line-clamp-2 text-[13px] font-bold leading-[1.32] tracking-[-0.01em] text-[#181028] transition-colors group-hover:text-[#6A11CB] sm:text-[13.5px] lg:text-[14px]">
+        <h3 className="line-clamp-2 text-[13px] font-bold leading-[1.32] tracking-[-0.01em] text-[#181028] transition-colors group-hover:text-[#6A11CB] sm:text-[13.5px] lg:text-[14.5px] lg:leading-[1.38]">
           {displayName}
         </h3>
 
         {reviewStats && reviewStats.count > 0 && (
-          <div className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums leading-none text-[#4A3B63]">
+          <div className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums leading-none text-[#4A3B63] lg:mt-1.5 lg:text-[12px]">
             <Star
               aria-hidden="true"
               className="h-3.5 w-3.5 shrink-0 fill-[#008C1E] text-[#008C1E]"
@@ -238,7 +238,7 @@ const HomeProductTile = memo(function HomeProductTile({
           </div>
         )}
 
-        <div className="mt-auto pt-1.5">
+        <div className="mt-auto pt-1.5 lg:pt-2.5">
           <ProductPrice
             priceInr={product.priceInr}
             compareAtPriceInr={product.compareAtPriceInr}
@@ -274,7 +274,7 @@ export function HomeProductDividerGrid({
       : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
 
   return (
-    <div className="overflow-hidden bg-white">
+    <div className="overflow-hidden bg-white lg:rounded-2xl lg:border lg:border-[#EAE4F3]">
       <div className={`-mr-px -mb-px grid ${gridColsClass}`}>
         {products.map((product, idx) => (
           <HomeProductTile
@@ -343,27 +343,27 @@ export function HomeTodaysDealsSection({
       aria-labelledby="home-deals-heading"
       className={
         isDesktop
-          ? 'border-t border-[#EAE4F3] bg-white py-5'
+          ? 'border-t border-[#EFE7F8] bg-white py-7'
           : 'border-t border-[#F0EAF7] bg-white pt-3 pb-1'
       }
     >
-      <div className={isDesktop ? 'mx-auto max-w-[1400px] px-6 xl:px-8' : ''}>
+      <div className={isDesktop ? 'mx-auto max-w-[1360px] px-6 xl:px-8' : ''}>
         <div
           className={`flex items-center justify-between gap-2 ${
-            isDesktop ? 'mb-3' : 'mb-2 px-3'
+            isDesktop ? 'mb-4' : 'mb-2 px-3'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Zap
               aria-hidden="true"
               className={`shrink-0 fill-[#FF0F7B] text-[#FF0F7B] ${
-                isDesktop ? 'h-[21px] w-[21px]' : 'h-[18px] w-[18px]'
+                isDesktop ? 'h-[22px] w-[22px]' : 'h-[18px] w-[18px]'
               }`}
             />
             <h2
               id="home-deals-heading"
               className={`truncate font-extrabold tracking-tight text-[#181028] ${
-                isDesktop ? 'font-display text-[20px]' : 'text-[16.5px]'
+                isDesktop ? 'font-display text-[22px]' : 'text-[16.5px]'
               }`}
             >
               Today&apos;s Deals
@@ -377,12 +377,12 @@ export function HomeTodaysDealsSection({
 
           <Link
             to="/shop"
-            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-bold text-[#6A11CB] transition-colors hover:text-[#FF0F7B] active:opacity-75 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-[#6A11CB] transition-colors hover:text-[#FF0F7B] active:opacity-75 ${
               isDesktop ? 'text-[13.5px]' : 'text-[13px]'
             }`}
           >
             <span>{t('viewAll')}</span>
-            <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
           </Link>
         </div>
 
@@ -466,20 +466,20 @@ export function HomeCategoryProductSections({
             key={sectionIdx}
             className={
               isDesktop
-                ? 'border-t border-[#EAE4F3] bg-white py-5'
+                ? 'border-t border-[#EFE7F8] bg-white py-7'
                 : 'border-t border-[#EAE4F3] bg-white pt-3.5 pb-1'
             }
           >
-            <div className={isDesktop ? 'mx-auto max-w-[1400px] px-6 xl:px-8' : ''}>
+            <div className={isDesktop ? 'mx-auto max-w-[1360px] px-6 xl:px-8' : ''}>
               <div
                 className={`flex items-center justify-between ${
-                  isDesktop ? 'mb-3' : 'mb-2 px-3'
+                  isDesktop ? 'mb-4' : 'mb-2 px-3'
                 }`}
               >
                 <div className="h-5 w-36 animate-pulse rounded bg-[#F4ECFF]" />
                 <div className="h-4 w-16 animate-pulse rounded bg-[#F4ECFF]" />
               </div>
-              <div className="overflow-hidden bg-white">
+              <div className="overflow-hidden bg-white lg:rounded-2xl lg:border lg:border-[#EAE4F3]">
                 <div className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {Array.from({ length: isDesktop ? 5 : 2 }).map((__, idx) => (
                     <div
@@ -515,28 +515,28 @@ export function HomeCategoryProductSections({
             aria-labelledby={headingId}
             className={
               isDesktop
-                ? 'border-t border-[#EAE4F3] bg-white py-5'
+                ? 'border-t border-[#EFE7F8] bg-white py-7'
                 : 'border-t border-[#EAE4F3] bg-white pt-3.5 pb-1'
             }
           >
-            <div className={isDesktop ? 'mx-auto max-w-[1400px] px-6 xl:px-8' : ''}>
+            <div className={isDesktop ? 'mx-auto max-w-[1360px] px-6 xl:px-8' : ''}>
               {/* Section Header: Category Icon + Category Name + View All */}
               <div
                 className={`flex items-center justify-between gap-2 ${
-                  isDesktop ? 'mb-3' : 'mb-2 px-3'
+                  isDesktop ? 'mb-4' : 'mb-2 px-3'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <CategoryIcon
                     aria-hidden="true"
                     className={`shrink-0 text-[#6A11CB] stroke-[2.1] ${
-                      isDesktop ? 'h-[21px] w-[21px]' : 'h-[19px] w-[19px]'
+                      isDesktop ? 'h-[22px] w-[22px]' : 'h-[19px] w-[19px]'
                     }`}
                   />
                   <h2
                     id={headingId}
                     className={`truncate font-extrabold tracking-tight text-[#181028] ${
-                      isDesktop ? 'font-display text-[20px]' : 'text-[16.5px]'
+                      isDesktop ? 'font-display text-[22px]' : 'text-[16.5px]'
                     }`}
                   >
                     {localizedLabel}
@@ -545,13 +545,13 @@ export function HomeCategoryProductSections({
 
                 <Link
                   to={`/category/${encodeURIComponent(group.slug)}`}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-bold text-[#6A11CB] transition-colors hover:text-[#FF0F7B] active:opacity-75 ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-[#6A11CB] transition-colors hover:text-[#FF0F7B] active:opacity-75 ${
                     isDesktop ? 'text-[13.5px]' : 'text-[13px]'
                   }`}
                 >
                   <span>{t('viewAll')}</span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 stroke-[2.5]"
+                    className="h-4 w-4 stroke-[2.4]"
                     aria-hidden="true"
                   />
                 </Link>

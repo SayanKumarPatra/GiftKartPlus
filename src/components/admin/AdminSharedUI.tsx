@@ -204,17 +204,17 @@ export function AdminSheetModal({
       }}
     >
       <div
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[20px] border border-[#E1EAE5] bg-white shadow-2xl sm:rounded-2xl"
+        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-[20px] border border-[#E1EAE5] bg-white shadow-2xl sm:rounded-2xl lg:max-w-[540px]"
         style={{ maxHeight: sheetMaxHeight }}
       >
         {/* Sticky Top Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EDF3F0] bg-white px-3.5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EDF3F0] bg-white px-3.5 py-3 lg:px-5 lg:py-4">
           <div className="min-w-0">
-            <h3 className="truncate text-[14.5px] font-extrabold text-[#172B25]">
+            <h3 className="truncate text-[14.5px] font-extrabold text-[#172B25] lg:text-[16px]">
               {title}
             </h3>
             {subtitle && (
-              <p className="truncate text-[11px] font-medium text-[#4A5C56]">
+              <p className="truncate text-[11px] font-medium text-[#4A5C56] lg:text-[12px]">
                 {subtitle}
               </p>
             )}
@@ -223,21 +223,21 @@ export function AdminSheetModal({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#4A5C56] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55]"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F0F6F3] text-[#4A5C56] transition-colors hover:bg-[#E8F7F0] hover:text-[#087A55] lg:h-9 lg:w-9"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 lg:px-5 lg:py-4">
           {children}
         </div>
 
         {/* Always-Visible Pinned Bottom Footer */}
         {footer && (
           <div
-            className="shrink-0 border-t border-[#EDF3F0] bg-white px-3.5 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(7,91,67,0.12)]"
+            className="shrink-0 border-t border-[#EDF3F0] bg-white px-3.5 pt-2.5 shadow-[0_-8px_20px_-12px_rgba(7,91,67,0.12)] lg:px-5 lg:pt-3.5"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
           >
             {footer}
@@ -360,10 +360,10 @@ export function AdminConfirmDialog({
         }
       }}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-xl">
+      <div className="w-full max-w-sm rounded-2xl border border-[#E1EAE5] bg-white p-4 shadow-xl lg:max-w-[420px] lg:p-5">
         <h3
           id="admin-confirm-title"
-          className="text-[14.5px] font-extrabold text-[#172B25]"
+          className="text-[14.5px] font-extrabold text-[#172B25] lg:text-[16px]"
         >
           {title}
         </h3>

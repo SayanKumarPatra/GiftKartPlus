@@ -209,28 +209,43 @@ function DesktopCartPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE3FF] pb-4">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EFE5FA] pb-5">
               <div>
-                <h1 className="font-display text-2xl font-bold text-[#1E1035]">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex items-center gap-1.5 text-xs font-medium text-[#7A6894]"
+                >
+                  <Link to="/" className="transition-colors hover:text-[#6A11CB]">
+                    {t('home')}
+                  </Link>
+                  <span>/</span>
+                  <span className="font-semibold text-[#2B0B4E]">{t('yourCart')}</span>
+                </nav>
+                <h1 className="mt-1.5 font-display text-[28px] font-extrabold leading-tight tracking-tight text-[#181028]">
                   {t('yourCart')}
                 </h1>
-                <p className="mt-0.5 text-[13px] text-[#685782]">
+                <p className="mt-0.5 text-[13px] font-medium tabular-nums text-[#685782]">
                   {items.reduce((sum, i) => sum + i.quantity, 0)}{' '}
                   {items.reduce((sum, i) => sum + i.quantity, 0) === 1 ? t('item') : t('items')} · {t('orderSummary')}
                 </p>
               </div>
               <Link
                 to="/shop"
-                className="text-xs font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
+                className="inline-flex h-9.5 items-center gap-1.5 rounded-xl border border-[#E6D6FC] bg-[#FAF5FF] px-4 text-xs font-bold text-[#6A11CB] transition-colors hover:border-[#6A11CB]/40 hover:bg-[#F1E4FF]"
               >
-                {t('continueShopping')} →
+                <span>{t('continueShopping')}</span>
+                <span aria-hidden="true">→</span>
               </Link>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-              {/* Left: Cart Items (Clean borderless rows with light dividers) */}
-              <div className="lg:col-span-7">
-                <div className="divide-y divide-[#EFE3FF] border-b border-[#EFE3FF]">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+              {/* Left: Cart Items inside crisp single-elevation card */}
+              <div className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white lg:col-span-8">
+                <div className="flex items-center justify-between border-b border-[#F2E9FC] bg-[#FCFAFF] px-6 py-3 text-[11.5px] font-bold uppercase tracking-wider text-[#7A6894]">
+                  <span>{t('orderItems')}</span>
+                  <span>{t('total')}</span>
+                </div>
+                <div className="divide-y divide-[#F2E9FC] px-6">
                   {items.map((item) => {
                     const matchedProduct = productById.get(item.productId);
                     const effectiveMrp =
@@ -242,11 +257,11 @@ function DesktopCartPage() {
                     return (
                       <div
                         key={item.cartItemId}
-                        className="flex gap-4 py-3.5 first:pt-1"
+                        className="flex gap-5 py-5"
                       >
                         <Link
                           to={`/product/${item.productSlug}`}
-                          className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[#EFE3FF] bg-[#FAF6FF]"
+                          className="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-[#EFE5FA] bg-white p-1.5 transition-colors hover:border-[#6A11CB]/40"
                         >
                           <ProductImage
                             src={item.image}
@@ -336,7 +351,7 @@ function DesktopCartPage() {
               </div>
 
               {/* Right: Coupon Row + Scalloped Receipt Paper Price Details & Checkout Button */}
-              <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-28">
+              <div className="space-y-4 lg:col-span-4 lg:sticky lg:top-[132px]">
                 {/* Compact Borderless Coupon Section */}
                 <div className="space-y-2.5 border-b border-[#EFE3FF] pb-3.5">
                   <form onSubmit={(e) => void handleApplyCoupon(e)} className="flex gap-2">
@@ -930,16 +945,16 @@ export function CheckoutPage() {
         ) : (
           <div className="space-y-6">
             {/* Top Header + 3-Step Progress Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EFE3FF] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EFE5FA] pb-5">
               <div>
                 <Link
                   to="/cart"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6A11CB] transition-colors hover:text-[#FF4D8D]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>{t('myCart')}</span>
                 </Link>
-                <h1 className="mt-1 font-display text-2xl font-bold text-[#1E1035]">
+                <h1 className="mt-1 font-display text-[28px] font-extrabold leading-tight tracking-tight text-[#181028]">
                   {t('checkout')}
                 </h1>
               </div>
@@ -959,16 +974,16 @@ export function CheckoutPage() {
                         onClick={() => {
                           if (s.num < step) setStep(s.num);
                         }}
-                        className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                        className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                           active
                             ? 'bg-[#6A11CB] text-white'
                             : completed
                               ? 'cursor-pointer bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                              : 'bg-[#F6F0FC] text-[#8E7CA8] cursor-default'
+                              : 'cursor-default border border-[#EFE5FA] bg-[#FCFAFF] text-[#8E7CA8]'
                         }`}
                       >
                         <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                          className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-extrabold tabular-nums ${
                             active
                               ? 'bg-white/20 text-white'
                               : completed
@@ -990,14 +1005,14 @@ export function CheckoutPage() {
             </div>
 
             {/* Main 2-Column Checkout Grid */}
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
               {/* Left Active Step Column */}
               <div className="space-y-5 lg:col-span-7">
                 {/* STEP 1: ADDRESS FORM */}
                 {step === 1 && (
                   <form
                     onSubmit={(e) => void handleContinueFromStep1(e)}
-                    className="space-y-5 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)]"
+                    className="space-y-5 rounded-2xl border border-[#EAE0F6] bg-white p-7"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -1557,7 +1572,7 @@ export function CheckoutPage() {
               </div>
 
               {/* Right Sticky Order Price Summary */}
-              <aside className="space-y-4 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)] lg:col-span-5 lg:sticky lg:top-28">
+              <aside className="space-y-4 rounded-2xl border border-[#EAE0F6] bg-white p-6 lg:col-span-5 lg:sticky lg:top-[132px]">
                 <h2 className="text-base font-extrabold text-[#1E1035]">
                   {t('orderSummary')} ({items.reduce((s, i) => s + i.quantity, 0)} {t('items')})
                 </h2>

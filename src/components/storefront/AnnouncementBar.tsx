@@ -30,7 +30,7 @@ export function AnnouncementBar() {
       aria-label="Store announcements"
       className="hidden w-full rounded-none bg-gradient-to-r from-[#6A11CB] via-[#8A2BE2] to-[#FF4D8D] text-white lg:block"
     >
-      <div className="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-5 text-xs font-semibold xl:px-6">
+      <div className="mx-auto flex h-8 max-w-[1360px] items-center justify-between gap-4 px-6 text-xs font-semibold xl:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FFE1EF]" />
           <span className="truncate">{desktopText}</span>

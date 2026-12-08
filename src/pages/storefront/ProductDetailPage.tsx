@@ -340,134 +340,135 @@ export function ProductDetailPage() {
         </nav>
 
         {/* Main Split Module */}
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          {/* Left: Product Gallery + Thumbnails */}
-          <div className="space-y-3 lg:col-span-6 lg:sticky lg:top-28">
-            <div className="overflow-hidden rounded-2xl border border-[#EFE3FF] bg-white p-3 shadow-[0_8px_28px_-14px_rgba(106,17,203,0.16)]">
-              <div className="relative overflow-hidden rounded-xl bg-[#FAF7FF]">
-                <ProductImage
-                  src={galleryImages[safeActiveImageIdx]}
-                  alt={product.name}
-                  aspectClass="aspect-square"
-                />
-                {galleryImages.length > 1 && (
-                  <>
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start xl:gap-10">
+          {/* Left: Sticky Product Gallery + Left Vertical Thumbnail Rail (xl) */}
+          <div className="lg:col-span-6 lg:sticky lg:top-[132px]">
+            <div className="flex flex-col gap-3.5 xl:flex-row-reverse xl:items-start">
+              <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white p-4">
+                <div className="relative overflow-hidden rounded-xl bg-white">
+                  <ProductImage
+                    src={galleryImages[safeActiveImageIdx]}
+                    alt={product.name}
+                    aspectClass="aspect-square"
+                  />
+                  {galleryImages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveImageIdx(
+                            (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
+                          )
+                        }
+                        aria-label="Previous product photo"
+                        className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#EAE0F6] bg-white/95 text-[#2B0B4E] shadow-sm transition-colors hover:bg-[#FAF5FF] hover:text-[#6A11CB]"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveImageIdx((prev) => (prev + 1) % galleryImages.length)
+                        }
+                        aria-label="Next product photo"
+                        className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#EAE0F6] bg-white/95 text-[#2B0B4E] shadow-sm transition-colors hover:bg-[#FAF5FF] hover:text-[#6A11CB]"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                      <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-[#1E1035]/72 px-2.5 py-0.5 text-xs font-bold tabular-nums text-white backdrop-blur-[2px]">
+                        {safeActiveImageIdx + 1} / {galleryImages.length}
+                      </span>
+                    </>
+                  )}
+                  <div className="absolute right-3 top-3 flex flex-col gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setActiveImageIdx(
-                          (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
-                        )
-                      }
-                      aria-label="Previous product photo"
-                      className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#EBD8FF] bg-white/92 text-[#2B0B4E] shadow-sm transition-colors hover:bg-[#F5ECFF] hover:text-[#6A11CB]"
+                      onClick={() => {
+                        if (!customerAccount) {
+                          navigate('/account', {
+                            state: {
+                              from: `${location.pathname}${location.search}`,
+                              reason: 'wishlist',
+                            },
+                          });
+                          return;
+                        }
+                        toggleWishlist(product.id);
+                      }}
+                      aria-label="Toggle wishlist"
+                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors ${
+                        saved
+                          ? 'border-[#FF4D8D] bg-[#FFF0F6] text-[#FF4D8D]'
+                          : 'border-[#EAE0F6] bg-white/95 text-[#6A11CB] hover:bg-[#FAF5FF]'
+                      }`}
                     >
-                      <ChevronLeft className="h-5 w-5" />
+                      <Heart className={`h-5 w-5 ${saved ? 'fill-[#FF4D8D]' : ''}`} />
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setActiveImageIdx((prev) => (prev + 1) % galleryImages.length)
-                      }
-                      aria-label="Next product photo"
-                      className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#EBD8FF] bg-white/92 text-[#2B0B4E] shadow-sm transition-colors hover:bg-[#F5ECFF] hover:text-[#6A11CB]"
+                      onClick={() => openProductShare(product)}
+                      aria-label={`${t('share')} ${displayProductName}`}
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#EAE0F6] bg-white/95 text-[#6A11CB] shadow-xs transition-colors hover:border-[#FF4D8D] hover:bg-[#FFF0F6] hover:text-[#FF4D8D]"
                     >
-                      <ChevronRight className="h-5 w-5" />
+                      <Share2 className="h-4 w-4 stroke-[2.2]" />
                     </button>
-                    <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-[#1E1035]/70 px-2.5 py-0.5 text-xs font-bold tabular-nums text-white backdrop-blur-[2px]">
-                      {safeActiveImageIdx + 1} / {galleryImages.length}
-                    </span>
-                  </>
-                )}
-                <div className="absolute right-3.5 top-3.5 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!customerAccount) {
-                        navigate('/account', {
-                          state: {
-                            from: `${location.pathname}${location.search}`,
-                            reason: 'wishlist',
-                          },
-                        });
-                        return;
-                      }
-                      toggleWishlist(product.id);
-                    }}
-                    aria-label="Toggle wishlist"
-                    className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors ${
-                      saved
-                        ? 'border-[#FF4D8D] bg-[#FFF0F6] text-[#FF4D8D]'
-                        : 'border-[#EBD8FF] bg-white/95 text-[#6A11CB] hover:bg-[#F8F2FF]'
-                    }`}
-                  >
-                    <Heart className={`h-5 w-5 ${saved ? 'fill-[#FF4D8D]' : ''}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openProductShare(product)}
-                    aria-label={`${t('share')} ${displayProductName}`}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#EBD8FF] bg-white/95 text-[#6A11CB] shadow-sm transition-colors hover:border-[#FF4D8D] hover:bg-[#FFF0F6] hover:text-[#FF4D8D]"
-                  >
-                    <Share2 className="h-4 w-4 stroke-[2.2]" />
-                  </button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {galleryImages.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                {galleryImages.map((img, idx) => (
-                  <button
-                    key={`${img}-${idx}`}
-                    type="button"
-                    onClick={() => setActiveImageIdx(idx)}
-                    className={`h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 bg-white transition-all ${
-                      idx === safeActiveImageIdx
-                        ? 'border-[#6A11CB] shadow-sm'
-                        : 'border-[#EBD8FF] opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    <ProductImage
-                      src={img}
-                      alt={`${product.name} view ${idx + 1}`}
-                      aspectClass="aspect-square"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
+              {galleryImages.length > 1 && (
+                <div className="flex gap-2.5 overflow-x-auto pb-1 xl:w-[82px] xl:shrink-0 xl:flex-col xl:overflow-x-visible xl:pb-0">
+                  {galleryImages.map((img, idx) => (
+                    <button
+                      key={`${img}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      className={`h-[76px] w-[76px] shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 bg-white p-1 transition-all xl:h-[82px] xl:w-[82px] ${
+                        idx === safeActiveImageIdx
+                          ? 'border-[#6A11CB] shadow-xs'
+                          : 'border-[#EAE0F6] opacity-75 hover:border-[#C9B3EA] hover:opacity-100'
+                      }`}
+                    >
+                      <ProductImage
+                        src={img}
+                        alt={`${product.name} view ${idx + 1}`}
+                        aspectClass="aspect-square"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Right: Purchase & Personalization Column */}
-          <div className="space-y-5 rounded-2xl border border-[#EFE3FF] bg-white p-6 shadow-[0_8px_28px_-14px_rgba(106,17,203,0.12)] lg:col-span-6">
+          {/* Right: Clean Single-Elevation Purchase & Personalization Column */}
+          <div className="space-y-6 rounded-2xl border border-[#EAE0F6] bg-white p-7 lg:col-span-6">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <p className="font-mono text-xs font-semibold text-[#7A6894]">
                     {displayCategoryName}
-                    {product.sku?.trim() ? ` · Product Code: ${product.sku.trim()}` : ''}
+                    {product.sku?.trim() ? ` · ${product.sku.trim()}` : ''}
                   </p>
+                  <span className="text-[#DCD0EF]">·</span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isOutOfStock
-                        ? 'bg-rose-50 text-rose-700'
-                        : 'bg-emerald-50 text-emerald-700'
+                    className={`text-xs font-bold ${
+                      isOutOfStock ? 'text-rose-600' : 'text-[#008C1E]'
                     }`}
                   >
-                    {isOutOfStock ? 'Unavailable' : 'Available'}
+                    {isOutOfStock ? 'Unavailable' : 'In Stock'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => openProductShare(product)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#EBD8FF] bg-[#FAF6FF] px-3 py-1 text-xs font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:border-[#6A11CB] hover:bg-[#F3E8FF]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#EAE0F6] bg-[#FAF6FF] px-3 py-1 text-xs font-bold text-[#6A11CB] whitespace-nowrap transition-colors hover:border-[#6A11CB] hover:bg-[#F3E8FF]"
                 >
                   <Share2 className="h-3.5 w-3.5 stroke-[2.2]" />
                   <span>{t('share')}</span>
                 </button>
               </div>
-              <h1 className="mt-1.5 font-display text-2xl font-bold leading-snug text-[#1E1035] xl:text-[28px]">
+              <h1 className="mt-2 font-display text-[26px] font-extrabold leading-tight tracking-tight text-[#181028] xl:text-[30px]">
                 {displayProductName}
               </h1>
 
@@ -861,20 +862,20 @@ export function ProductDetailPage() {
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
-          <section className="border-t border-[#EFE3FF] pt-8">
+          <section className="border-t border-[#EFE5FA] pt-8">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold text-[#1E1035]">
+              <h2 className="font-display text-[22px] font-extrabold tracking-tight text-[#181028]">
                 {t('relatedGifts')}
               </h2>
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#6A11CB] hover:text-[#FF4D8D]"
+                className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#6A11CB] transition-colors hover:text-[#FF4D8D]"
               >
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingBag className="h-4 w-4" />
                 <span>{t('exploreAllGifts')}</span>
               </Link>
             </div>
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-4 gap-5">
               {relatedProducts.map((rel) => (
                 <ProductCard
                   key={rel.id}

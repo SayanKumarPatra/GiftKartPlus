@@ -639,7 +639,7 @@ export function DeliveryPortalPage() {
   // =========================================================================
   const renderDeliveryHeader = () => (
     <header className="sticky top-0 z-30 w-full border-b border-[#EFE7F8] bg-white">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-3 sm:px-5">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-3 sm:px-5 lg:h-16 lg:max-w-5xl lg:px-6">
         <button
           type="button"
           onClick={handleHeaderBack}
@@ -797,13 +797,13 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[440px] px-4 py-4 sm:py-6">
-          <h1 className="mb-3 text-lg font-extrabold tracking-tight text-[#24133D]">
+        <main className="mx-auto w-full max-w-[440px] px-4 py-4 sm:py-6 lg:max-w-xl lg:px-6 lg:py-8">
+          <h1 className="mb-3 text-lg font-extrabold tracking-tight text-[#24133D] lg:mb-4 lg:text-xl">
             {copy.settingsTitle}
           </h1>
 
           {/* Single Compact Grouped Settings Card */}
-          <div className="divide-y divide-[#F0E9F7] overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white">
+          <div className="divide-y divide-[#F0E9F7] overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white lg:shadow-[0_14px_34px_-22px_rgba(74,20,140,0.2)]">
             {/* Row 1: Language Selection (English Default / বাংলা Tiro Bangla) */}
             <div className="p-3.5">
               <div className="mb-2.5 flex items-center gap-2">
@@ -936,8 +936,8 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[460px] px-4 py-5 sm:py-8">
-          <div className="overflow-hidden rounded-2xl border border-[#CBE4D8] bg-white">
+        <main className="mx-auto w-full max-w-[460px] px-4 py-5 sm:py-8 lg:max-w-xl lg:px-6 lg:py-10">
+          <div className="overflow-hidden rounded-2xl border border-[#CBE4D8] bg-white lg:shadow-[0_18px_42px_-24px_rgba(8,122,85,0.22)]">
             <div className="flex flex-col items-center border-b border-[#E3F3EA] bg-[#F4FBF7] px-5 pt-5 pb-5 text-center">
               <Suspense
                 fallback={
@@ -1070,19 +1070,19 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6">
+        <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6 lg:max-w-2xl lg:px-6 lg:pt-8">
           {renderFlowStepper(3)}
 
-          <div className="mb-3">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#24133D]">
+          <div className="mb-3 lg:mb-4">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#24133D] lg:text-2xl">
               {copy.paymentConfirmTitle}
             </h1>
-            <p className="mt-0.5 text-xs font-medium text-[#6B5F7D]">
+            <p className="mt-0.5 text-xs font-medium text-[#6B5F7D] lg:text-[13px]">
               {copy.paymentConfirmSubtitle}
             </p>
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white">
+          <section className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white lg:shadow-[0_16px_40px_-24px_rgba(74,20,140,0.2)]">
             {/* Payable Summary Bar */}
             <div className="flex items-center justify-between gap-3 border-b border-[#EFE7F8] bg-[#FAF5FD] px-4 py-3.5">
               <div>
@@ -1341,19 +1341,19 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6">
+        <main className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:pt-6 lg:max-w-2xl lg:px-6 lg:pt-8">
           {renderFlowStepper(2)}
 
-          <div className="mb-3">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#24133D]">
+          <div className="mb-3 lg:mb-4">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#24133D] lg:text-2xl">
               {copy.deliveryConfirmTitle}
             </h1>
-            <p className="mt-0.5 text-xs font-medium text-[#6B5F7D]">
+            <p className="mt-0.5 text-xs font-medium text-[#6B5F7D] lg:text-[13px]">
               {copy.deliveryConfirmSubtitle}
             </p>
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white">
+          <section className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white lg:shadow-[0_16px_40px_-24px_rgba(74,20,140,0.2)]">
             {/* Compact Recipient & Order Recap */}
             <div className="space-y-2 border-b border-[#EFE7F8] bg-[#FAF6FE] p-4 text-xs">
               <div className="flex items-center justify-between gap-2">
@@ -1498,17 +1498,17 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-3xl px-4 pt-4 sm:pt-6">
+        <main className="mx-auto w-full max-w-3xl px-4 pt-4 sm:pt-6 lg:max-w-5xl lg:px-6 lg:pt-8">
           {!cannotProceedDelivery && renderFlowStepper(1)}
 
           {/* Order Header Summary Bar */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#EAE0F6] bg-white px-4 py-3.5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#EAE0F6] bg-white px-4 py-3.5 lg:mb-5 lg:px-6 lg:py-4">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wide text-[#7D6C94]">
                 {copy.orderDetailsTitle}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-[#24133D]">
+                <h1 className="text-lg font-extrabold tracking-tight text-[#24133D] lg:text-xl">
                   #{activeOrder.orderNumber}
                 </h1>
                 <span className="inline-flex rounded-full bg-[#F5EBFA] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9C1B86]">
@@ -1528,7 +1528,7 @@ export function DeliveryPortalPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
             {/* Customer Information Card */}
             <section className="overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white lg:col-span-5">
               <div className="flex items-center gap-2 border-b border-[#F3ECFA] bg-[#FAF6FE] px-4 py-2.5 text-[#6A1B9A]">
@@ -1697,107 +1697,125 @@ export function DeliveryPortalPage() {
       >
         {renderDeliveryHeader()}
 
-        <main className="mx-auto w-full max-w-[440px] px-4 pt-7 pb-10 sm:mt-8 sm:rounded-3xl sm:border sm:border-[#EFE7F8] sm:bg-white sm:p-7">
-          <div className="text-center">
-            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-[#24133D]">
+        <main className="mx-auto w-full max-w-[440px] px-4 pt-7 pb-10 sm:mt-8 sm:rounded-3xl sm:border sm:border-[#EFE7F8] sm:bg-white sm:p-7 lg:mt-10 lg:max-w-4xl lg:p-9 lg:shadow-[0_18px_46px_-26px_rgba(74,20,140,0.22)]">
+          <div className="text-center lg:text-left">
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-[#24133D] lg:text-[28px]">
               {copy.searchTitle}
             </h1>
-            <p className="mt-1.5 text-[13.5px] font-medium text-[#6B5F7D]">
+            <p className="mt-1.5 text-[13.5px] font-medium text-[#6B5F7D] lg:text-[14px]">
               {copy.searchSubtitle}
             </p>
           </div>
 
-          {/* Primary Camera Barcode / QR Scan Button */}
-          <button
-            type="button"
-            disabled={searching}
-            onClick={() => {
-              unlockScannerAudio();
-              setSearchError(null);
-              setScannerOpen(true);
-            }}
-            className={`${PRIMARY_BTN} mt-6 h-[54px] w-full text-[15px]`}
-          >
-            <Scan className="h-5 w-5 shrink-0 stroke-[2.2]" />
-            <span>{copy.scanBarcodeCta}</span>
-          </button>
+          <div className="lg:mt-7 lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-7">
+            {/* Left Column on Desktop: Primary Camera Barcode / QR Scan */}
+            <div className="lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:rounded-2xl lg:border lg:border-[#EFE7F8] lg:bg-[#FAF6FE] lg:p-6">
+              <div className="hidden lg:flex lg:flex-col lg:items-center lg:pb-5 lg:pt-2 lg:text-center">
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#9C1B86] shadow-xs ring-1 ring-[#EAE0F6]">
+                  <Scan className="h-8 w-8 stroke-[2]" />
+                </span>
+                <p className="mt-3 text-sm font-extrabold text-[#24133D]">
+                  {copy.scanBarcodeCta}
+                </p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#6B5F7D]">
+                  {copy.orderIdHint}
+                </p>
+              </div>
 
-          {/* Hairline OR Divider */}
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-[#EAE3F2]" />
-            <span className="rounded-full bg-[#F5EFFA] px-3.5 py-0.5 text-xs font-bold text-[#6B5F7D]">
-              {copy.orDivider}
-            </span>
-            <div className="h-px flex-1 bg-[#EAE3F2]" />
-          </div>
-
-          {/* Manual Order ID Search Form */}
-          <form onSubmit={handleOrderSearch} className="space-y-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#4A148C]" />
-              <input
-                ref={searchInputRef}
-                id="delivery-order-id"
-                type="text"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                value={orderQuery}
-                onChange={(e) => {
-                  setOrderQuery(e.target.value.toUpperCase());
+              <button
+                type="button"
+                disabled={searching}
+                onClick={() => {
+                  unlockScannerAudio();
                   setSearchError(null);
+                  setScannerOpen(true);
                 }}
-                placeholder={copy.orderIdPlaceholder}
-                className="h-[52px] w-full rounded-xl border border-[#C7B3DF] bg-white pr-10 pl-10 text-[14.5px] font-bold text-[#24133D] placeholder:font-medium placeholder:text-[#7D7090] focus:border-[#9C1B86] focus:ring-2 focus:ring-[#9C1B86]/15 focus:outline-none"
-              />
-              {orderQuery && (
-                <button
-                  type="button"
-                  aria-label={copy.clearInput}
-                  onClick={() => {
-                    setOrderQuery('');
-                    setSearchError(null);
-                    searchInputRef.current?.focus();
-                  }}
-                  className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7D7090] hover:bg-[#F5EFFA] hover:text-[#4A148C]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
+                className={`${PRIMARY_BTN} mt-6 h-[54px] w-full text-[15px] lg:mt-0`}
+              >
+                <Scan className="h-5 w-5 shrink-0 stroke-[2.2]" />
+                <span>{copy.scanBarcodeCta}</span>
+              </button>
             </div>
 
-            {searchError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-bold leading-relaxed text-[#B91C1C]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{searchError}</span>
+            {/* Hairline OR Divider (Mobile Only) */}
+            <div className="my-5 flex items-center gap-3 lg:hidden">
+              <div className="h-px flex-1 bg-[#EAE3F2]" />
+              <span className="rounded-full bg-[#F5EFFA] px-3.5 py-0.5 text-xs font-bold text-[#6B5F7D]">
+                {copy.orDivider}
+              </span>
+              <div className="h-px flex-1 bg-[#EAE3F2]" />
+            </div>
+
+            {/* Right Column on Desktop: Manual Order ID Search Form */}
+            <div className="lg:col-span-7 lg:flex lg:flex-col lg:justify-center lg:rounded-2xl lg:border lg:border-[#EFE7F8] lg:bg-white lg:p-6">
+              <form onSubmit={handleOrderSearch} className="space-y-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#4A148C]" />
+                  <input
+                    ref={searchInputRef}
+                    id="delivery-order-id"
+                    type="text"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    value={orderQuery}
+                    onChange={(e) => {
+                      setOrderQuery(e.target.value.toUpperCase());
+                      setSearchError(null);
+                    }}
+                    placeholder={copy.orderIdPlaceholder}
+                    className="h-[52px] w-full rounded-xl border border-[#C7B3DF] bg-white pr-10 pl-10 text-[14.5px] font-bold text-[#24133D] placeholder:font-medium placeholder:text-[#7D7090] focus:border-[#9C1B86] focus:ring-2 focus:ring-[#9C1B86]/15 focus:outline-none"
+                  />
+                  {orderQuery && (
+                    <button
+                      type="button"
+                      aria-label={copy.clearInput}
+                      onClick={() => {
+                        setOrderQuery('');
+                        setSearchError(null);
+                        searchInputRef.current?.focus();
+                      }}
+                      className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7D7090] hover:bg-[#F5EFFA] hover:text-[#4A148C]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {searchError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-bold leading-relaxed text-[#B91C1C]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{searchError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={searching || !orderQuery.trim()}
+                  className={`${PRIMARY_BTN} h-[52px] w-full text-[15px]`}
+                >
+                  {searching ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+                      <span>{copy.searchingOrder}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-4.5 w-4.5 stroke-[2.3]" />
+                      <span>{copy.findOrderCta}</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* Compact Order ID Instruction Strip */}
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#EFE7F8] bg-[#FAF7FD] px-3.5 py-3 text-xs font-medium leading-relaxed text-[#5C4A78]">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#9C1B86]" />
+                <span>{copy.orderIdHint}</span>
               </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={searching || !orderQuery.trim()}
-              className={`${PRIMARY_BTN} h-[52px] w-full text-[15px]`}
-            >
-              {searching ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
-                  <span>{copy.searchingOrder}</span>
-                </>
-              ) : (
-                <>
-                  <Search className="h-4.5 w-4.5 stroke-[2.3]" />
-                  <span>{copy.findOrderCta}</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Compact Order ID Instruction Strip */}
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#EFE7F8] bg-[#FAF7FD] px-3.5 py-3 text-xs font-medium leading-relaxed text-[#5C4A78]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#9C1B86]" />
-            <span>{copy.orderIdHint}</span>
+            </div>
           </div>
         </main>
 
@@ -1832,7 +1850,7 @@ export function DeliveryPortalPage() {
     >
       {renderDeliveryHeader()}
 
-      <main className="mx-auto w-full max-w-[440px] px-4 pt-5 pb-10 sm:pt-8">
+      <main className="mx-auto w-full max-w-[440px] px-4 pt-5 pb-10 sm:pt-8 lg:max-w-4xl lg:px-6 lg:pt-12">
         {statusLoading ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#EBD8FF] border-t-[#9C1B86]" />
@@ -1895,82 +1913,91 @@ export function DeliveryPortalPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleUnlockSubmit} className="space-y-4">
-            {/* Clean Transparent Purple Delivery Scooter Illustration */}
-            <div className="flex justify-center pt-1">
-              <img
-                src={DELIVERY_SCOOTER_IMAGE}
-                alt="GiftKart Delivery Scooter"
-                width={678}
-                height={487}
-                decoding="async"
-                fetchPriority="high"
-                referrerPolicy="no-referrer"
-                className="h-auto w-full max-w-[235px] object-contain sm:max-w-[260px]"
-              />
-            </div>
-
-            {/* Centered Heading & Subtitle */}
-            <div className="text-center">
-              <h1 className="text-[25px] font-extrabold leading-tight tracking-tight text-[#24133D]">
-                {copy.pinTitle}
-              </h1>
-              <p className="mx-auto mt-1.5 max-w-[310px] text-[13.5px] font-medium leading-relaxed text-[#6B5F7D]">
-                {copy.pinSubtitle}
-              </p>
-            </div>
-
-            {/* Delivery PIN Input with Key Icon & Show/Hide Toggle */}
-            <div className="relative pt-1">
-              <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 mt-0.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7B1FA2]" />
-              <input
-                type={showPin ? 'text' : 'password'}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={8}
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8));
-                  setPinError(null);
-                }}
-                placeholder={copy.pinPlaceholder}
-                className="h-[52px] w-full rounded-xl border border-[#B99AD9] bg-white pr-11 pl-10 text-base font-extrabold tracking-[0.22em] text-[#24133D] placeholder:tracking-normal placeholder:text-[13.5px] placeholder:font-medium placeholder:text-[#7D7090] focus:border-[#9C1B86] focus:ring-2 focus:ring-[#9C1B86]/15 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPin((prev) => !prev)}
-                aria-label={showPin ? copy.hidePin : copy.showPin}
-                className="absolute top-1/2 right-2.5 mt-0.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7B1FA2] hover:bg-[#F5EEFC]"
-              >
-                {showPin ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
-              </button>
-            </div>
-
-            {pinError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-bold text-[#B91C1C]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{pinError}</span>
+          <form
+            onSubmit={handleUnlockSubmit}
+            className="space-y-4 lg:grid lg:grid-cols-12 lg:items-center lg:space-y-0 lg:overflow-hidden lg:rounded-3xl lg:border lg:border-[#E8DCF7] lg:bg-white lg:shadow-[0_20px_50px_-28px_rgba(74,20,140,0.22)]"
+          >
+            {/* Left Visual Brand Column on Desktop (Vertical Top on Mobile) */}
+            <div className="space-y-4 lg:col-span-5 lg:flex lg:h-full lg:flex-col lg:items-center lg:justify-center lg:border-r lg:border-[#EFE7F8] lg:bg-gradient-to-br lg:from-[#FAF4FF] lg:to-[#F3E8FF] lg:px-8 lg:py-10">
+              {/* Clean Transparent Purple Delivery Scooter Illustration */}
+              <div className="flex justify-center pt-1 lg:pt-0">
+                <img
+                  src={DELIVERY_SCOOTER_IMAGE}
+                  alt="GiftKart Delivery Scooter"
+                  width={678}
+                  height={487}
+                  decoding="async"
+                  fetchPriority="high"
+                  referrerPolicy="no-referrer"
+                  className="h-auto w-full max-w-[235px] object-contain sm:max-w-[260px]"
+                />
               </div>
-            )}
 
-            {/* Primary Portal Login Button */}
-            <button
-              type="submit"
-              disabled={pinSubmitting || pinInput.trim().length < 4}
-              className={`${PRIMARY_BTN} h-[52px] w-full text-[15px]`}
-            >
-              <ShieldCheck className="h-5 w-5" />
-              <span>{pinSubmitting ? copy.pinVerifying : copy.pinSubmit}</span>
-              <ArrowRight className="h-4.5 w-4.5" />
-            </button>
+              {/* Centered Heading & Subtitle */}
+              <div className="text-center">
+                <h1 className="text-[25px] font-extrabold leading-tight tracking-tight text-[#24133D]">
+                  {copy.pinTitle}
+                </h1>
+                <p className="mx-auto mt-1.5 max-w-[310px] text-[13.5px] font-medium leading-relaxed text-[#6B5F7D]">
+                  {copy.pinSubtitle}
+                </p>
+              </div>
+            </div>
 
-            {/* Compact PIN Instruction Box */}
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-[#EFE7F8] bg-[#FAF7FD] px-3.5 py-2.5 text-xs font-medium text-[#5C4A78]">
-              <Info className="h-4 w-4 shrink-0 text-[#9C1B86]" />
-              <span>{copy.pinHint}</span>
+            {/* Right PIN Entry Column on Desktop */}
+            <div className="space-y-4 lg:col-span-7 lg:p-10">
+              {/* Delivery PIN Input with Key Icon & Show/Hide Toggle */}
+              <div className="relative pt-1 lg:pt-0">
+                <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 mt-0.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7B1FA2] lg:mt-0" />
+                <input
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8));
+                    setPinError(null);
+                  }}
+                  placeholder={copy.pinPlaceholder}
+                  className="h-[52px] w-full rounded-xl border border-[#B99AD9] bg-white pr-11 pl-10 text-base font-extrabold tracking-[0.22em] text-[#24133D] placeholder:tracking-normal placeholder:text-[13.5px] placeholder:font-medium placeholder:text-[#7D7090] focus:border-[#9C1B86] focus:ring-2 focus:ring-[#9C1B86]/15 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin((prev) => !prev)}
+                  aria-label={showPin ? copy.hidePin : copy.showPin}
+                  className="absolute top-1/2 right-2.5 mt-0.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#7B1FA2] hover:bg-[#F5EEFC] lg:mt-0"
+                >
+                  {showPin ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
+                </button>
+              </div>
+
+              {pinError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-bold text-[#B91C1C]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{pinError}</span>
+                </div>
+              )}
+
+              {/* Primary Portal Login Button */}
+              <button
+                type="submit"
+                disabled={pinSubmitting || pinInput.trim().length < 4}
+                className={`${PRIMARY_BTN} h-[52px] w-full text-[15px]`}
+              >
+                <ShieldCheck className="h-5 w-5" />
+                <span>{pinSubmitting ? copy.pinVerifying : copy.pinSubmit}</span>
+                <ArrowRight className="h-4.5 w-4.5" />
+              </button>
+
+              {/* Compact PIN Instruction Box */}
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-[#EFE7F8] bg-[#FAF7FD] px-3.5 py-2.5 text-xs font-medium text-[#5C4A78] lg:justify-start">
+                <Info className="h-4 w-4 shrink-0 text-[#9C1B86]" />
+                <span>{copy.pinHint}</span>
+              </div>
             </div>
           </form>
         )}

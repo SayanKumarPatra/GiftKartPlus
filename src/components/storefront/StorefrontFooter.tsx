@@ -164,29 +164,32 @@ export function StorefrontFooter() {
         isHome ? 'block' : 'hidden md:block'
       }`}
     >
-      {/* COMPACT DESKTOP 5-COLUMN FOOTER (>= 1024px) */}
-      <div className="mx-auto hidden max-w-7xl px-5 py-6 lg:block xl:px-6">
-        <div className="grid grid-cols-12 items-start gap-5 xl:gap-6">
+      {/* REFINED DESKTOP 5-COLUMN FOOTER (>= 900px) */}
+      <div className="mx-auto hidden max-w-[1360px] px-6 py-10 lg:block xl:px-8">
+        <div className="grid grid-cols-12 items-start gap-8 xl:gap-10">
           {/* Column 1: Brand + Short Copy + Social */}
           <div className="col-span-3 min-w-0">
             <Link to="/" aria-label="GiftKart Home" className="inline-block">
-              <BrandLogo size="sm" showTagline />
+              <BrandLogo size="md" showTagline />
             </Link>
-            <p className="mt-2 text-xs leading-relaxed text-[#594A6B]">
+            <p className="mt-3 text-[13px] leading-relaxed text-[#594A6B]">
               {footerDesc}
             </p>
-            <div className="mt-3">{socialButtons}</div>
+            <div className="mt-4">{socialButtons}</div>
           </div>
 
           {/* Column 2: Quick Links */}
           <div className="col-span-2 min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#2B0B4E]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#2B0B4E]">
               {t('quickLinks')}
             </h3>
-            <ul className="mt-2.5 space-y-1.5 text-xs font-medium text-[#594A6B]">
+            <ul className="mt-3.5 space-y-2.5 text-[13px] font-medium text-[#594A6B]">
               {QUICK_LINKS.map((item) => (
                 <li key={item.to + item.label}>
-                  <Link to={item.to} className="inline-block transition-colors hover:text-[#6A11CB]">
+                  <Link
+                    to={item.to}
+                    className="inline-block transition-colors duration-150 hover:text-[#6A11CB]"
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -196,13 +199,16 @@ export function StorefrontFooter() {
 
           {/* Column 3: Customer Support */}
           <div className="col-span-2 min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#2B0B4E]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#2B0B4E]">
               {t('footerSupport')}
             </h3>
-            <ul className="mt-2.5 space-y-1.5 text-xs font-medium text-[#594A6B]">
+            <ul className="mt-3.5 space-y-2.5 text-[13px] font-medium text-[#594A6B]">
               {SUPPORT_LINKS.map((item) => (
                 <li key={item.to}>
-                  <Link to={item.to} className="inline-block transition-colors hover:text-[#6A11CB]">
+                  <Link
+                    to={item.to}
+                    className="inline-block transition-colors duration-150 hover:text-[#6A11CB]"
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -212,13 +218,16 @@ export function StorefrontFooter() {
 
           {/* Column 4: About GiftKart */}
           <div className="col-span-2 min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#2B0B4E]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#2B0B4E]">
               {t('footerCompany')}
             </h3>
-            <ul className="mt-2.5 space-y-1.5 text-xs font-medium text-[#594A6B]">
+            <ul className="mt-3.5 space-y-2.5 text-[13px] font-medium text-[#594A6B]">
               {ABOUT_LINKS.map((item) => (
                 <li key={item.to + item.label}>
-                  <Link to={item.to} className="inline-block transition-colors hover:text-[#6A11CB]">
+                  <Link
+                    to={item.to}
+                    className="inline-block transition-colors duration-150 hover:text-[#6A11CB]"
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -228,28 +237,28 @@ export function StorefrontFooter() {
 
           {/* Column 5: Delivery & Contact */}
           <div className="col-span-3 min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#2B0B4E]">
+            <h3 className="text-[12px] font-extrabold uppercase tracking-wider text-[#2B0B4E]">
               {t('deliveryInfo')}
             </h3>
-            <ul className="mt-2.5 space-y-1.5 text-xs font-semibold text-[#2B0B4E]">
-              <li className="flex items-start gap-1.5">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF4D8D]" />
-                <span>{officialDeliveryAddress}</span>
+            <ul className="mt-3.5 space-y-2 text-[13px] font-semibold text-[#2B0B4E]">
+              <li className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D8D]" />
+                <span className="leading-snug">{officialDeliveryAddress}</span>
               </li>
             </ul>
-            <div className="mt-3 space-y-1.5 text-xs text-[#594A6B]">
+            <div className="mt-4 space-y-2 text-[13px] text-[#594A6B]">
               <a
                 href={`mailto:${supportEmail}`}
-                className="flex items-center gap-1.5 break-all transition-colors hover:text-[#6A11CB]"
+                className="flex items-center gap-2 break-all transition-colors duration-150 hover:text-[#6A11CB]"
               >
-                <Mail className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
+                <Mail className="h-4 w-4 shrink-0 text-[#6A11CB]" />
                 <span>{supportEmail}</span>
               </a>
               <a
                 href={supportPhoneTel}
-                className="flex items-center gap-1.5 whitespace-nowrap tabular-nums transition-colors hover:text-[#6A11CB]"
+                className="flex items-center gap-2 whitespace-nowrap tabular-nums transition-colors duration-150 hover:text-[#6A11CB]"
               >
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[#6A11CB]" />
+                <Phone className="h-4 w-4 shrink-0 text-[#6A11CB]" />
                 <span>{supportPhone}</span>
               </a>
             </div>
@@ -535,13 +544,14 @@ export function StorefrontFooter() {
       )}
 
       {/* Compact Solid Royal Purple Bottom Bar — Tablet & Desktop (>= 768px) */}
-      <div className="hidden bg-[#6A11CB] px-4 py-2 text-center text-[11px] font-medium text-white md:block">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+      <div className="hidden bg-[#6A11CB] px-4 py-2.5 text-center text-[11.5px] font-medium text-white md:block lg:px-6 xl:px-8">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-center gap-x-3 gap-y-1 lg:justify-between">
           <span>{copyrightText}</span>
-          <span className="text-white/40">|</span>
-          <span>{t('madeInBengal')}</span>
-          <span className="text-white/40">|</span>
-          <span className="text-white/85">{officialDeliveryAddress}</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+            <span>{t('madeInBengal')}</span>
+            <span className="text-white/40">|</span>
+            <span className="text-white/90">{officialDeliveryAddress}</span>
+          </div>
         </div>
       </div>
     </footer>

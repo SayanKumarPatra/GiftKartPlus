@@ -12,7 +12,6 @@ const LazyDesktopHomePage = lazy(() =>
     default: function DesktopHomeSections() {
       return (
         <>
-          <m.DesktopDeliveryLocationBar />
           <m.HeroSliderSection />
           <m.ShopByCategorySection />
           <m.TrendingGiftsSection />
@@ -55,16 +54,21 @@ function MobileHomeSkeleton() {
 
 function DesktopHomeSkeleton() {
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 px-6 py-3 xl:px-8">
-      <div className="h-[235px] w-full animate-pulse rounded-2xl bg-[#F4ECFF] xl:h-[275px]" />
-      <div className="grid grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, idx) => (
-          <div key={idx} className="h-28 animate-pulse rounded-xl bg-[#FAF5FF]" />
+    <div className="mx-auto max-w-[1360px] space-y-6 px-6 py-5 xl:px-8">
+      <div className="h-[300px] w-full animate-pulse rounded-[22px] bg-[#F4ECFF] xl:h-[360px]" />
+      <div className="grid grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div key={idx} className="h-16 animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-3.5 xl:grid-cols-5">
+      <div className="grid grid-cols-5 gap-5">
         {Array.from({ length: 5 }).map((_, idx) => (
-          <div key={idx} className="h-[280px] animate-pulse rounded-xl bg-[#FAF5FF]" />
+          <div key={idx} className="h-40 animate-pulse rounded-2xl bg-[#FAF5FF]" />
+        ))}
+      </div>
+      <div className="grid grid-cols-4 gap-4 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, idx) => (
+          <div key={idx} className="h-[300px] animate-pulse rounded-2xl bg-[#FAF5FF]" />
         ))}
       </div>
     </div>

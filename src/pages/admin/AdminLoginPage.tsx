@@ -8,6 +8,9 @@ import {
   KeyRound,
   Lock,
   Mail,
+  Package,
+  ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -112,20 +115,61 @@ export function AdminLoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F8F7] px-4 py-8 text-[#172B25]">
-      <div className="w-full max-w-[390px]">
-        <div className="rounded-[26px] border border-[#E1EAE5] bg-white p-6 shadow-[0_18px_42px_-22px_rgba(7,91,67,0.16)] sm:p-7">
-          {/* Minimal Brand Header */}
-          <div className="flex flex-col items-center text-center">
-            <BrandLogo size="md" />
-            <h1 className="mt-4 text-[19px] font-extrabold tracking-tight text-[#172B25]">
-              {isFirstTimeSetup ? 'Account Setup' : 'Admin Sign In'}
-            </h1>
-            <p className="mt-1 text-[12px] font-medium text-[#71817A]">
-              Enter your credentials to continue.
-            </p>
+      <div className="w-full max-w-[390px] lg:max-w-[820px]">
+        <div className="overflow-hidden rounded-[26px] border border-[#E1EAE5] bg-white shadow-[0_18px_42px_-22px_rgba(7,91,67,0.16)] lg:grid lg:grid-cols-12">
+          {/* Desktop Left Deep-Green Brand Workspace Panel (hidden on mobile) */}
+          <div className="hidden lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:bg-[#075B43] lg:p-8 lg:text-white">
+            <div>
+              <BrandLogo size="md" inverted />
+              <p className="mt-5 text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
+                Store Operations
+              </p>
+              <h2 className="mt-1.5 text-[22px] font-extrabold leading-snug tracking-tight text-white">
+                GiftKart Admin Workspace
+              </h2>
+              <p className="mt-2 text-[12.5px] leading-relaxed text-white/75">
+                Manage catalog inventory, process live customer orders, and configure storefront campaigns in one place.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 border-t border-white/15 pt-5 text-[12px] font-semibold text-white/90">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-200">
+                  <Package className="h-3.5 w-3.5" />
+                </span>
+                <span>Catalog, pricing & discount controls</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-200">
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                </span>
+                <span>Real-time order tracking & invoices</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-200">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </span>
+                <span>Role-verified administrator access</span>
+              </div>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+          {/* Right Form Column (Full-width single card on mobile) */}
+          <div className="p-6 sm:p-7 lg:col-span-7 lg:p-9">
+            {/* Minimal Brand Header */}
+            <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+              <div className="lg:hidden">
+                <BrandLogo size="md" />
+              </div>
+              <h1 className="mt-4 text-[19px] font-extrabold tracking-tight text-[#172B25] lg:mt-0 lg:text-[22px]">
+                {isFirstTimeSetup ? 'Account Setup' : 'Admin Sign In'}
+              </h1>
+              <p className="mt-1 text-[12px] font-medium text-[#71817A] lg:text-[13px]">
+                Enter your credentials to continue.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {/* Email */}
             <div>
               <label
@@ -244,14 +288,15 @@ export function AdminLoginPage() {
             </button>
           </form>
 
-          <div className="mt-5 border-t border-[#EDF3F0] pt-4 text-center">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#71817A] transition-colors hover:text-[#087A55]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Return to Store</span>
-            </Link>
+            <div className="mt-5 border-t border-[#EDF3F0] pt-4 text-center lg:text-left">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#71817A] transition-colors hover:text-[#087A55]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Return to Store</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

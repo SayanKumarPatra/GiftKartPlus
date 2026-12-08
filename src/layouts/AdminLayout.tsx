@@ -33,19 +33,39 @@ import {
 } from '../context/AdminNavigationContext';
 import { useHistoryOverlay } from '../hooks/useHistoryOverlay';
 
-const SIDEBAR_ITEMS = [
-  { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
-  { to: '/admin/products', label: 'Products', Icon: Package, end: false },
-  { to: '/admin/categories', label: 'Categories', Icon: LayoutGrid, end: false },
-  { to: '/admin/orders', label: 'Orders', Icon: ShoppingCart, end: false },
-  { to: '/admin/customers', label: 'Customers', Icon: Users, end: false },
-  { to: '/admin/reviews', label: 'Reviews', Icon: Star, end: false },
-  { to: '/admin/banners', label: 'Banners', Icon: ImageIcon, end: false },
-  { to: '/admin/offers', label: 'Offers', Icon: Tag, end: false },
-  { to: '/admin/payments', label: 'Payments', Icon: CreditCard, end: false },
-  { to: '/admin/settings', label: 'Settings', Icon: Settings, end: false },
-  { to: '/admin/security', label: 'Security', Icon: ShieldCheck, end: false },
-  { to: '/admin/recently-deleted', label: 'Recently Deleted', Icon: Trash2, end: false },
+const SIDEBAR_GROUPS = [
+  {
+    heading: 'Overview',
+    items: [
+      { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
+    ],
+  },
+  {
+    heading: 'Store & Orders',
+    items: [
+      { to: '/admin/orders', label: 'Orders', Icon: ShoppingCart, end: false },
+      { to: '/admin/products', label: 'Products', Icon: Package, end: false },
+      { to: '/admin/categories', label: 'Categories', Icon: LayoutGrid, end: false },
+      { to: '/admin/customers', label: 'Customers', Icon: Users, end: false },
+      { to: '/admin/reviews', label: 'Reviews', Icon: Star, end: false },
+    ],
+  },
+  {
+    heading: 'Growth & Finance',
+    items: [
+      { to: '/admin/banners', label: 'Banners', Icon: ImageIcon, end: false },
+      { to: '/admin/offers', label: 'Offers', Icon: Tag, end: false },
+      { to: '/admin/payments', label: 'Payments', Icon: CreditCard, end: false },
+    ],
+  },
+  {
+    heading: 'System',
+    items: [
+      { to: '/admin/settings', label: 'Settings', Icon: Settings, end: false },
+      { to: '/admin/security', label: 'Security', Icon: ShieldCheck, end: false },
+      { to: '/admin/recently-deleted', label: 'Recently Deleted', Icon: Trash2, end: false },
+    ],
+  },
 ];
 
 const MORE_DRAWER_ITEMS = [
@@ -261,68 +281,77 @@ function AdminLayoutShell() {
 
   return (
     <div className="min-h-screen bg-[#F5F8F7] text-[#172B25] lg:flex">
-      {/* Premium Deep Green Desktop Left Sidebar (>= 1024px) */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[242px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[#064E3B] lg:bg-[#075B43] lg:text-white">
+      {/* Premium Deep Green Desktop Left Sidebar (>= 900px) */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[252px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[#064E3B] lg:bg-[#075B43] lg:text-white">
         {/* Official Original GiftKart Logo inside crisp white container (zero color/ratio distortion) */}
         <div className="border-b border-white/10 px-4 pb-3.5 pt-4">
           <Link to="/admin" className="block">
             <BrandLogo size="sm" inverted />
           </Link>
           <p className="mt-1.5 pl-0.5 text-[11px] font-semibold tracking-wide text-white/75">
-            Admin Panel
+            Admin Workspace
           </p>
         </div>
 
-        {/* Exact 12 Navigation Items */}
-        <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-3.5">
-          {SIDEBAR_ITEMS.map(({ to, label, Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] transition-all ${
-                  isActive
-                    ? 'bg-[#10A875] font-bold text-white shadow-[0_6px_16px_-6px_rgba(0,0,0,0.3)]'
-                    : 'font-medium text-white/85 hover:bg-white/10 hover:text-white'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Icon
-                      className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                        isActive ? 'text-white' : 'text-white/80 group-hover:text-white'
-                      }`}
-                    />
-                    <span className="truncate">{label}</span>
-                  </span>
-                  {to === '/admin/orders' && pendingOrdersCount > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+        {/* Grouped 12 Navigation Items for Instant Desktop Scanability */}
+        <nav className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4">
+          {SIDEBAR_GROUPS.map((group) => (
+            <div key={group.heading}>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-white/50">
+                {group.heading}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map(({ to, label, Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      `group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-[13px] transition-all ${
                         isActive
-                          ? 'bg-white text-[#075B43]'
-                          : 'bg-[#10A875] text-white'
-                      }`}
-                    >
-                      {pendingOrdersCount}
-                    </span>
-                  )}
-                  {to === '/admin/reviews' && realReviewsCount > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                        isActive
-                          ? 'bg-white/25 text-white'
-                          : 'bg-[#10A875] text-white'
-                      }`}
-                    >
-                      {realReviewsCount}
-                    </span>
-                  )}
-                </>
-              )}
-            </NavLink>
+                          ? 'bg-[#10A875] font-bold text-white shadow-[0_6px_16px_-6px_rgba(0,0,0,0.3)]'
+                          : 'font-medium text-white/85 hover:bg-white/10 hover:text-white'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Icon
+                            className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+                              isActive ? 'text-white' : 'text-white/75 group-hover:text-white'
+                            }`}
+                          />
+                          <span className="truncate">{label}</span>
+                        </span>
+                        {to === '/admin/orders' && pendingOrdersCount > 0 && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              isActive
+                                ? 'bg-white text-[#075B43]'
+                                : 'bg-[#10A875] text-white'
+                            }`}
+                          >
+                            {pendingOrdersCount}
+                          </span>
+                        )}
+                        {to === '/admin/reviews' && realReviewsCount > 0 && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              isActive
+                                ? 'bg-white/25 text-white'
+                                : 'bg-[#10A875] text-white'
+                            }`}
+                          >
+                            {realReviewsCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
@@ -442,9 +471,8 @@ function AdminLayoutShell() {
                 >
                   <Bell className="h-[19px] w-[19px]" />
                   {totalAlerts > 0 && (
-                    <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444] opacity-60" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#EF4444] ring-2 ring-white" />
+                    <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold tabular-nums text-white ring-2 ring-[#F5F8F7]">
+                      {totalAlerts > 99 ? '99+' : totalAlerts}
                     </span>
                   )}
                 </Link>

@@ -68,10 +68,10 @@ export const ProductCard = memo(function ProductCard({
   }
 
   return (
-    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#ECE4F5] bg-white shadow-[0_1px_4px_rgba(43,11,78,0.04)] transition-all duration-200 hover:border-[#D7B9FA] hover:shadow-[0_12px_26px_-12px_rgba(106,17,203,0.18)]">
-      {/* Flush Product Image (Compact on Mobile, Square on Desktop) */}
-      <div className="relative overflow-hidden bg-[#FAF7FD]">
-        <Link to={`/product/${product.slug}`} className="block">
+    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#ECE4F5] bg-white shadow-[0_1px_4px_rgba(43,11,78,0.04)] transition-all duration-200 hover:border-[#D7B9FA] hover:shadow-[0_12px_26px_-12px_rgba(106,17,203,0.18)] lg:rounded-2xl lg:hover:-translate-y-0.5 lg:hover:shadow-[0_16px_32px_-16px_rgba(106,17,203,0.2)]">
+      {/* Flush Product Image (Compact on Mobile, Crisp Pure-White Square on Desktop) */}
+      <div className="relative overflow-hidden bg-[#FAF7FD] lg:border-b lg:border-[#F4ECFC] lg:bg-white">
+        <Link to={`/product/${product.slug}`} className="block lg:p-2">
           <ProductImage
             src={product.images[0]}
             alt={displayName}
@@ -85,7 +85,7 @@ export const ProductCard = memo(function ProductCard({
             type="button"
             onClick={handleWishlistClick}
             aria-label={saved ? t('removeFromWishlist') : t('saveToWishlist')}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#2B0B4E] shadow-xs transition-transform duration-150 hover:scale-105 lg:h-8 lg:w-8"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#2B0B4E] shadow-xs transition-transform duration-150 hover:scale-105 lg:h-8.5 lg:w-8.5 lg:border lg:border-[#EFE5FA]"
           >
             <Heart
               className={`h-3.5 w-3.5 lg:h-4 lg:w-4 ${
@@ -101,7 +101,7 @@ export const ProductCard = memo(function ProductCard({
               openProductShare(product);
             }}
             aria-label={`${t('share')} ${displayName}`}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs transition-transform duration-150 hover:scale-105 hover:text-[#FF4D8D] lg:h-8 lg:w-8"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#6A11CB] shadow-xs transition-transform duration-150 hover:scale-105 hover:text-[#FF4D8D] lg:h-8.5 lg:w-8.5 lg:border lg:border-[#EFE5FA]"
           >
             <Share2 className="h-3 w-3 stroke-[2.2] lg:h-3.5 lg:w-3.5" />
           </button>
@@ -109,23 +109,23 @@ export const ProductCard = memo(function ProductCard({
       </div>
 
       {/* Compact Clean Modern E-Commerce Card Body */}
-      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-1.5 lg:p-2.5' : 'p-1.5 lg:p-2.5'}`}>
+      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'p-1.5 lg:p-3' : 'p-1.5 lg:p-3.5'}`}>
         {displayCategory && (
-          <p className="truncate text-[10px] font-semibold text-[#6A11CB] lg:text-[10.5px]">
+          <p className="truncate text-[10px] font-semibold text-[#6A11CB] lg:text-[11px]">
             {displayCategory}
           </p>
         )}
 
         <Link
           to={`/product/${product.slug}`}
-          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.24] text-[#1E1035] transition-colors hover:text-[#6A11CB] lg:leading-[1.28] ${
-            compact ? 'text-[11.5px] lg:text-[12.5px]' : 'text-[11.5px] lg:text-[13.5px]'
+          className={`mt-0.5 line-clamp-2 font-semibold leading-[1.24] text-[#1E1035] transition-colors hover:text-[#6A11CB] lg:mt-1 lg:font-bold lg:leading-[1.35] ${
+            compact ? 'text-[11.5px] lg:text-[13px]' : 'text-[11.5px] lg:text-[14px]'
           }`}
         >
           {displayName}
         </Link>
 
-        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-1">
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-1 lg:mt-2">
           <ProductPrice
             priceInr={product.priceInr}
             compareAtPriceInr={product.compareAtPriceInr}
@@ -139,13 +139,13 @@ export const ProductCard = memo(function ProductCard({
         </div>
 
         {/* Bottom Full-Width Add to Cart / Go to Cart Button — Desktop Only (Hidden on Mobile) */}
-        <div className={`mt-auto hidden lg:block ${compact ? 'pt-1.5' : 'pt-2'}`}>
+        <div className={`mt-auto hidden lg:block ${compact ? 'pt-2.5' : 'pt-3'}`}>
           <button
             type="button"
             onClick={handleAddToCart}
             disabled={!isInCart && product.stockCount <= 0}
-            className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 ${
-              compact ? 'h-8 text-[11px] sm:text-[11.5px]' : 'h-[34px] text-[12px] sm:text-[12.5px]'
+            className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 font-bold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+              compact ? 'h-9 text-[12px]' : 'h-[38px] text-[12.5px]'
             } ${
               isInCart
                 ? 'border border-[#6A11CB] bg-[#F5ECFF] text-[#6A11CB] hover:bg-[#EDE0FF]'

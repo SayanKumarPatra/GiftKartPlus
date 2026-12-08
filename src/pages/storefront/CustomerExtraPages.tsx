@@ -243,31 +243,33 @@ export function OrderDetailsPage() {
     );
   }
 
+  const orderPricing = calculateOrderPricing(order);
+
   return (
-    <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#6E5B85]">
-        <Link to="/" className="hover:text-[#6A11CB]">{t('home')}</Link>
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#7A6894]">
+        <Link to="/" className="transition-colors hover:text-[#6A11CB]">{t('home')}</Link>
         <span>/</span>
-        <Link to="/my-orders" className="hover:text-[#6A11CB]">{t('myOrders')}</Link>
+        <Link to="/my-orders" className="transition-colors hover:text-[#6A11CB]">{t('myOrders')}</Link>
         <span>/</span>
-        <span className="font-bold text-[#1E1035] break-all">{order.orderNumber}</span>
+        <span className="break-all font-bold text-[#1E1035]">{order.orderNumber}</span>
       </nav>
 
-      {/* Clean Order Summary Header */}
-      <div className="rounded-2xl border border-[#EFE3FF] bg-white p-4 sm:p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.12)]">
+      {/* Full-Width Order Summary Header */}
+      <div className="rounded-2xl border border-[#EAE0F6] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#7A6894]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6894]">
               {language === 'bn' ? 'অর্ডার বিবরণ' : 'Order Summary'}
             </p>
-            <h1 className="mt-1 font-mono text-xl font-extrabold text-[#1E1035] sm:text-3xl break-all">
+            <h1 className="mt-1 break-all font-mono text-2xl font-extrabold text-[#181028] xl:text-3xl">
               {order.orderNumber}
             </h1>
-            <div className="mt-2">
+            <div className="mt-2.5">
               <OrderBarcode orderNumber={order.orderNumber} align="left" />
             </div>
-            <p className="mt-1 text-xs text-[#594A6B] leading-relaxed">
+            <p className="mt-2 text-xs leading-relaxed text-[#594A6B]">
               {t('placedOnLabel')}{' '}
               {language === 'bn'
                 ? formatDate(order.createdAt, {
@@ -286,8 +288,8 @@ export function OrderDetailsPage() {
               </strong>
             </p>
           </div>
-          <div className="text-left sm:text-right">
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <div className="text-right">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <span
                 className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${getPaymentBadgeClasses(
                   paymentStatus
@@ -302,368 +304,373 @@ export function OrderDetailsPage() {
                 {translateOrderStatus(exactStatusLabel)}
               </span>
             </div>
-            <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-[#1E1035]">
-              {formatInr(order.grandTotalInr)}
+            <p className="mt-2.5 font-mono text-2xl font-extrabold tabular-nums text-[#181028]">
+              {formatInr(orderPricing.grandTotalInr)}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Official Order Receipt Banner — STRICTLY visible ONLY when Delivered */}
-      {receiptAvailable && receiptInfo && (
-        <div className="rounded-2xl border border-[#DEC7FF] bg-gradient-to-r from-[#FAF5FF] via-white to-[#FFF4FA] p-4 sm:p-5 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.16)]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
-            <div className="flex items-start gap-3 min-w-0">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6A11CB] to-[#8E2DE2] text-white shadow-sm">
-                <FileText className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-[#1E1035]">
-                  {t('officialOrderReceipt')}
-                </p>
-                <p className="mt-0.5 text-xs font-bold text-[#6A11CB] break-all">
-                  {t('receiptNumberLabel')}: {receiptInfo.receiptNumber}
-                </p>
-                <p className="mt-0.5 text-xs text-[#594A6B] leading-relaxed">
-                  {t('receiptReadyDesc')}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setReceiptModalOpen(true)}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DEC7FF] bg-white px-4 py-2 text-xs font-bold text-[#6A11CB] hover:bg-[#F7EEFF] transition-colors"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                <span>{t('viewReceipt')}</span>
-              </button>
-              <button
-                type="button"
-                disabled={downloadingReceipt}
-                onClick={() => void handleDownloadReceiptPdf()}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#6A11CB] to-[#8E2DE2] px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60 transition-all"
-              >
-                {downloadingReceipt ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {downloadingReceipt ? t('downloadingReceipt') : `${t('downloadReceipt')} (PDF)`}
-                </span>
-              </button>
+      {/* Main 2-Column Desktop Order Workspace */}
+      <div className="grid grid-cols-12 items-start gap-7">
+        {/* Left Column (8 cols): Live Delivery Tracker + Ordered Items + Activity Log */}
+        <div className="col-span-8 space-y-6">
+          {/* Live Animated GiftKart Delivery Van Tracker */}
+          <DeliveryVanTracker order={order} />
+
+          {/* Ordered Items */}
+          <div className="space-y-4 rounded-2xl border border-[#EAE0F6] bg-white p-6">
+            <h2 className="text-base font-extrabold text-[#181028]">
+              {t('orderItems')} ({orderPricing.itemCount})
+            </h2>
+            <div className="divide-y divide-[#F2E9FC]">
+              {orderPricing.items.map((entry, idx) => {
+                const { item } = entry;
+                return (
+                  <div
+                    key={`${item.productSkuSnapshot}-${idx}`}
+                    className="flex gap-4 py-4 first:pt-0 last:pb-0"
+                  >
+                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#EFE5FA] bg-white p-1">
+                      <ProductImage
+                        src={item.imageSnapshot}
+                        alt={item.productNameSnapshot}
+                        aspectClass="h-full w-full"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-bold text-[#181028]">
+                            {localizeEntity(item.productNameSnapshot, 'name')}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11.5px] text-[#7B6496]">
+                            {t('sku')}: {item.productSkuSnapshot} ·{' '}
+                            {entry.hasDiscount && (
+                              <span className="mr-1 text-[#9A8BB0] line-through">
+                                {formatInr(entry.originalUnitPriceInr)}
+                              </span>
+                            )}
+                            {formatInr(entry.sellingUnitPriceInr)} × {item.quantity}
+                          </p>
+                          {entry.hasDiscount && (
+                            <p className="mt-0.5 text-[11.5px] font-bold text-emerald-700">
+                              Discount: {entry.discountPercent}% · You Save: {formatInr(entry.lineDiscountInr)}
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          {entry.hasDiscount && (
+                            <p className="font-mono text-xs tabular-nums text-[#8E8899] line-through">
+                              {formatInr(entry.lineOriginalTotalInr)}
+                            </p>
+                          )}
+                          <span className="font-mono text-sm font-extrabold tabular-nums text-[#6A11CB]">
+                            {formatInr(entry.lineSellingTotalInr)}
+                          </span>
+                        </div>
+                      </div>
+                      {Object.keys(item.selectedVariants).length > 0 && (
+                        <p className="mt-1 text-xs text-[#594A6B]">
+                          {Object.entries(item.selectedVariants)
+                            .map(([k, v]) => `${translateVariant(k)}: ${translateVariant(v)}`)
+                            .join(' · ')}
+                        </p>
+                      )}
+                      {item.personalizationDetails && (
+                        <p className="mt-1 text-xs font-semibold text-[#6A11CB]">
+                          {t('personalizationDetails')}: {item.personalizationDetails}
+                        </p>
+                      )}
+                      {item.customPhotoFileName && (
+                        <p className="mt-0.5 text-xs font-medium text-[#FF4D8D]">
+                          {t('photoUploaded')}: {item.customPhotoFileName}
+                        </p>
+                      )}
+                      {displayStatus === 'Delivered' && (() => {
+                        const existingRev = allReviews.find(
+                          (r) => r.orderId === order.id && r.productId === item.productId
+                        );
+                        return (
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EFE5FA] bg-[#FAF6FF] px-3.5 py-2.5">
+                            <span className="text-xs font-semibold text-[#594A6B]">
+                              {existingRev
+                                ? language === 'bn'
+                                  ? `আপনার রেটিং ${existingRev.rating}/5 ★ — ${t('ratedLiveOnStore')}`
+                                  : `You rated ${existingRev.rating}/5 ★ — Live on product page`
+                                : t('reviewDeliveredPrompt')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReviewTarget({
+                                  orderId: order.id,
+                                  orderNumber: order.orderNumber,
+                                  productId: item.productId,
+                                  productName: item.productNameSnapshot,
+                                  productImage: item.imageSnapshot,
+                                  customerId: customerAccount?.id || order.customerAccountId,
+                                  customerEmail: customerAccount?.email || order.customer.email,
+                                  customerPhone: customerAccount?.phone || order.customer.phone,
+                                  authorName: customerAccount?.fullName || order.customer.fullName,
+                                  existingReview: existingRev,
+                                })
+                              }
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-transform active:scale-95 ${
+                                existingRev
+                                  ? 'border border-[#DEC7FF] bg-white text-[#6A11CB] hover:bg-[#F5ECFF]'
+                                  : 'bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] text-white shadow-xs'
+                              }`}
+                            >
+                              <Star
+                                className={`h-3.5 w-3.5 ${
+                                  existingRev ? 'fill-amber-400 text-amber-400' : 'fill-white text-white'
+                                }`}
+                              />
+                              <span>{existingRev ? t('editReview') : t('rateAndReview')}</span>
+                            </button>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Live Animated GiftKart Delivery Van Tracker */}
-      <DeliveryVanTracker order={order} />
-
-      {/* Ordered Items */}
-      {(() => {
-        const orderPricing = calculateOrderPricing(order);
-        return (
-          <>
-      <div className="space-y-4 rounded-2xl border border-[#EFE3FF] bg-white p-4 sm:p-6 shadow-[0_8px_24px_-14px_rgba(106,17,203,0.1)]">
-        <h2 className="text-base font-extrabold text-[#1E1035]">
-          {t('orderItems')} ({orderPricing.itemCount})
-        </h2>
-        <div className="divide-y divide-[#F0E4FF]">
-          {orderPricing.items.map((entry, idx) => {
-            const { item } = entry;
-            return (
-            <div
-              key={`${item.productSkuSnapshot}-${idx}`}
-              className="flex gap-4 py-4 first:pt-0 last:pb-0"
-            >
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#EBD8FF] bg-[#FAF6FF]">
-                <ProductImage
-                  src={item.imageSnapshot}
-                  alt={item.productNameSnapshot}
-                  aspectClass="h-full w-full"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-[#1E1035]">
-                      {localizeEntity(item.productNameSnapshot, 'name')}
-                    </p>
-                    <p className="font-mono text-[11px] text-[#7B6496]">
-                      {t('sku')}: {item.productSkuSnapshot} ·{' '}
-                      {entry.hasDiscount && (
-                        <span className="mr-1 line-through text-[#9A8BB0]">
-                          {formatInr(entry.originalUnitPriceInr)}
-                        </span>
-                      )}
-                      {formatInr(entry.sellingUnitPriceInr)} × {item.quantity}
-                    </p>
-                    {entry.hasDiscount && (
-                      <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
-                        Discount: {entry.discountPercent}% · You Save: {formatInr(entry.lineDiscountInr)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    {entry.hasDiscount && (
-                      <p className="font-mono text-xs tabular-nums text-[#8E8899] line-through">
-                        {formatInr(entry.lineOriginalTotalInr)}
-                      </p>
-                    )}
-                    <span className="font-mono text-sm font-extrabold tabular-nums text-[#6A11CB]">
-                      {formatInr(entry.lineSellingTotalInr)}
+          {/* Status History & Cancellation Controls */}
+          <div className="space-y-4 rounded-2xl border border-[#EAE0F6] bg-white p-6">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-[#181028]">
+              <Clock className="h-4 w-4 text-[#6A11CB]" />
+              <span>{language === 'bn' ? 'অর্ডার কার্যকলাপ লগ' : 'Order Activity Log'}</span>
+            </h2>
+            <ol className="space-y-3 border-l-2 border-[#EBD8FF] pl-5">
+              {order.statusHistory.map((entry, idx) => (
+                <li key={`${entry.timestamp}-${idx}`} className="relative text-xs">
+                  <span className="absolute -left-[25px] top-1 h-3 w-3 rounded-full bg-[#6A11CB]" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#1E1035]">
+                      {translateOrderStatus(getCustomerOrderStatusLabel(entry.status))}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#7B6496]">
+                      {language === 'bn'
+                        ? formatDate(entry.timestamp, {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : formatDateTime(entry.timestamp)}
                     </span>
                   </div>
+                  {entry.note && <p className="mt-0.5 text-[#594A6B]">{entry.note}</p>}
+                </li>
+              ))}
+            </ol>
+
+            {cancelError && (
+              <p className="rounded-xl border border-[#FFD1E5] bg-[#FFF0F6] px-3.5 py-2 text-xs font-semibold text-[#C81E68]">
+                {cancelError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-[#EFE5FA] pt-4">
+              <Link to="/my-orders">
+                <Button variant="glass" size="sm">
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>{t('myOrders')}</span>
+                </Button>
+              </Link>
+
+              {cancellable &&
+                (confirmCancel ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[#9D174D]">
+                      {t('cancelOrder')}?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={cancelling}
+                      onClick={() => void handleCancelOrder()}
+                      className="cursor-pointer rounded-lg bg-[#C81E68] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#9D174D] disabled:opacity-50"
+                    >
+                      {cancelling ? '...' : t('cancelOrder')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancel(false)}
+                      className="cursor-pointer rounded-lg border border-[#DFD2F2] bg-white px-3 py-1.5 text-xs font-bold text-[#2B0B4E]"
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="glass"
+                    size="sm"
+                    onClick={() => setConfirmCancel(true)}
+                    className="border-[#FFD1E5] text-[#C81E68] hover:border-[#FF85B3] hover:bg-[#FFF0F6]"
+                  >
+                    {t('cancelOrder')}
+                  </Button>
+                ))}
+
+              {(displayStatus === 'Processing' || displayStatus === 'Shipped') && (
+                <span className="text-xs font-medium text-[#685782]">
+                  {t('processingCancelBlocked')}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sticky Column (4 cols): Official Receipt + Price Summary + Delivery Address */}
+        <aside className="sticky top-[132px] col-span-4 space-y-5">
+          {/* Official Order Receipt Banner — STRICTLY visible ONLY when Delivered */}
+          {receiptAvailable && receiptInfo && (
+            <div className="space-y-3.5 rounded-2xl border border-[#DEC7FF] bg-gradient-to-b from-[#FAF5FF] to-white p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6A11CB] to-[#8E2DE2] text-white">
+                  <FileText className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-[#181028]">
+                    {t('officialOrderReceipt')}
+                  </p>
+                  <p className="mt-0.5 break-all font-mono text-[11.5px] font-bold text-[#6A11CB]">
+                    {receiptInfo.receiptNumber}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#594A6B]">
+                    {t('receiptReadyDesc')}
+                  </p>
                 </div>
-                {Object.keys(item.selectedVariants).length > 0 && (
-                  <p className="mt-1 text-xs text-[#594A6B]">
-                    {Object.entries(item.selectedVariants)
-                      .map(([k, v]) => `${translateVariant(k)}: ${translateVariant(v)}`)
-                      .join(' · ')}
-                  </p>
-                )}
-                {item.personalizationDetails && (
-                  <p className="mt-1 text-xs font-semibold text-[#6A11CB]">
-                    {t('personalizationDetails')}: {item.personalizationDetails}
-                  </p>
-                )}
-                {item.customPhotoFileName && (
-                  <p className="mt-0.5 text-xs font-medium text-[#FF4D8D]">
-                    {t('photoUploaded')}: {item.customPhotoFileName}
-                  </p>
-                )}
-                {displayStatus === 'Delivered' && (() => {
-                  const existingRev = allReviews.find(
-                    (r) => r.orderId === order.id && r.productId === item.productId
-                  );
-                  return (
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EFE3FF] bg-[#FAF6FF] px-3 py-2">
-                      <span className="text-xs font-semibold text-[#594A6B]">
-                        {existingRev
-                          ? language === 'bn'
-                            ? `আপনার রেটিং ${existingRev.rating}/5 ★ — ${t('ratedLiveOnStore')}`
-                            : `You rated ${existingRev.rating}/5 ★ — Live on product page`
-                          : t('reviewDeliveredPrompt')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReviewTarget({
-                            orderId: order.id,
-                            orderNumber: order.orderNumber,
-                            productId: item.productId,
-                            productName: item.productNameSnapshot,
-                            productImage: item.imageSnapshot,
-                            customerId: customerAccount?.id || order.customerAccountId,
-                            customerEmail: customerAccount?.email || order.customer.email,
-                            customerPhone: customerAccount?.phone || order.customer.phone,
-                            authorName: customerAccount?.fullName || order.customer.fullName,
-                            existingReview: existingRev,
-                          })
-                        }
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-transform active:scale-95 ${
-                          existingRev
-                            ? 'border border-[#DEC7FF] bg-white text-[#6A11CB] hover:bg-[#F5ECFF]'
-                            : 'bg-gradient-to-r from-[#6A11CB] to-[#FF4D8D] text-white shadow-xs'
-                        }`}
-                      >
-                        <Star
-                          className={`h-3.5 w-3.5 ${
-                            existingRev ? 'fill-amber-400 text-amber-400' : 'fill-white text-white'
-                          }`}
-                        />
-                        <span>{existingRev ? t('editReview') : t('rateAndReview')}</span>
-                      </button>
-                    </div>
-                  );
-                })()}
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={downloadingReceipt}
+                  onClick={() => void handleDownloadReceiptPdf()}
+                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6A11CB] to-[#8E2DE2] px-4 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-95 disabled:opacity-60"
+                >
+                  {downloadingReceipt ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {downloadingReceipt ? t('downloadingReceipt') : `${t('downloadReceipt')} (PDF)`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptModalOpen(true)}
+                  className="inline-flex h-9.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DEC7FF] bg-white px-4 text-xs font-bold text-[#6A11CB] transition-colors hover:bg-[#F7EEFF]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{t('viewReceipt')}</span>
+                </button>
               </div>
             </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Delivery & Price Summary */}
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="space-y-1.5 rounded-2xl border border-[#EFE3FF] bg-white p-5 text-xs">
-          <p className="flex items-center gap-1.5 font-extrabold text-[#1E1035]">
-            <MapPin className="h-4 w-4 text-[#FF4D8D]" />
-            <span>{t('deliveryAddress')}</span>
-          </p>
-          <p className="font-bold text-[#1E1035]">{order.customer.fullName}</p>
-          <p className="text-[#594A6B]">{order.customer.addressLine1}</p>
-          {order.customer.addressLine2 && (
-            <p className="text-[#594A6B]">{order.customer.addressLine2}</p>
           )}
-          <p className="font-semibold text-[#6A11CB]">
-            {translatePlace(order.customer.city)}, {translatePlace(order.customer.state)} — {order.customer.pincode}
-          </p>
-          <p className="text-[#594A6B]">
-            {order.customer.phone}
-            {order.customer.email ? ` · ${order.customer.email}` : ''}
-          </p>
-        </div>
 
-        <div className="space-y-1.5 rounded-2xl border border-[#EFE3FF] bg-white p-5 text-xs">
-          <p className="font-extrabold text-[#1E1035]">{t('orderSummary')}</p>
-          {orderPricing.hasProductDiscount && (
-            <>
-              <div className="flex justify-between text-[#594A6B]">
-                <span>Original Price</span>
-                <span className="font-mono text-[#8E8899] line-through">
-                  {formatInr(orderPricing.originalSubtotalInr)}
-                </span>
-              </div>
+          {/* Price Summary Card */}
+          <div className="space-y-2 rounded-2xl border border-[#EAE0F6] bg-white p-5 text-[13px]">
+            <p className="pb-1 text-sm font-extrabold text-[#181028]">{t('orderSummary')}</p>
+            {orderPricing.hasProductDiscount && (
+              <>
+                <div className="flex justify-between text-[#594A6B]">
+                  <span>Original Price</span>
+                  <span className="font-mono tabular-nums text-[#8E8899] line-through">
+                    {formatInr(orderPricing.originalSubtotalInr)}
+                  </span>
+                </div>
+                <div className="flex justify-between font-semibold text-emerald-700">
+                  <span>
+                    {t('productDiscount')} ({orderPricing.productDiscountPercent}%)
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    -{formatInr(orderPricing.productDiscountInr)}
+                  </span>
+                </div>
+              </>
+            )}
+            <div className="flex justify-between text-[#594A6B]">
+              <span>{t('subtotal')}</span>
+              <span className="font-mono font-semibold tabular-nums text-[#1E1035]">
+                {formatInr(orderPricing.sellingSubtotalInr)}
+              </span>
+            </div>
+            {orderPricing.hasCouponDiscount && (
               <div className="flex justify-between font-semibold text-emerald-700">
                 <span>
-                  {t('productDiscount')} ({orderPricing.productDiscountPercent}%)
+                  {t('couponDiscount')} {order.couponCode ? `(${order.couponCode})` : ''}
                 </span>
-                <span className="font-mono">
-                  -{formatInr(orderPricing.productDiscountInr)}
+                <span className="font-mono tabular-nums">
+                  -{formatInr(orderPricing.couponDiscountInr)}
                 </span>
               </div>
-            </>
-          )}
-          <div className="flex justify-between text-[#594A6B]">
-            <span>{t('subtotal')}</span>
-            <span className="font-mono">{formatInr(orderPricing.sellingSubtotalInr)}</span>
-          </div>
-          {orderPricing.hasCouponDiscount && (
-            <div className="flex justify-between font-semibold text-emerald-700">
-              <span>
-                {t('couponDiscount')} {order.couponCode ? `(${order.couponCode})` : ''}
-              </span>
-              <span className="font-mono">-{formatInr(orderPricing.couponDiscountInr)}</span>
-            </div>
-          )}
-          {orderPricing.giftWrapChargeInr > 0 && (
+            )}
+            {orderPricing.giftWrapChargeInr > 0 && (
+              <div className="flex justify-between text-[#594A6B]">
+                <span>Gift Wrap</span>
+                <span className="font-mono tabular-nums">
+                  +{formatInr(orderPricing.giftWrapChargeInr)}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-[#594A6B]">
-              <span>Gift Wrap</span>
-              <span className="font-mono">+{formatInr(orderPricing.giftWrapChargeInr)}</span>
+              <span>{t('deliveryCharge')}</span>
+              <span className="font-mono font-bold tabular-nums text-emerald-700">
+                {orderPricing.deliveryChargeInr === 0
+                  ? t('free')
+                  : formatInr(orderPricing.deliveryChargeInr)}
+              </span>
             </div>
-          )}
-          <div className="flex justify-between text-[#594A6B]">
-            <span>{t('deliveryCharge')}</span>
-            <span className="font-mono">
-              {orderPricing.deliveryChargeInr === 0
-                ? t('free')
-                : formatInr(orderPricing.deliveryChargeInr)}
-            </span>
-          </div>
-          <div className="flex justify-between text-[#594A6B]">
-            <span>{t('paymentMethod')}</span>
-            <span className="font-bold text-[#1E1035]">
-              {translatePaymentMethod(order.paymentMethod || 'Cash on Delivery (COD)')}
-            </span>
-          </div>
-          <div className="flex justify-between border-t border-[#EFE3FF] pt-2 text-sm font-extrabold text-[#1E1035]">
-            <span>{t('grandTotal')}</span>
-            <span className="font-mono text-[#6A11CB]">
-              {formatInr(orderPricing.grandTotalInr)}
-            </span>
-          </div>
-          {orderPricing.hasAnyDiscount && (
-            <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-center text-xs font-bold text-emerald-800">
-              You Save: {formatInr(orderPricing.totalDiscountInr)}
-              {orderPricing.totalDiscountPercent > 0
-                ? ` (${orderPricing.totalDiscountPercent}% OFF)`
-                : ''}
+            <div className="flex justify-between text-[#594A6B]">
+              <span>{t('paymentMethod')}</span>
+              <span className="font-bold text-[#1E1035]">
+                {translatePaymentMethod(order.paymentMethod || 'Cash on Delivery (COD)')}
+              </span>
             </div>
-          )}
-        </div>
-      </div>
-          </>
-        );
-      })()}
-
-      {/* Status History & Cancellation Controls */}
-      <div className="space-y-4 rounded-2xl border border-[#EFE3FF] bg-white p-6">
-        <h2 className="flex items-center gap-2 text-base font-extrabold text-[#1E1035]">
-          <Clock className="h-4 w-4 text-[#6A11CB]" />
-          <span>{language === 'bn' ? 'অর্ডার কার্যকলাপ লগ' : 'Order Activity Log'}</span>
-        </h2>
-        <ol className="space-y-3 border-l-2 border-[#EBD8FF] pl-5">
-          {order.statusHistory.map((entry, idx) => (
-            <li key={`${entry.timestamp}-${idx}`} className="relative text-xs">
-              <span className="absolute -left-[25px] top-1 h-3 w-3 rounded-full bg-[#6A11CB]" />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-[#1E1035]">
-                  {translateOrderStatus(getCustomerOrderStatusLabel(entry.status))}
-                </span>
-                <span className="font-mono text-[11px] text-[#7B6496]">
-                  {language === 'bn'
-                    ? formatDate(entry.timestamp, {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : formatDateTime(entry.timestamp)}
-                </span>
+            <div className="flex justify-between border-t border-[#EFE5FA] pt-2.5 text-base font-extrabold text-[#181028]">
+              <span>{t('grandTotal')}</span>
+              <span className="font-mono tabular-nums text-[#6A11CB]">
+                {formatInr(orderPricing.grandTotalInr)}
+              </span>
+            </div>
+            {orderPricing.hasAnyDiscount && (
+              <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-bold tabular-nums text-emerald-800">
+                You Save: {formatInr(orderPricing.totalDiscountInr)}
+                {orderPricing.totalDiscountPercent > 0
+                  ? ` (${orderPricing.totalDiscountPercent}% OFF)`
+                  : ''}
               </div>
-              {entry.note && <p className="mt-0.5 text-[#594A6B]">{entry.note}</p>}
-            </li>
-          ))}
-        </ol>
+            )}
+          </div>
 
-        {cancelError && (
-          <p className="rounded-xl border border-[#FFD1E5] bg-[#FFF0F6] px-3.5 py-2 text-xs font-semibold text-[#C81E68]">
-            {cancelError}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3 border-t border-[#EFE3FF] pt-4">
-          <Link to="/my-orders">
-            <Button variant="glass" size="sm">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{t('myOrders')}</span>
-            </Button>
-          </Link>
-
-          {cancellable &&
-            (confirmCancel ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-[#9D174D]">
-                  {t('cancelOrder')}?
-                </span>
-                <button
-                  type="button"
-                  disabled={cancelling}
-                  onClick={() => void handleCancelOrder()}
-                  className="cursor-pointer rounded-lg bg-[#C81E68] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#9D174D] disabled:opacity-50"
-                >
-                  {cancelling ? '...' : t('cancelOrder')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(false)}
-                  className="cursor-pointer rounded-lg border border-[#DFD2F2] bg-white px-3 py-1.5 text-xs font-bold text-[#2B0B4E]"
-                >
-                  {t('cancel')}
-                </button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="glass"
-                size="sm"
-                onClick={() => setConfirmCancel(true)}
-                className="border-[#FFD1E5] text-[#C81E68] hover:border-[#FF85B3] hover:bg-[#FFF0F6]"
-              >
-                {t('cancelOrder')}
-              </Button>
-            ))}
-
-          {(displayStatus === 'Processing' || displayStatus === 'Shipped') && (
-            <span className="text-xs font-medium text-[#685782]">
-              {t('processingCancelBlocked')}
-            </span>
-          )}
-        </div>
+          {/* Delivery Address Card */}
+          <div className="space-y-1.5 rounded-2xl border border-[#EAE0F6] bg-white p-5 text-[13px]">
+            <p className="flex items-center gap-1.5 pb-1 text-sm font-extrabold text-[#181028]">
+              <MapPin className="h-4 w-4 text-[#FF4D8D]" />
+              <span>{t('deliveryAddress')}</span>
+            </p>
+            <p className="font-bold text-[#1E1035]">{order.customer.fullName}</p>
+            <p className="leading-relaxed text-[#594A6B]">{order.customer.addressLine1}</p>
+            {order.customer.addressLine2 && (
+              <p className="text-[#594A6B]">{order.customer.addressLine2}</p>
+            )}
+            <p className="font-semibold text-[#6A11CB]">
+              {translatePlace(order.customer.city)}, {translatePlace(order.customer.state)} — {order.customer.pincode}
+            </p>
+            <p className="pt-0.5 font-mono text-xs text-[#594A6B]">
+              {order.customer.phone}
+              {order.customer.email ? ` · ${order.customer.email}` : ''}
+            </p>
+          </div>
+        </aside>
       </div>
 
       <ProductReviewModal
@@ -686,7 +693,7 @@ export function OrderDetailsPage() {
           });
         }}
       />
-      </div>
+    </div>
   );
 }
 
