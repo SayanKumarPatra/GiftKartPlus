@@ -4,6 +4,8 @@ import {
   SUPABASE_MEDIA_BUCKET,
 } from '../lib/supabase';
 import { services } from './registry';
+import { storeQueryCache } from './cache/storeQueryCache';
+import { publishSettingsSyncSignal } from './supabase/supabaseRealtime';
 import type {
   PopupDeviceConfig,
   PopupDeviceType,
@@ -623,6 +625,17 @@ export async function savePopupDeviceConfig(
       ...latestSettings.banner,
       popupOffers: nextPopups,
     },
+  });
+
+  // Ensure local cache reflects fresh settings and broadcast live popup sync to all open devices/tabs
+  storeQueryCache.set('store_settings', savedSettings, {
+    topics: ['settings'],
+    persist: true,
+  });
+  void publishSettingsSyncSignal({
+    section: 'popup',
+    device,
+    updatedAt: normalizedNext.updatedAt,
   });
 
   // Safe post-save cleanup: remove previous storage object ONLY if replaced/deleted & unreferenced

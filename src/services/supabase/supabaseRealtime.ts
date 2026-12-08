@@ -36,10 +36,19 @@ export interface OrderSyncSignal {
   originClientId?: string;
 }
 
+export interface SettingsSyncSignal {
+  section: 'popup' | 'banner' | 'settings';
+  device?: 'mobile' | 'desktop';
+  updatedAt: string;
+  versionMs: number;
+  originClientId?: string;
+}
+
 type OrderSyncListener = (signal: OrderSyncSignal) => void;
 
 const ORDER_BROADCAST_CHANNEL = 'giftkart-order-sync-v1';
 const ORDER_BROADCAST_EVENT = 'order_sync';
+const SETTINGS_BROADCAST_EVENT = 'settings_sync';
 const TAB_BROADCAST_NAME = 'giftkart:order-sync:v1';
 
 const SCOPE_TABLES: Record<
@@ -106,16 +115,18 @@ let tabBroadcastChannel: BroadcastChannel | null = null;
 const debounceTimers = new Map<StoreEventTopic, number>();
 const orderSyncListeners = new Set<OrderSyncListener>();
 const lastSeenOrderVersions = new Map<string, number>();
+let lastSeenSettingsVersionMs = 0;
 
 function isOrderAwareScope(scope: RealtimeScope): boolean {
   return scope === 'storefront-orders' || scope === 'admin' || scope === 'delivery';
 }
 
-function shouldMountOrderBroadcast(scope: RealtimeScope): boolean {
-  if (isOrderAwareScope(scope)) return true;
-  // Signed-in customers browsing the storefront also receive lightweight order invalidations
-  // so header notifications & cached order views never go stale before opening /my-orders.
-  return scope === 'storefront-public' && Boolean(activeAuthUserId);
+function shouldMountBroadcastChannel(scope: RealtimeScope): boolean {
+  // Mount the shared zero-PII broadcast channel for all active scopes:
+  // - Admin publishes order & popup/settings signals
+  // - Public storefront (guest & signed-in) receives instant popup/settings updates
+  // - Order & delivery scopes receive instant order updates
+  return scope !== 'none';
 }
 
 function getCatchUpTopics(scope: RealtimeScope): StoreEventTopic[] {
@@ -172,7 +183,7 @@ function isRealtimeHealthyForScope(scope: RealtimeScope): boolean {
     return broadcastChannelStatus === 'SUBSCRIBED';
   }
   const dbOk = dbChannelStatus === 'SUBSCRIBED';
-  const broadcastOk = !shouldMountOrderBroadcast(scope) || broadcastChannelStatus === 'SUBSCRIBED';
+  const broadcastOk = !shouldMountBroadcastChannel(scope) || broadcastChannelStatus === 'SUBSCRIBED';
   return dbOk && broadcastOk;
 }
 
@@ -214,7 +225,7 @@ function ensureFallbackSyncState(): void {
   if (typeof window === 'undefined') return;
   const needsFallback =
     activeScope !== 'none' &&
-    isOrderAwareScope(activeScope) &&
+    (isOrderAwareScope(activeScope) || activeScope === 'storefront-public') &&
     !isRealtimeHealthyForScope(activeScope) &&
     document.visibilityState === 'visible' &&
     navigator.onLine !== false;
@@ -351,13 +362,43 @@ function handleIncomingOrderSyncSignal(raw: unknown): void {
   notifyOrderSyncListeners(normalizedSignal);
 }
 
+function handleIncomingSettingsSyncSignal(raw: unknown): void {
+  if (!raw || typeof raw !== 'object') return;
+  const candidate = raw as Partial<SettingsSyncSignal>;
+  if (candidate.originClientId && candidate.originClientId === CLIENT_INSTANCE_ID) {
+    return;
+  }
+
+  const parsedMs = candidate.updatedAt ? Date.parse(candidate.updatedAt) : NaN;
+  const versionMs =
+    typeof candidate.versionMs === 'number' && Number.isFinite(candidate.versionMs) && candidate.versionMs > 0
+      ? candidate.versionMs
+      : Number.isFinite(parsedMs) && parsedMs > 0
+      ? parsedMs
+      : Date.now();
+
+  if (versionMs < lastSeenSettingsVersionMs) {
+    return;
+  }
+  lastSeenSettingsVersionMs = versionMs;
+
+  // Immediately clear both memory & persisted localStorage settings cache and trigger live refetch
+  storeQueryCache.invalidateKey('store_settings');
+  emitTopicInvalidation('settings', true);
+}
+
 function initTabBroadcastChannel(): void {
   if (typeof window === 'undefined' || tabBroadcastChannel) return;
   if (typeof BroadcastChannel === 'undefined') return;
   try {
     tabBroadcastChannel = new BroadcastChannel(TAB_BROADCAST_NAME);
     tabBroadcastChannel.onmessage = (event) => {
-      handleIncomingOrderSyncSignal(event.data);
+      const data = event.data as Record<string, unknown> | null;
+      if (data && data.__syncType === 'settings') {
+        handleIncomingSettingsSyncSignal(data.payload);
+        return;
+      }
+      handleIncomingOrderSyncSignal(data);
     };
   } catch {
     tabBroadcastChannel = null;
@@ -385,10 +426,20 @@ function initBrowserLifecycleListeners(): void {
       reconnectAttempt = 0;
       void mountChannelsForScope(activeScope, true);
     }
-    if (awayMs >= 1_200 || !isRealtimeHealthyForScope(activeScope)) {
+    if (
+      awayMs >= 1_200 ||
+      activeScope === 'storefront-public' ||
+      !isRealtimeHealthyForScope(activeScope)
+    ) {
       triggerCatchUpSync('visibility');
     }
     ensureFallbackSyncState();
+  });
+
+  window.addEventListener('focus', () => {
+    if (activeScope === 'storefront-public' && document.visibilityState === 'visible') {
+      triggerCatchUpSync('visibility');
+    }
   });
 
   window.addEventListener('online', () => {
@@ -503,6 +554,11 @@ async function mountChannelsForScope(
               storeQueryCache.invalidateKey(`order_detail:${rawOrderNum.trim().toUpperCase()}`);
             }
           }
+          if (table === 'store_settings') {
+            storeQueryCache.invalidateKey('store_settings');
+            emitTopicInvalidation('settings', true);
+            return;
+          }
           emitTopicInvalidation(topic, false);
         }
       );
@@ -530,8 +586,8 @@ async function mountChannelsForScope(
     });
   }
 
-  // 2. Zero-PII Cross-Device Order Sync Broadcast Channel (Admin <-> Customer <-> Delivery)
-  if (shouldMountOrderBroadcast(targetScope)) {
+  // 2. Shared Zero-PII Cross-Device Broadcast Channel (Orders + Popup/Store Settings)
+  if (shouldMountBroadcastChannel(targetScope)) {
     const broadcastChannel = client.channel(ORDER_BROADCAST_CHANNEL, {
       config: {
         broadcast: { self: false, ack: false },
@@ -539,7 +595,14 @@ async function mountChannelsForScope(
     });
 
     broadcastChannel.on('broadcast', { event: ORDER_BROADCAST_EVENT }, (msg) => {
+      // Guest storefront visitors do not need order invalidations
+      if (targetScope === 'storefront-public' && !activeAuthUserId) return;
       handleIncomingOrderSyncSignal(msg?.payload);
+    });
+
+    broadcastChannel.on('broadcast', { event: SETTINGS_BROADCAST_EVENT }, (msg) => {
+      if (targetScope === 'delivery') return;
+      handleIncomingSettingsSyncSignal(msg?.payload);
     });
 
     activeBroadcastChannel = broadcastChannel;
@@ -722,6 +785,89 @@ export async function publishOrderSyncSignal(input: {
     });
   } catch {
     // Non-blocking: postgres_changes & reconnect catch-up remain intact
+  }
+}
+
+/**
+ * Broadcasts a zero-PII store/popup settings invalidation signal across all open
+ * Customer & Admin devices (Supabase Realtime Broadcast) and same-device tabs
+ * (BroadcastChannel) immediately after Admin saves changes.
+ */
+export async function publishSettingsSyncSignal(input?: {
+  section?: 'popup' | 'banner' | 'settings';
+  device?: 'mobile' | 'desktop';
+  updatedAt?: string;
+}): Promise<void> {
+  const now = Date.now();
+  const updatedAt = input?.updatedAt || new Date(now).toISOString();
+  const parsedMs = Date.parse(updatedAt);
+  const versionMs = Number.isFinite(parsedMs) && parsedMs > 0 ? Math.max(parsedMs, now) : now;
+  lastSeenSettingsVersionMs = Math.max(lastSeenSettingsVersionMs, versionMs);
+
+  const payload: SettingsSyncSignal = {
+    section: input?.section ?? 'settings',
+    device: input?.device,
+    updatedAt,
+    versionMs,
+    originClientId: CLIENT_INSTANCE_ID,
+  };
+
+  // 1. Instant same-device multi-tab sync (works in both Supabase and local/Express modes)
+  initTabBroadcastChannel();
+  try {
+    tabBroadcastChannel?.postMessage({ __syncType: 'settings', payload });
+  } catch {
+    // Ignore BroadcastChannel failures
+  }
+
+  // 2. Universal cross-device Supabase Realtime Broadcast
+  if (!isSupabaseConfigured() || typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    if (activeBroadcastChannel && broadcastChannelStatus === 'SUBSCRIBED') {
+      await activeBroadcastChannel.send({
+        type: 'broadcast',
+        event: SETTINGS_BROADCAST_EVENT,
+        payload,
+      });
+      return;
+    }
+
+    const client = getSupabaseClient();
+    const tempChannel = client.channel(ORDER_BROADCAST_CHANNEL, {
+      config: { broadcast: { self: false, ack: false } },
+    });
+
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        void client.removeChannel(tempChannel);
+        resolve();
+      };
+
+      const timeoutId = window.setTimeout(finish, 2_500);
+
+      tempChannel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void tempChannel
+            .send({
+              type: 'broadcast',
+              event: SETTINGS_BROADCAST_EVENT,
+              payload,
+            })
+            .finally(finish);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          finish();
+        }
+      });
+    });
+  } catch {
+    // Non-blocking: postgres_changes & visibility/reconnect catch-up remain intact
   }
 }
 

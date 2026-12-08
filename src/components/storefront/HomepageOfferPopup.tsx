@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { useStoreSettings } from '../../hooks/useStoreData';
-import type { PopupDeviceType } from '../../types';
+import type { PopupDeviceConfig, PopupDeviceType } from '../../types';
 import {
   isSafePopupImageUrl,
   recordPopupDismissal,
@@ -18,9 +18,10 @@ import { OfferPopupModal } from './OfferPopupModal';
  *  - Mobile viewport (< 900px) uses ONLY Mobile popup settings & image.
  *  - Desktop viewport (>= 900px) uses ONLY Desktop popup settings & image.
  *  - Never cross-displays a Mobile image on Desktop or a Desktop image on Mobile.
+ *  - Reacts immediately to live Admin updates (Enable/Disable, Image, Delay, Frequency)
+ *    without requiring a page refresh, while ignoring changes made to the other device.
  *  - Waits for Homepage load + configured display delay before opening.
  *  - Enforces device-separate repeat frequency cooldown via safe client storage.
- *  - Closes immediately if Admin disables the active popup or deletes its image.
  */
 export function HomepageOfferPopup() {
   const { pathname } = useLocation();
@@ -36,10 +37,27 @@ export function HomepageOfferPopup() {
   );
   const activeConfig = popupOffers[activeDevice];
 
+  // Extract primitives strictly for the active viewport device so edits to the
+  // OTHER device's popup settings never disturb this viewport's timer or modal.
+  const cfgEnabled = activeConfig.enabled;
+  const cfgImageUrl = activeConfig.imageUrl;
+  const cfgDelaySeconds = activeConfig.delaySeconds;
+  const cfgFrequencyValue = activeConfig.frequencyValue;
+  const cfgFrequencyUnit = activeConfig.frequencyUnit;
+  const cfgCampaignVersion = activeConfig.campaignVersion;
+
+  const hasValidImage = isSafePopupImageUrl(cfgImageUrl);
+  const failureSignature = `${activeDevice}:${cfgCampaignVersion}:${cfgImageUrl}`;
+
   const [isOpen, setIsOpen] = useState(false);
   const [openedForDevice, setOpenedForDevice] = useState<PopupDeviceType | null>(null);
   const [imageLoadFailedForVersion, setImageLoadFailedForVersion] = useState<string | null>(null);
+
   const delayTimerRef = useRef<number | null>(null);
+  const isOpenRef = useRef(false);
+  const openedForDeviceRef = useRef<PopupDeviceType | null>(null);
+  isOpenRef.current = isOpen;
+  openedForDeviceRef.current = openedForDevice;
 
   const clearPendingTimer = useCallback(() => {
     if (delayTimerRef.current !== null) {
@@ -49,13 +67,13 @@ export function HomepageOfferPopup() {
   }, []);
 
   // Immediately close if user leaves Homepage, switches viewport across 900px,
-  // or Admin disables the popup / deletes its image live.
+  // or Admin disables this device's popup / deletes its image live.
   useEffect(() => {
     const canDisplay =
       isHomepage &&
-      activeConfig.enabled &&
-      isSafePopupImageUrl(activeConfig.imageUrl) &&
-      imageLoadFailedForVersion !== `${activeDevice}:${activeConfig.campaignVersion}:${activeConfig.imageUrl}`;
+      cfgEnabled &&
+      hasValidImage &&
+      imageLoadFailedForVersion !== failureSignature;
 
     if (!canDisplay || (openedForDevice && openedForDevice !== activeDevice)) {
       clearPendingTimer();
@@ -65,25 +83,39 @@ export function HomepageOfferPopup() {
   }, [
     isHomepage,
     activeDevice,
-    activeConfig.enabled,
-    activeConfig.imageUrl,
-    activeConfig.campaignVersion,
+    cfgEnabled,
+    hasValidImage,
+    failureSignature,
     openedForDevice,
     imageLoadFailedForVersion,
     clearPendingTimer,
   ]);
 
-  // Schedule popup display after Homepage load completion + configured delay
+  // Schedule popup display after Homepage load completion + configured delay.
+  // Re-evaluates automatically whenever THIS device's live settings change from Admin.
   useEffect(() => {
     clearPendingTimer();
 
     if (!isHomepage || isLoading) return;
-    if (!activeConfig.enabled || !isSafePopupImageUrl(activeConfig.imageUrl)) return;
-
-    const failureSignature = `${activeDevice}:${activeConfig.campaignVersion}:${activeConfig.imageUrl}`;
+    if (!cfgEnabled || !hasValidImage) return;
     if (imageLoadFailedForVersion === failureSignature) return;
 
-    if (!shouldShowPopupNow(activeConfig, activeDevice)) {
+    // If modal is already open for this exact device, keep it open seamlessly
+    // (imageUrl updates live inside OfferPopupModal without restarting the timer).
+    if (isOpenRef.current && openedForDeviceRef.current === activeDevice) {
+      return;
+    }
+
+    const effectiveConfig: PopupDeviceConfig = {
+      enabled: cfgEnabled,
+      imageUrl: cfgImageUrl,
+      delaySeconds: cfgDelaySeconds,
+      frequencyValue: cfgFrequencyValue,
+      frequencyUnit: cfgFrequencyUnit,
+      campaignVersion: cfgCampaignVersion,
+    };
+
+    if (!shouldShowPopupNow(effectiveConfig, activeDevice)) {
       return;
     }
 
@@ -91,11 +123,11 @@ export function HomepageOfferPopup() {
 
     const startDelayCountdown = () => {
       if (cancelled) return;
-      const delayMs = Math.max(0, Math.round(activeConfig.delaySeconds * 1000));
+      const delayMs = Math.max(0, Math.round(cfgDelaySeconds * 1000));
       delayTimerRef.current = window.setTimeout(() => {
         delayTimerRef.current = null;
         if (cancelled) return;
-        if (shouldShowPopupNow(activeConfig, activeDevice)) {
+        if (shouldShowPopupNow(effectiveConfig, activeDevice)) {
           setOpenedForDevice(activeDevice);
           setIsOpen(true);
         }
@@ -110,7 +142,6 @@ export function HomepageOfferPopup() {
         startDelayCountdown();
       };
       window.addEventListener('load', onWindowLoad, { once: true });
-      // Fallback in case load event already fired during SPA hydration
       const fallbackId = window.setTimeout(() => {
         window.removeEventListener('load', onWindowLoad);
         if (!cancelled && delayTimerRef.current === null) {
@@ -134,7 +165,14 @@ export function HomepageOfferPopup() {
     isHomepage,
     isLoading,
     activeDevice,
-    activeConfig,
+    cfgEnabled,
+    cfgImageUrl,
+    cfgDelaySeconds,
+    cfgFrequencyValue,
+    cfgFrequencyUnit,
+    cfgCampaignVersion,
+    hasValidImage,
+    failureSignature,
     imageLoadFailedForVersion,
     clearPendingTimer,
   ]);
@@ -143,22 +181,20 @@ export function HomepageOfferPopup() {
     clearPendingTimer();
     setIsOpen(false);
     setOpenedForDevice(null);
-    recordPopupDismissal(activeDevice, activeConfig.campaignVersion);
-  }, [activeDevice, activeConfig.campaignVersion, clearPendingTimer]);
+    recordPopupDismissal(activeDevice, cfgCampaignVersion);
+  }, [activeDevice, cfgCampaignVersion, clearPendingTimer]);
 
   const handleImageError = useCallback(() => {
     clearPendingTimer();
     setIsOpen(false);
     setOpenedForDevice(null);
-    setImageLoadFailedForVersion(
-      `${activeDevice}:${activeConfig.campaignVersion}:${activeConfig.imageUrl}`
-    );
-  }, [activeDevice, activeConfig.campaignVersion, activeConfig.imageUrl, clearPendingTimer]);
+    setImageLoadFailedForVersion(failureSignature);
+  }, [failureSignature, clearPendingTimer]);
 
   if (
     !isHomepage ||
-    !activeConfig.enabled ||
-    !isSafePopupImageUrl(activeConfig.imageUrl) ||
+    !cfgEnabled ||
+    !hasValidImage ||
     openedForDevice !== activeDevice
   ) {
     return null;
@@ -168,7 +204,7 @@ export function HomepageOfferPopup() {
     <OfferPopupModal
       open={isOpen}
       device={activeDevice}
-      imageUrl={activeConfig.imageUrl}
+      imageUrl={cfgImageUrl}
       onClose={handleClose}
       onImageError={handleImageError}
     />

@@ -210,6 +210,29 @@ storeEvents.subscribe((topic) => {
       markKeyStaleInternal(key, entry);
     }
   });
+  // Ensure settings keys (including localStorage-hydrated entries whose topics may still be empty
+  // and in-flight requests) are ALWAYS invalidated immediately when settings change.
+  if (topic === 'settings' || topic === 'all') {
+    const settingsKeys = ['store_settings', 'published_mobile_animation'];
+    for (const sKey of settingsKeys) {
+      markKeyStaleInternal(sKey);
+    }
+    memoryCache.forEach((entry, key) => {
+      if (key.startsWith('store_notifications:')) {
+        markKeyStaleInternal(key, entry);
+      }
+    });
+    inflightRequests.forEach((_, key) => {
+      if (
+        key === 'store_settings' ||
+        key === 'published_mobile_animation' ||
+        key.startsWith('store_notifications:')
+      ) {
+        bumpGeneration(key);
+        dirtyInflightKeys.add(key);
+      }
+    });
+  }
   // Also mark any in-flight order/payment keys that may not have committed to memoryCache yet
   if (topic === 'orders' || topic === 'all') {
     inflightRequests.forEach((_, key) => {

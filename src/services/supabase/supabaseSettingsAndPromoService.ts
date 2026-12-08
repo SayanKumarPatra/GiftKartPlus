@@ -19,6 +19,8 @@ import {
   reportSchemaNotInitializedOnce,
 } from '../../lib/supabase';
 import { storeEvents } from '../../storage/storeEvents';
+import { storeQueryCache } from '../cache/storeQueryCache';
+import { publishSettingsSyncSignal } from './supabaseRealtime';
 import {
   LocalPromotionService,
   LocalStoreSettingsService,
@@ -194,8 +196,17 @@ export class SupabaseStoreSettingsService implements IStoreSettingsService {
       }
     }
 
+    const freshSettings = await this.getSettings();
+    storeQueryCache.set('store_settings', freshSettings, {
+      topics: ['settings'],
+      persist: true,
+    });
     storeEvents.emit('settings');
-    return this.getSettings();
+    void publishSettingsSyncSignal({
+      section: 'settings',
+      updatedAt: new Date().toISOString(),
+    });
+    return freshSettings;
   }
 
   async upsertDeliveryZone(zone: DeliveryZone): Promise<StoreSettings> {
