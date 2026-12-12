@@ -1,0 +1,9 @@
+# Exclude non-runtime folders & heavy local artifacts from Vercel deployment uploads
+.aistudio/
+docs/
+supabase/
+data/
+server.ts
+GiftKart_Owner_Guide_Bengali.pdf
+GiftKart_Interactive_Owner_Guide.html
+*.pdf
