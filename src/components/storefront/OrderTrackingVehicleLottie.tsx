@@ -56,23 +56,16 @@ export async function loadOrderTrackingVehicleLottie(): Promise<LottieJson | nul
       cache: 'force-cache',
     })
       .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) return null;
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('json')) return null;
         return res.json() as Promise<LottieJson>;
       })
       .then((json) => {
-        cachedRawVehicleLottie = json;
+        if (json) cachedRawVehicleLottie = json;
         return json;
       })
-      .catch((err) => {
-        console.error(
-          '[GiftKart OrderTracking] Failed to load vehicle Lottie JSON:',
-          err
-        );
-        vehicleLottiePromise = null;
-        return null;
-      });
+      .catch(() => null);
   }
 
   const raw = await vehicleLottiePromise;

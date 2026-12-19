@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CreditCard,
   Facebook,
+  Headset,
   Instagram,
   Mail,
   MapPin,
@@ -28,6 +29,7 @@ import {
 import { OFFICIAL_STORE_DELIVERY_ADDRESS } from '../../config/seedData';
 import { MobileHelpSupportPage } from '../../components/storefront/MobileHelpSupportPage';
 import { GoogleReviewIcon } from '../../components/ui/SocialBrandIcons';
+import { SafeIllustration } from '../../components/ui/SafeIllustration';
 
 export function AboutUsPage() {
   const { data: settings } = useStoreSettings();
@@ -312,10 +314,12 @@ export function ContactUsPage() {
         ) : !customerAccount ? (
           /* Logged-Out State — Same Illustration & Prompt as Mobile */
           <div className="mx-auto max-w-xl rounded-2xl border border-[#EAE0F6] bg-white px-10 py-10 text-center shadow-[0_12px_36px_-18px_rgba(43,11,78,0.14)]">
-            <img
+            <SafeIllustration
               src={DESKTOP_LOGGED_OUT_HELP_ILLUSTRATION}
               alt="GiftKart Help and Support"
+              FallbackIcon={Headset}
               className="mx-auto h-44 w-auto object-contain drop-shadow-[0_10px_22px_rgba(106,17,203,0.12)]"
+              fallbackClassName="h-28 w-28"
             />
             <h1 className="mt-4 font-display text-2xl font-extrabold text-[#181028]">
               {t('helpSupport')}
@@ -401,10 +405,12 @@ export function ContactUsPage() {
                   </span>
                 </div>
               </div>
-              <img
+              <SafeIllustration
                 src={DESKTOP_SUPPORT_AGENT_ILLUSTRATION}
                 alt="GiftKart Support Representative"
+                FallbackIcon={Headset}
                 className="h-40 w-auto shrink-0 object-contain drop-shadow-[0_10px_20px_rgba(106,17,203,0.12)]"
+                fallbackClassName="h-28 w-28 shrink-0"
               />
             </div>
 

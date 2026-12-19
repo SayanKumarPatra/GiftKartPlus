@@ -10,8 +10,10 @@ import {
   Headset,
   Heart,
   Info,
+  KeyRound,
   Languages,
   Lock,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -19,6 +21,7 @@ import {
   Pencil,
   Phone,
   User,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -26,6 +29,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useStoreSettings } from '../../hooks/useStoreData';
 import type { LanguageCode } from '../../i18n/translations';
 import { BrandLogo } from '../ui/BrandLogo';
+import { SafeIllustration } from '../ui/SafeIllustration';
 import {
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_SECONDARY_BUTTON_CLASS,
@@ -641,11 +645,12 @@ export function MobileAccountAuthPages() {
         {authMode === 'signup' && (
           <main className="mx-auto flex w-full max-w-[420px] flex-col items-center px-4 pb-6 pt-1">
             <div className="flex w-full items-center justify-center">
-              <img
+              <SafeIllustration
                 src={SIGNUP_ILLUSTRATION}
                 alt={t('createAccount')}
-                decoding="async"
+                FallbackIcon={UserPlus}
                 className="h-auto w-full max-w-[138px] object-contain mix-blend-multiply min-[390px]:max-w-[156px]"
+                fallbackClassName="h-24 w-24 min-[390px]:h-28 min-[390px]:w-28"
               />
             </div>
 
@@ -887,11 +892,12 @@ export function MobileAccountAuthPages() {
         {authMode === 'login' && (
           <main className="mx-auto flex w-full max-w-[420px] flex-col items-center px-4 pb-6 pt-1">
             <div className="flex w-full items-center justify-center">
-              <img
+              <SafeIllustration
                 src={LOGIN_ILLUSTRATION}
                 alt="Login to GiftKart Illustration"
-                decoding="async"
+                FallbackIcon={LogIn}
                 className="h-auto w-full max-w-[162px] object-contain mix-blend-multiply min-[390px]:max-w-[180px]"
+                fallbackClassName="h-24 w-24 min-[390px]:h-28 min-[390px]:w-28"
               />
             </div>
 
@@ -1091,10 +1097,12 @@ export function MobileAccountAuthPages() {
         {authMode === 'forgot' && (
           <main className="mx-auto flex w-full max-w-[420px] flex-col items-center px-4 pb-10 pt-3">
             <div className="flex w-full items-center justify-center">
-              <img
+              <SafeIllustration
                 src={FORGOT_ILLUSTRATION}
                 alt={t('forgotPasswordQuestion')}
+                FallbackIcon={KeyRound}
                 className="h-auto w-full max-w-[205px] object-contain mix-blend-multiply min-[390px]:max-w-[228px]"
+                fallbackClassName="h-24 w-24 min-[390px]:h-28 min-[390px]:w-28"
               />
             </div>
 

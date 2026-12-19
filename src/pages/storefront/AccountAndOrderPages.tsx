@@ -12,7 +12,9 @@ import {
   Globe,
   Headset,
   Heart,
+  KeyRound,
   Lock,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -25,8 +27,10 @@ import {
   ShoppingBag,
   Truck,
   User,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
+import { SafeIllustration } from '../../components/ui/SafeIllustration';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
@@ -522,10 +526,18 @@ function DesktopCustomerAccountPage() {
           <div className="mx-auto grid max-w-[920px] grid-cols-12 overflow-hidden rounded-2xl border border-[#EAE0F6] bg-white shadow-[0_14px_40px_-20px_rgba(43,11,78,0.14)]">
             {/* Left Visual Brand Column with Mobile 3D Illustrations */}
             <div className="col-span-5 flex flex-col items-center justify-center border-r border-[#F1E6FF] bg-gradient-to-b from-[#FAF5FF] via-[#FDF8FF] to-[#FFF4F9] p-9 text-center">
-              <img
+              <SafeIllustration
                 src={activeIllustration}
                 alt="GiftKart Account Illustration"
+                FallbackIcon={
+                  authMode === 'signup'
+                    ? UserPlus
+                    : authMode === 'forgot'
+                      ? KeyRound
+                      : LogIn
+                }
                 className="h-44 w-auto object-contain drop-shadow-[0_12px_22px_rgba(106,17,203,0.14)]"
+                fallbackClassName="h-32 w-32"
               />
               <h2 className="mt-5 font-display text-[22px] font-extrabold tracking-tight text-[#181028]">
                 {authMode === 'signup'

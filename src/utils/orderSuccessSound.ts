@@ -69,11 +69,7 @@ function getOrCreateFallbackAudio(): HTMLAudioElement | null {
     audio.muted = false;
     audio.setAttribute('playsinline', 'true');
     audio.addEventListener('error', () => {
-      console.error(
-        '[GiftKart OrderSound] HTMLAudioElement failed to load MP3:',
-        MOBILE_ORDER_SUCCESS_SOUND_URL,
-        audio.error
-      );
+      // Optional asset may not be deployed; suppress noisy errors.
     });
     fallbackAudioEl = audio;
   }
@@ -85,18 +81,15 @@ async function fetchMp3Bytes(): Promise<ArrayBuffer | null> {
   if (!mp3BufferPromise) {
     mp3BufferPromise = fetch(MOBILE_ORDER_SUCCESS_SOUND_URL, { cache: 'force-cache' })
       .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} while loading ${MOBILE_ORDER_SUCCESS_SOUND_URL}`);
-        }
+        if (!res.ok) return null;
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('text/html')) return null;
         const buf = await res.arrayBuffer();
+        if (buf.byteLength === 0) return null;
         cachedMp3Bytes = buf;
         return buf;
       })
-      .catch((err) => {
-        console.error('[GiftKart OrderSound] Failed to fetch MP3 file:', err);
-        mp3BufferPromise = null;
-        return null;
-      });
+      .catch(() => null);
   }
   return mp3BufferPromise;
 }
@@ -166,20 +159,16 @@ export async function loadMobileOrderSuccessLottieData(): Promise<Record<string,
     return JSON.parse(JSON.stringify(lottieDataCache)) as Record<string, unknown>;
   }
   if (!lottieFetchPromise) {
-    lottieFetchPromise = fetch(MOBILE_ORDER_SUCCESS_LOTTIE_URL)
+    lottieFetchPromise = fetch(MOBILE_ORDER_SUCCESS_LOTTIE_URL, { cache: 'force-cache' })
       .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} while loading ${MOBILE_ORDER_SUCCESS_LOTTIE_URL}`);
-        }
+        if (!res.ok) return null;
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('json')) return null;
         const parsed = (await res.json()) as Record<string, unknown>;
         lottieDataCache = parsed;
         return parsed;
       })
-      .catch((err) => {
-        console.error('[GiftKart OrderAnimation] Failed to load Lottie JSON:', err);
-        lottieFetchPromise = null;
-        return null;
-      });
+      .catch(() => null);
   }
   const data = await lottieFetchPromise;
   return data ? (JSON.parse(JSON.stringify(data)) as Record<string, unknown>) : null;

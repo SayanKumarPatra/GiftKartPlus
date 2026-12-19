@@ -3,6 +3,7 @@ import {
   ChevronRight,
   CreditCard,
   Facebook,
+  Headset,
   Instagram,
   Mail,
   MessageCircle,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GoogleReviewIcon } from '../ui/SocialBrandIcons';
+import { SafeIllustration } from '../ui/SafeIllustration';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { TranslationKey } from '../../i18n/translations';
@@ -131,10 +133,12 @@ export function MobileHelpSupportPage() {
         >
           {/* Uploaded PNG #1: Help & Support Illustration (Original Ratio, Centered) */}
           <div className="flex w-full items-center justify-center py-1">
-            <img
+            <SafeIllustration
               src={LOGGED_OUT_HELP_ILLUSTRATION}
               alt="GiftKart Help and Support Illustration"
+              FallbackIcon={Headset}
               className="mx-auto h-auto w-full max-w-[172px] object-contain drop-shadow-[0_10px_22px_rgba(106,17,203,0.12)] min-[390px]:max-w-[192px]"
+              fallbackClassName="h-24 w-24 min-[390px]:h-28 min-[390px]:w-28"
             />
           </div>
 
@@ -189,10 +193,12 @@ export function MobileHelpSupportPage() {
 
             {/* Uploaded PNG #2: GiftKart Support Girl (Original Ratio, Clean Blend) */}
             <div className="relative z-10 -mb-2 w-[128px] shrink-0 min-[390px]:w-[142px] min-[412px]:w-[152px]">
-              <img
+              <SafeIllustration
                 src={SUPPORT_GIRL_ILLUSTRATION}
                 alt="GiftKart Support Representative"
+                FallbackIcon={Headset}
                 className="h-auto w-full object-contain drop-shadow-[0_6px_14px_rgba(106,17,203,0.12)]"
+                fallbackClassName="h-20 w-20 min-[390px]:h-24 min-[390px]:w-24"
               />
             </div>
           </div>

@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { ShoppingCart } from 'lucide-react';
+import { SafeIllustration } from '../ui/SafeIllustration';
 
 interface EmptyCartViewProps {
   compact?: boolean;
@@ -31,14 +33,14 @@ export function EmptyCartView({
             : 'h-[216px] w-[216px] sm:h-[248px] sm:w-[248px]'
         }`}
       >
-        <img
+        <SafeIllustration
           src={EMPTY_CART_ILLUSTRATION_SRC}
           alt="Empty shopping cart illustration"
+          FallbackIcon={ShoppingCart}
           width={1187}
           height={1326}
-          decoding="async"
-          referrerPolicy="no-referrer"
           className="h-full w-full select-none object-contain"
+          fallbackClassName={compact ? 'h-24 w-24' : 'h-28 w-28 sm:h-32 sm:w-32'}
         />
       </div>
 

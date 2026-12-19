@@ -1,3 +1,6 @@
+import { Package } from 'lucide-react';
+import { SafeIllustration } from '../ui/SafeIllustration';
+
 const EMPTY_ORDERS_ILLUSTRATION_SRC =
   '/assets/aistudio/No_Orders_True_Transparent_7f5249ad.webp';
 
@@ -12,14 +15,14 @@ export function EmptyOrdersView() {
       className="flex w-full flex-col items-center justify-center bg-white px-5 py-10 text-center sm:px-8 sm:py-14"
     >
       <div className="flex w-full max-w-[272px] items-center justify-center sm:max-w-[332px]">
-        <img
+        <SafeIllustration
           src={EMPTY_ORDERS_ILLUSTRATION_SRC}
           alt="No orders yet illustration"
+          FallbackIcon={Package}
           width={1199}
           height={834}
-          decoding="async"
-          referrerPolicy="no-referrer"
           className="h-auto w-full select-none object-contain"
+          fallbackClassName="h-28 w-28 sm:h-32 sm:w-32"
         />
       </div>
 

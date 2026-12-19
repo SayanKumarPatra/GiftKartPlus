@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { Heart } from 'lucide-react';
+import { SafeIllustration } from '../ui/SafeIllustration';
 
 const EMPTY_WISHLIST_ILLUSTRATION_SRC =
   '/assets/aistudio/ChatGPT_Image_Dec_4__2026__07_22_50_PM_941d0660.webp';
@@ -15,14 +17,14 @@ export function EmptyWishlistView() {
       className="flex min-h-[calc(100dvh-210px)] w-full flex-col items-center justify-center bg-white px-5 py-8 text-center sm:min-h-[480px] sm:px-8 sm:py-12"
     >
       <div className="flex w-full max-w-[300px] items-center justify-center sm:max-w-[380px]">
-        <img
+        <SafeIllustration
           src={EMPTY_WISHLIST_ILLUSTRATION_SRC}
           alt="My Wishlist empty state illustration"
+          FallbackIcon={Heart}
           width={1086}
           height={564}
-          decoding="async"
-          referrerPolicy="no-referrer"
           className="h-auto w-full select-none object-contain"
+          fallbackClassName="h-28 w-28 sm:h-32 sm:w-32"
         />
       </div>
 
