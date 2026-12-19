@@ -128,11 +128,11 @@
           if (window.__GIFTKART_BOOTED__) return;
           var alreadyRecovered = false;
           try {
-            alreadyRecovered = sessionStorage.getItem('gk_boot_recovered_v10') === '1';
+            alreadyRecovered = sessionStorage.getItem('gk_boot_recovered_v11') === '1';
           } catch (e) {}
           if (!alreadyRecovered) {
             try {
-              sessionStorage.setItem('gk_boot_recovered_v10', '1');
+              sessionStorage.setItem('gk_boot_recovered_v11', '1');
             } catch (e) {}
             clearCachesAndReload();
             return;
@@ -144,7 +144,7 @@
             retryBtn.dataset.bound = '1';
             retryBtn.addEventListener('click', function () {
               try {
-                sessionStorage.removeItem('gk_boot_recovered_v10');
+                sessionStorage.removeItem('gk_boot_recovered_v11');
               } catch (e) {}
               clearCachesAndReload();
             });
@@ -176,14 +176,14 @@
           navigator.serviceWorker.addEventListener('controllerchange', function () {
             if (!hadController) return;
             try {
-              if (sessionStorage.getItem('gk_sw_reloaded_v10') === '1') return;
-              sessionStorage.setItem('gk_sw_reloaded_v10', '1');
+              if (sessionStorage.getItem('gk_sw_reloaded_v11') === '1') return;
+              sessionStorage.setItem('gk_sw_reloaded_v11', '1');
             } catch (e) {}
             window.location.reload();
           });
           window.addEventListener('load', function () {
             navigator.serviceWorker
-              .register('/sw.js?v=10', { updateViaCache: 'none' })
+              .register('/sw.js?v=11', { updateViaCache: 'none' })
               .then(function (reg) {
                 reg.update().catch(function () {});
               })

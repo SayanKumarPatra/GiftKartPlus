@@ -1,8 +1,8 @@
-// GiftKart PWA Service Worker v10 — safe Cache-First static bundles/icons (MIME-verified),
+// GiftKart PWA Service Worker v11 — safe Cache-First static bundles/icons (MIME-verified),
 // Stale-While-Revalidate for public Supabase product media, Network-First for HTML,
 // plus background Web Push notifications.
-const STATIC_CACHE = 'giftkart-static-v10';
-const MEDIA_CACHE = 'giftkart-media-v10';
+const STATIC_CACHE = 'giftkart-static-v11';
+const MEDIA_CACHE = 'giftkart-media-v11';
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 120;
 

@@ -99,7 +99,7 @@ class RootErrorBoundary extends Component<
 
 window.__GIFTKART_BOOTED__ = true;
 try {
-  window.sessionStorage.removeItem('gk_boot_recovered_v10');
+  window.sessionStorage.removeItem('gk_boot_recovered_v11');
 } catch {
   // Ignore restricted sessionStorage
 }
